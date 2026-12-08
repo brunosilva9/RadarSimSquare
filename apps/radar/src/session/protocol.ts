@@ -58,10 +58,15 @@ export interface ReplyMessage {
 export type FromWorker =
   | { readonly type: 'FRAME'; readonly frame: ScopeFrame; readonly paused: boolean; readonly speed: Speed }
   | ReplyMessage
-  /** Ninguna aeronave tiene ese indicativo: nadie contesta. */
-  | { readonly type: 'NO_REPLY'; readonly transmissionId: string }
+  | NoReply
   | ClosedMessage
   | { readonly type: 'ERROR'; readonly message: string };
+
+/** Ninguna aeronave tiene ese indicativo: nadie contesta. */
+export interface NoReply {
+  readonly type: 'NO_REPLY';
+  readonly transmissionId: string;
+}
 
 /**
  * El ejercicio terminado. El registro ya se repitió desde el comienzo dentro del worker, para que

@@ -7,7 +7,7 @@
  * piloto contestó todas las instrucciones de la transmisión, como en la radio.
  */
 
-import { addEvent, type Session } from '@atcsims-radar/session';
+import { addEvent, type OwnEvent, type Session, type SessionEvent } from '@atcsims-radar/session';
 
 import type { PilotAnswer, ReplyMessage, TransmitMessage } from './protocol.js';
 
@@ -31,15 +31,24 @@ export function createRadio(): RadioState {
   return { pending: [], cursor: 0, seq: 0 };
 }
 
+/**
+ * Cómo sale cada instrucción. En el modo individual entra a la sesión en el paso actual; en la
+ * multipuesto la programa el puesto, con margen, y la publica (N-09).
+ */
+export type Sender = (event: OwnEvent) => void;
+
+export function localSender(session: Session, radio: RadioState): Sender {
+  return (event) => addEvent(session, { ...event, step: session.state.sim.step, author: CONTROLLER, seq: radio.seq++ } as SessionEvent);
+}
+
 /** Entrega la transmisión. False si ninguna aeronave tiene ese indicativo. */
-export function transmit(session: Session, radio: RadioState, message: TransmitMessage): boolean {
+export function transmit(session: Session, radio: RadioState, message: TransmitMessage, send: Sender = localSender(session, radio)): boolean {
   const callsign = message.callsign.trim().toUpperCase();
   const aircraft = session.state.sim.aircraft.find((ac) => ac.callsign.toUpperCase() === callsign);
   if (aircraft === undefined || message.instructions.length === 0) return false;
-  const step = session.state.sim.step;
   const instructionIds = message.instructions.map((instruction, i) => {
     const instructionId = `${message.transmissionId}/${i}`;
-    addEvent(session, { kind: 'INSTRUCTION', step, author: CONTROLLER, seq: radio.seq++, aircraftId: aircraft.id, instructionId, instruction });
+    send({ kind: 'INSTRUCTION', aircraftId: aircraft.id, instructionId, instruction });
     return instructionId;
   });
   radio.pending.push({ transmissionId: message.transmissionId, instructionIds, answers: instructionIds.map(() => null) });

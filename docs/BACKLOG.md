@@ -212,9 +212,10 @@ reloj. La lectura y escritura de `radarSessions` (sesión, base usada, eventos, 
 *snapshots*) está en `apps/radar/src/multi` y se prueba contra el emulador de Firestore con tres
 clientes y uno que entra tarde; el anexo B se ajustó a esos documentos. El motor tiene el modo
 con pseudopiloto: la instrucción espera su respuesta (`PILOT_ANSWER`) y el pseudopiloto puede
-actuar por su cuenta (`PILOT_ACTION`, `PILOT_SQUAWK`); el registro guarda el modo. Faltan las
-pantallas de instructor, controlador y pseudopiloto, las pruebas de las reglas y la medición de
-latencia.
+actuar por su cuenta (`PILOT_ACTION`, `PILOT_SQUAWK`); el registro guarda el modo. El motor de
+cada puesto corre en un Web Worker (`stationWorker.ts`), probado en Firefox con un controlador y un
+pseudopiloto unidos por un relevo con demora. Faltan las pantallas de instructor, controlador y
+pseudopiloto, las pruebas de las reglas y la medición de latencia.
 
 ### N-10 · Dependencias con avisos de seguridad
 

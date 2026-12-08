@@ -518,6 +518,11 @@ sin red: quien los usa publica los eventos y los cambios del reloj y entrega los
   *snapshots* van en gzip como `Bytes`, igual que el registro de `radarRuns`, en lugar de lz-string.
   Las entradas de la preparación viajan con la base y no como eventos: no son de nadie y ahorran
   una escritura por aeronave.
+- Cada puesto corre el motor en un Web Worker (`session/stationWorker.ts`): la pantalla habla con
+  Firestore y le pasa al worker los eventos y los cambios del reloj; el worker devuelve el cuadro,
+  los eventos propios por publicar, las colaciones y, al pseudopiloto y al instructor, la lista de
+  aeronaves con las instrucciones que esperan respuesta. La entrada por la radio es la misma del
+  modo individual; solo cambia quién publica el evento.
 
 ### 5.4. Repetición
 
