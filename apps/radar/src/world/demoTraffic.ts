@@ -91,8 +91,8 @@ function along(route: readonly RoutePoint[], t: number): { point: PlanePoint; ah
 }
 
 /**
- * Separación lateral mínima entre dos aeronaves al empezar. Una posición de aproximación no recibe
- * el tránsito encimado, y dos blancos a menos de 1 NM confunden al tracker (backlog N-11).
+ * Separación lateral mínima entre dos aeronaves al empezar: una posición de aproximación no recibe
+ * el tránsito encimado.
  */
 export const DEMO_SPACING_NM = 5;
 /** Intentos sobre las STAR antes de pasar a la corona alrededor del centro. */

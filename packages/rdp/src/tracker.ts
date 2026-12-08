@@ -5,18 +5,27 @@
  * filtro α-β de `dt` variable porque los sensores giran a ritmos distintos. Un plot PSR y uno SSR
  * del mismo avión actualizan la misma pista: eso es la pista combinada, y por eso la pérdida de un
  * sensor no la duplica ni la borra. El tracker no conoce la posición verdadera: solo plots.
+ *
+ * La asociación no decide plot por plot (N-11). Con aeronaves cercanas, el primer plot que llega
+ * se quedaría con la pista más cercana aunque fuera de otra aeronave, y el plot propio llegaría
+ * después sin lugar. Por eso los plots de un paso se asignan juntos, mirando también los del paso
+ * siguiente, y cada pista toma el plot que mejor le corresponde. Los plots de sensores distintos
+ * en un mismo barrido tienen que coincidir entre sí, como en la combinación PSR/SSR de una
+ * estación radar: el eco primario de otra aeronave no se mezcla con la pista combinada.
  */
 
-import { compareText } from '@atcsims-radar/sim';
+import { compareText, toRadians } from '@atcsims-radar/sim';
 import { TRACKER } from './provisional.js';
 import { scanPeriodS, type Plot, type SensorConfig, type SensorKind } from './sensor.js';
 
 export type TrackStatus = 'TENTATIVE' | 'CONFIRMED' | 'COASTING';
 
-/** Último plot de un sensor en la pista. */
+/** Último plot de un sensor en la pista: con su posición, para combinarlo con los de otro sensor. */
 export interface SensorHit {
   readonly sensorId: string;
   time: number;
+  x: number;
+  y: number;
 }
 
 export interface TrackPoint {
@@ -74,14 +83,30 @@ export interface TrackerState {
   nextTrackId: number;
 }
 
-/** Pone un plot en una pista existente o abre una tentativa. Los plots llegan en orden de tiempo. */
-export function trackPlot(tracker: TrackerState, sensors: SensorIndex, plot: Plot): void {
-  const track = associate(tracker.tracks, sensors, plot);
-  if (track === null) {
-    tracker.tracks.push(newTrack(tracker.nextTrackId++, plot));
-    return;
-  }
-  update(track, plot);
+/**
+ * Asocia los plots de un paso, ordenados por tiempo, y abre pistas tentativas con los que sobran.
+ * `lookahead` son los plots del paso siguiente: compiten por las pistas, pero no se aplican; se
+ * aplican en el paso siguiente, cuando les toque ser `plots`. Así un plot que llega primero no le
+ * quita la pista a otro que llega una fracción de segundo después y le corresponde mejor.
+ */
+export function trackPlots(
+  tracker: TrackerState,
+  sensors: SensorIndex,
+  plots: readonly Plot[],
+  lookahead: readonly Plot[],
+): void {
+  const assigned = assign(tracker.tracks, sensors, plots, lookahead);
+  const created: Track[] = [];
+  plots.forEach((plot, i) => {
+    const choice = assigned[i] ?? bestCandidate(created, sensors, plot);
+    if (choice === null) {
+      const track = newTrack(tracker.nextTrackId++, plot);
+      tracker.tracks.push(track);
+      created.push(track);
+      return;
+    }
+    update(choice.track, plot, choice.reacquire);
+  });
 }
 
 /**
@@ -193,7 +218,7 @@ export function associateManually(
   const ssrTrack = sa.ssr && !sb.ssr ? a : sb.ssr && !sa.ssr ? b : null;
   if (ssrTrack === null) return 'NOT_ASSOCIABLE';
   const psrTrack = ssrTrack === a ? b : a;
-  for (const hit of psrTrack.hits) setHit(ssrTrack, hit.sensorId, hit.time);
+  for (const hit of psrTrack.hits) setHit(ssrTrack, hit);
   ssrTrack.refuses = null;
   tracker.tracks = tracker.tracks.filter((t) => t !== psrTrack);
   return null;
@@ -229,7 +254,7 @@ function newTrack(id: number, plot: Plot): Track {
     vyKt: 0,
     time: plot.time,
     scans: 1,
-    hits: [{ sensorId: plot.sensorId, time: plot.time }],
+    hits: [{ sensorId: plot.sensorId, time: plot.time, x: plot.x, y: plot.y }],
     code: null,
     modeCFt: null,
     modeC: [],
@@ -243,72 +268,295 @@ function newTrack(id: number, plot: Plot): Track {
   return track;
 }
 
+/** Una pista posible para un plot. */
+interface Candidate {
+  readonly track: Track;
+  /** 0: misma dirección de modo S; 1: mismo código; 2: sin identidad que lo confirme. */
+  readonly rank: number;
+  /** Distancia del plot a lo que se esperaba de la pista, en NM. */
+  readonly d: number;
+  /**
+   * La pista estaba en memoria con una velocidad que ya no explica dónde está la aeronave, y la
+   * recupera la identidad del plot: la velocidad se vuelve a medir en lugar de corregirse.
+   */
+  readonly reacquire: boolean;
+}
+
 /**
- * Elige la pista del plot. Un plot SSR prefiere la pista con su dirección de modo S y después la
- * de su código; si no hay, la más cercana, que es como sigue la pista cuando el piloto cambia el
- * código. Un plot PSR va a la más cercana. Ninguna pista toma dos plots del mismo sensor en un
- * barrido. Empates por identificador.
+ * Lo que la evaluación de un plot necesita y no depende de la pista. Los errores típicos se
+ * calculan la primera vez que hacen falta: casi ningún par plot-pista pasa del descarte barato.
  */
-function associate(tracks: readonly Track[], sensors: SensorIndex, plot: Plot): Track | null {
+interface PlotInfo {
+  readonly plot: Plot;
+  /** Posición del plot en la ventana. */
+  readonly index: number;
+  readonly sensor: SensorConfig;
+  readonly sensors: SensorIndex;
+  /** Error típico del plot, en NM. */
+  sigma: number | null;
+  /**
+   * Cota de la ventana de una pista de un solo barrido, sin el movimiento: la del sensor más
+   * impreciso en ese punto.
+   */
+  slackMax: number | null;
+}
+
+function plotInfo(sensors: SensorIndex, plot: Plot, index: number): PlotInfo | null {
   const sensor = sensors.get(plot.sensorId);
-  if (sensor === undefined) return null;
-  const sameScan = 0.5 * scanPeriodS(sensor);
-  let byAddress: Track | null = null;
-  let byAddressD = Infinity;
-  let byCode: Track | null = null;
-  let byCodeD = Infinity;
-  let nearest: Track | null = null;
-  let nearestD = Infinity;
-  for (const track of tracks) {
-    if (track.refuses === plot.kind) continue;
-    const hit = track.hits.find((h) => h.sensorId === plot.sensorId);
-    if (hit !== undefined && plot.time - hit.time < sameScan) continue;
-    const d = distanceToPrediction(track, plot);
-    const gate = gateNm(track, plot.time - track.time);
-    if (plot.modeSAddress !== null && track.modeSAddress === plot.modeSAddress && d <= 2 * gate) {
-      if (d < byAddressD) [byAddress, byAddressD] = [track, d];
-      continue;
-    }
-    if (d > gate) continue;
-    // Otra dirección de modo S es otra aeronave, por cerca que esté.
-    if (plot.modeSAddress !== null && track.modeSAddress !== null) continue;
-    // Un modo C imposible de alcanzar en ese tiempo también: dos aeronaves que se cruzan con
-    // separación vertical no intercambian sus pistas.
-    if (plot.modeCFt !== null && track.modeCFt !== null && Math.abs(plot.modeCFt - track.modeCFt) > verticalGateFt(plot.time - track.time)) {
-      continue;
-    }
-    if (plot.code !== null && track.code === plot.code && d < byCodeD) [byCode, byCodeD] = [track, d];
-    if (d < nearestD) [nearest, nearestD] = [track, d];
+  return sensor === undefined ? null : { plot, index, sensor, sensors, sigma: null, slackMax: null };
+}
+
+function plotSigma(info: PlotInfo): number {
+  info.sigma ??= sigmaNm(info.sensor, info.plot.x, info.plot.y);
+  return info.sigma;
+}
+
+function plotSlackMax(info: PlotInfo): number {
+  if (info.slackMax === null) {
+    const sigma = plotSigma(info);
+    let worst = 0;
+    for (const other of info.sensors.values()) worst = Math.max(worst, sigmaNm(other, info.plot.x, info.plot.y));
+    info.slackMax = TRACKER.combineNm + TRACKER.gateSigmas * Math.sqrt(sigma * sigma + worst * worst);
   }
-  return byAddress ?? byCode ?? nearest;
+  return info.slackMax;
 }
 
-function distanceToPrediction(track: Track, plot: Plot): number {
-  const p = trackPositionAt(track, plot.time);
-  const dx = plot.x - p.x;
-  const dy = plot.y - p.y;
-  return Math.sqrt(dx * dx + dy * dy);
+/** Plots de la ventana ya asignados, por pista: referencias para combinar. */
+type WindowHits = Map<number, Plot[]>;
+
+/**
+ * Asignación de una ventana de plots: los del paso y, de los del paso siguiente, los que compiten
+ * por alguna pista que podría tomar un plot del paso; los demás no cambiarían nada. Primero los
+ * secundarios, que traen identidad, y después los primarios, que se combinan con ellos. Dentro de
+ * cada grupo, vecino más cercano global: se ordenan todos los pares plot-pista posibles por
+ * identidad y distancia y se toman en ese orden, sin dar a una pista dos plots del mismo sensor.
+ * Empates por orden del plot y por identificador de pista. Devuelve la pista de cada plot del paso.
+ */
+function assign(tracks: readonly Track[], sensors: SensorIndex, plots: readonly Plot[], lookahead: readonly Plot[]): (Candidate | null)[] {
+  const result: (Candidate | null)[] = new Array<Candidate | null>(plots.length).fill(null);
+  if (tracks.length === 0 || plots.length === 0) return result;
+  // Las pistas a alcance de cada plot, con el descarte barato: casi siempre una o ninguna.
+  const window: { readonly info: PlotInfo; readonly near: readonly Track[] }[] = [];
+  const wanted: Track[] = [];
+  for (let i = 0; i < plots.length; i++) {
+    const info = plotInfo(sensors, plots[i] as Plot, i);
+    if (info === null) continue;
+    const near = reachableTracks(tracks, info);
+    if (near.length === 0) continue;
+    for (const t of near) if (!wanted.includes(t)) wanted.push(t);
+    window.push({ info, near });
+  }
+  if (wanted.length === 0) return result;
+  for (let i = 0; i < lookahead.length; i++) {
+    const info = plotInfo(sensors, lookahead[i] as Plot, plots.length + i);
+    if (info === null || reachableTracks(wanted, info).length === 0) continue;
+    window.push({ info, near: reachableTracks(tracks, info) });
+  }
+
+  const chosen = new Map<number, Candidate>();
+  const windowHits: WindowHits = new Map();
+  const taken = new Set<string>();
+  for (const kind of ['SSR', 'PSR'] as const) {
+    const pairs: { readonly info: PlotInfo; readonly candidate: Candidate }[] = [];
+    // Las referencias de combinación de los primarios son los secundarios ya asignados.
+    for (const { info, near } of window) {
+      if (info.plot.kind !== kind) continue;
+      for (const track of near) {
+        const candidate = evaluate(track, sensors, info, windowHits);
+        if (candidate !== null) pairs.push({ info, candidate });
+      }
+    }
+    pairs.sort(
+      (a, b) =>
+        a.candidate.rank - b.candidate.rank ||
+        a.candidate.d - b.candidate.d ||
+        a.info.index - b.info.index ||
+        a.candidate.track.id - b.candidate.track.id,
+    );
+    for (const { info, candidate } of pairs) {
+      const slot = `${candidate.track.id}|${info.plot.sensorId}`;
+      if (chosen.has(info.index) || taken.has(slot)) continue;
+      chosen.set(info.index, candidate);
+      taken.add(slot);
+      const hits = windowHits.get(candidate.track.id);
+      if (hits === undefined) windowHits.set(candidate.track.id, [info.plot]);
+      else hits.push(info.plot);
+    }
+  }
+  for (let i = 0; i < plots.length; i++) result[i] = chosen.get(i) ?? null;
+  return result;
 }
 
-/** Con un solo barrido la velocidad es desconocida y la ventana cubre la máxima supuesta. */
-function gateNm(track: Track, dt: number): number {
-  if (track.scans < 2) return TRACKER.gateNm + (TRACKER.maxSpeedKt * dt) / 3600;
-  return TRACKER.gateNm + TRACKER.gateGrowthNmPerS * dt;
+function reachableTracks(tracks: readonly Track[], info: PlotInfo): Track[] {
+  const near: Track[] = [];
+  for (const track of tracks) if (reachable(track, info)) near.push(track);
+  return near;
+}
+
+/**
+ * Para un plot que sobró: la mejor de las pistas abiertas en este mismo paso, que es como el PSR y
+ * el SSR de una aeronave nueva quedan en una sola pista.
+ */
+function bestCandidate(tracks: readonly Track[], sensors: SensorIndex, plot: Plot): Candidate | null {
+  const info = tracks.length === 0 ? null : plotInfo(sensors, plot, 0);
+  if (info === null) return null;
+  let best: Candidate | null = null;
+  for (const track of tracks) {
+    if (!reachable(track, info)) continue;
+    const c = evaluate(track, sensors, info, null);
+    if (c !== null && (best === null || c.rank < best.rank || (c.rank === best.rank && c.d < best.d))) best = c;
+  }
+  return best;
+}
+
+/**
+ * Si el plot puede ser de la pista, y con qué prioridad. Un plot SSR prefiere la pista con su
+ * dirección de modo S y después la de su código; si no hay, la más cercana, que es como sigue la
+ * pista cuando el piloto cambia el código. Ninguna pista toma dos plots del mismo sensor en un
+ * barrido.
+ */
+function evaluate(track: Track, sensors: SensorIndex, info: PlotInfo, references: WindowHits | null): Candidate | null {
+  const plot = info.plot;
+  const dt = plot.time - track.time;
+  const px = plot.x - (track.x + (track.vxKt * dt) / 3600);
+  const py = plot.y - (track.y + (track.vyKt * dt) / 3600);
+  const d = Math.sqrt(px * px + py * py);
+  const reach = withinReach(track, plot, dt);
+  const own = track.hits.find((h) => h.sensorId === plot.sensorId);
+  if (own !== undefined && plot.time - own.time < 0.5 * scanPeriodS(info.sensor)) return null;
+  const gate = gateNm(track, sensors, info, dt);
+
+  if (plot.modeSAddress !== null && track.modeSAddress === plot.modeSAddress) {
+    if (d <= gate) return { track, rank: 0, d, reacquire: false };
+    return d <= 2 * gate || reach ? { track, rank: 0, d, reacquire: true } : null;
+  }
+  // Otra dirección de modo S es otra aeronave, por cerca que esté.
+  if (plot.modeSAddress !== null && track.modeSAddress !== null) return null;
+  // Un modo C imposible de alcanzar en ese tiempo también: dos aeronaves que se cruzan con
+  // separación vertical no intercambian sus pistas.
+  if (plot.modeCFt !== null && track.modeCFt !== null && Math.abs(plot.modeCFt - track.modeCFt) > verticalGateFt(dt)) {
+    return null;
+  }
+  if (plot.code !== null && track.code === plot.code) {
+    if (d <= gate) return { track, rank: 1, d, reacquire: false };
+    return reach ? { track, rank: 1, d, reacquire: true } : null;
+  }
+  if (d > gate) return null;
+  // Sin identidad que lo confirme, el plot tiene que coincidir con los de otros sensores que la
+  // pista recibió en este mismo barrido, ya aplicados o asignados en esta ventana.
+  let nearest = Infinity;
+  for (const hit of track.hits) {
+    const c = combination(track, sensors, info, hit.sensorId, hit.time, hit.x, hit.y);
+    if (c < 0) return null;
+    nearest = Math.min(nearest, c);
+  }
+  for (const ref of references?.get(track.id) ?? []) {
+    const c = combination(track, sensors, info, ref.sensorId, ref.time, ref.x, ref.y);
+    if (c < 0) return null;
+    nearest = Math.min(nearest, c);
+  }
+  return { track, rank: 2, d: Number.isFinite(nearest) ? nearest : d, reacquire: false };
+}
+
+/**
+ * Descarte barato, antes de evaluar: más allá del doble de la ventana más ancha posible y fuera de
+ * lo que la aeronave pudo volar, ninguna regla de `evaluate` acepta el plot. La mayoría de los
+ * pares termina aquí; el resultado es el mismo que evaluarlos todos.
+ */
+function reachable(track: Track, info: PlotInfo): boolean {
+  const plot = info.plot;
+  if (track.refuses === plot.kind) return false;
+  const dt = plot.time - track.time;
+  if (withinReach(track, plot, dt)) return true;
+  const px = plot.x - (track.x + (track.vxKt * dt) / 3600);
+  const py = plot.y - (track.y + (track.vyKt * dt) / 3600);
+  // El margen de 1e-6 NM cubre el redondeo de comparar cuadrados en lugar de distancias.
+  const outer =
+    2 *
+      (track.scans >= 2
+        ? TRACKER.gateNm + TRACKER.gateGrowthNmPerS * dt
+        : plotSlackMax(info) + (TRACKER.maxSpeedKt * Math.max(dt, 0)) / 3600) +
+    1e-6;
+  return px * px + py * py <= outer * outer;
+}
+
+/**
+ * Si la aeronave pudo llegar al plot desde el último de la pista, a la velocidad máxima: con la
+ * identidad del plot, la pista en memoria se recupera ahí aunque su velocidad estuviera mal.
+ */
+function withinReach(track: Track, plot: Plot, dt: number): boolean {
+  const dx = plot.x - track.x;
+  const dy = plot.y - track.y;
+  const reach = TRACKER.gateNm + (TRACKER.maxSpeedKt * dt) / 3600;
+  return dx * dx + dy * dy <= reach * reach;
+}
+
+/**
+ * Distancia del plot a otro de la misma pista, de otro sensor y del mismo barrido, llevado al
+ * mismo instante con la velocidad de la pista. Infinito si no es del mismo barrido o es del mismo
+ * sensor; −1 si queda fuera de la ventana de combinación, porque entonces el plot es de otra
+ * aeronave.
+ */
+function combination(track: Track, sensors: SensorIndex, info: PlotInfo, sensorId: string, time: number, x: number, y: number): number {
+  const plot = info.plot;
+  const other = sensors.get(sensorId);
+  const dt = plot.time - time;
+  if (sensorId === plot.sensorId || other === undefined || Math.abs(dt) >= TRACKER.sameScanS) return Infinity;
+  const known = track.scans >= 2;
+  const dx = plot.x - (known ? x + (track.vxKt * dt) / 3600 : x);
+  const dy = plot.y - (known ? y + (track.vyKt * dt) / 3600 : y);
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const s = sigmaNm(other, x, y);
+  const motion = known ? TRACKER.gateGrowthNmPerS * Math.abs(dt) : (TRACKER.maxSpeedKt * Math.abs(dt)) / 3600;
+  const sigma = plotSigma(info);
+  const window = TRACKER.combineNm + TRACKER.gateSigmas * Math.sqrt(sigma * sigma + s * s) + motion;
+  return d > window ? -1 : d;
+}
+
+/**
+ * Ventana de asociación. Con velocidad conocida, la fija más lo que crece sin plots. Con un solo
+ * barrido la velocidad es desconocida: la ventana es el error de los dos plots más lo que la
+ * aeronave pudo volar a la velocidad máxima supuesta. Así, en el mismo barrido, la pista recién
+ * abierta no toma el plot de una aeronave a media milla.
+ */
+function gateNm(track: Track, sensors: SensorIndex, info: PlotInfo, dt: number): number {
+  if (track.scans >= 2) return TRACKER.gateNm + TRACKER.gateGrowthNmPerS * dt;
+  const plot = info.plot;
+  const sigma = plotSigma(info);
+  let trackSigma = 0;
+  for (const hit of track.hits) {
+    const other = sensors.get(hit.sensorId);
+    if (other !== undefined) trackSigma = Math.max(trackSigma, sigmaNm(other, plot.x, plot.y));
+  }
+  return (
+    TRACKER.combineNm +
+    TRACKER.gateSigmas * Math.sqrt(sigma * sigma + trackSigma * trackSigma) +
+    (TRACKER.maxSpeedKt * Math.max(dt, 0)) / 3600
+  );
+}
+
+/** Error típico de un plot del sensor en ese punto: el de distancia y el de azimut a esa distancia. */
+function sigmaNm(sensor: SensorConfig, x: number, y: number): number {
+  const dx = x - sensor.x;
+  const dy = y - sensor.y;
+  const cross = Math.sqrt(dx * dx + dy * dy) * toRadians(sensor.params.azimuthSigmaDeg);
+  const along = sensor.params.rangeSigmaNm;
+  return Math.sqrt(along * along + cross * cross);
 }
 
 function verticalGateFt(dt: number): number {
   return TRACKER.verticalGateFt + TRACKER.maxVerticalFtPerS * dt;
 }
 
-function update(track: Track, plot: Plot): void {
+function update(track: Track, plot: Plot, reacquire: boolean): void {
   const dt = plot.time - track.time;
   const newScan = dt >= TRACKER.sameScanS;
   if (newScan) {
     track.history.push({ x: track.x, y: track.y });
     if (track.history.length > HISTORY_LENGTH) track.history.shift();
   }
-  if (newScan && track.scans === 1) {
-    // Segundo barrido: la velocidad sale de los dos plots.
+  if (newScan && (track.scans === 1 || reacquire)) {
+    // Segundo barrido, o pista recuperada por su identidad: la velocidad sale de los dos plots.
     track.vxKt = ((plot.x - track.x) * 3600) / dt;
     track.vyKt = ((plot.y - track.y) * 3600) / dt;
     track.x = plot.x;
@@ -328,7 +576,7 @@ function update(track: Track, plot: Plot): void {
   track.time = plot.time;
   if (newScan) track.scans++;
   if (track.scans >= TRACKER.confirmScans) track.status = 'CONFIRMED';
-  setHit(track, plot.sensorId, plot.time);
+  setHit(track, plot);
   takeIdentity(track, plot);
 }
 
@@ -351,13 +599,13 @@ function takeIdentity(track: Track, plot: Plot): void {
   while (track.modeC.length > 2 && (track.modeC[1] as ModeCSample).time <= from) track.modeC.shift();
 }
 
-function setHit(track: Track, sensorId: string, time: number): void {
-  const hit = track.hits.find((h) => h.sensorId === sensorId);
+function setHit(track: Track, from: { readonly sensorId: string; readonly time: number; readonly x: number; readonly y: number }): void {
+  const hit = track.hits.find((h) => h.sensorId === from.sensorId);
   if (hit !== undefined) {
-    hit.time = Math.max(hit.time, time);
+    if (from.time >= hit.time) [hit.time, hit.x, hit.y] = [from.time, from.x, from.y];
     return;
   }
-  track.hits.push({ sensorId, time });
+  track.hits.push({ sensorId: from.sensorId, time: from.time, x: from.x, y: from.y });
   track.hits.sort((a, b) => compareText(a.sensorId, b.sensorId));
 }
 

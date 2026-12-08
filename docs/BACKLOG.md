@@ -171,38 +171,6 @@ pistas, un mapa de 300 fixes y etiquetas (`npm run test:browser -w @atcsims-rada
 mediana por dibujo al hacer zoom y desplazar, sin perder cuadros. Falta medirlo a mano en el
 portátil de 1366×768 y que un controlador verifique el criterio de CU-04.
 
-### N-11 · Seguimiento de aeronaves cercanas
-
-**Cubre.** CU-04, CU-05; EO-03.
-
-**Contexto.** Al probar N-05 con aeronaves a menos de 1,5 NM entre sí y en distinto nivel, el
-tracker de N-04 falló de dos maneras:
-
-1. Asoció el eco primario de una aeronave sin transpondedor a la pista combinada de otra cercana.
-   La aeronave solo primaria quedó sin pista propia y no apareció en pantalla.
-2. Con ese eco ajeno, la pista combinada de otra aeronave (código 5115) perdió su velocidad, pasó a
-   memoria y el modo A siguiente abrió una segunda pista con el mismo código. Las dos convivieron
-   unos 15 s, hasta que la primera se dio de baja.
-
-Es el caso normal de una espera o de dos tránsitos que se cruzan con separación vertical. Se
-reproduce con el escenario de `apps/radar/test/session.browser.test.ts` si se quita la separación
-del tránsito de demostración (`DEMO_SPACING_NM`): las aeronaves D04, D06 y D12 quedan a 1,2 NM.
-
-**Alcance.**
-
-1. Pruebas en `rdp` con dos y tres aeronaves a menos de 1 NM en distinto nivel, una sin
-   transpondedor, durante varios barridos, con ruido y sin él.
-2. Asociación del plot primario que no corrompa una pista combinada con el eco de otra aeronave, y
-   que deje a la aeronave solo primaria con su propia pista.
-3. Un plot secundario con el código o la dirección de modo S de una pista viva no abre una pista
-   nueva con el mismo código.
-4. Prueba de referencia actualizada si cambia el resumen, verificada también en Firefox.
-
-**Criterios de aceptación.**
-
-- Cada aeronave cercana conserva su pista y su símbolo durante toda la prueba.
-- No aparecen pistas duplicadas por el eco primario de otra aeronave.
-
 ### N-07 · Instrucciones desde la etiqueta y comunicaciones con voz
 
 **Cubre.** CU-09, CU-10, CU-14 (texto y colación por voz); §19 nivel 1; RNF-13.

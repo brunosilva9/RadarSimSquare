@@ -270,20 +270,32 @@ MSAW (M-04), y se declara como limitación.
 sistema: esa es la pista combinada de CU-04, compartan antena o no. El PSR y el MSSR de Cerro
 Colorado giran a la misma velocidad (15 rpm en `radars`) y sus plots llegan en el mismo instante;
 dos plots a menos de 1 s cuentan como un barrido. Como la pista es una sola, la pérdida de un
-sensor no la duplica ni la borra (EO-05, EO-06).
+sensor no la duplica ni la borra (EO-05, EO-06). Los plots de sensores distintos en un mismo
+barrido tienen que coincidir entre sí, dentro de una ventana de combinación (una parte fija más
+cuatro veces su error típico combinado, unos 0,3 NM a 20 NM del radar): así el eco primario de una
+aeronave sin transpondedor no se mezcla con la pista combinada de otra que vuela al lado.
 
 **Simplificaciones de la etapa 1**, declaradas: el plot usa la distancia sobre el suelo y no la
 oblicua; el horizonte radar toma la elevación de la antena y la altitud de presión del blanco sobre
 el nivel del mar; el modo S informa la altitud de 100 en 100 ft, como el modo C. Los parámetros de
-detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF-11). Con aeronaves a
-menos de 1,5 NM entre sí, el tracker todavía puede dar el eco primario de una a la pista de otra
-(N-11).
+detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF-11). Dos aeronaves
+más cerca que la ventana de combinación no se distinguen por el eco primario, como dos blancos que
+la resolución de un radar real no separa: ahí el seguimiento depende de la predicción y del modo C.
+Tres detecciones primarias perdidas seguidas dan de baja la pista de una aeronave sin
+transpondedor; con las probabilidades provisionales pasa alrededor de una vez cada 3000 barridos.
 
 **Tracker.** Pistas de sistema alimentadas por todos los sensores, en orden de tiempo:
 
 - filtro α-β con `dt` variable, porque los sensores tienen períodos distintos;
-- ventana de asociación según la calidad de la pista; vecino más cercano con desempate por
-  identificador; un plot SSR prefiere la pista con su mismo código o dirección modo S;
+- ventana de asociación según la calidad de la pista: con un solo barrido, el error de los plots
+  más lo que la aeronave pudo volar a 600 kt;
+- vecino más cercano global (N-11): los plots de un paso se asignan juntos, primero los SSR y después
+  los PSR, mirando también los del paso siguiente, y cada pista toma el plot que mejor le
+  corresponde, con desempate por identificador. La pantalla ve el plot un paso (0,25 s) después;
+- un plot SSR prefiere la pista con su misma dirección modo S y después la de su mismo código. Con
+  esa identidad recupera la pista en memoria aunque su velocidad ya no la explique, si la aeronave
+  pudo llegar ahí desde el último plot, y la velocidad se vuelve a medir: no se abre una segunda
+  pista con el mismo código;
 - confirmación con M de N barridos; pista en memoria (*coasting*) durante algunos barridos sin
   plot; baja al superar el límite;
 - identificador de pista estable; calidad visible; historia de 1 a 5 posiciones; vector de velocidad
@@ -442,7 +454,7 @@ la versión no coincide.
 |---|---|---|
 | Determinismo | Reproducibilidad, *snapshot*, evento tardío, independencia de flujos, código fuente sin APIs prohibidas, prueba de referencia | `sim`, `rdp`, `session` |
 | Modelo | Viraje (90° a 250 kt TAS en 44 ± 1 s), ascenso y descenso con el régimen de la tabla, nivelación sin pasarse, conversión de velocidad (D-07) | `sim` |
-| Vigilancia | Barrido (cada blanco cada 4 s con 15 rpm), cobertura, PSR solo, SSR solo, combinada, pérdida y recuperación, sin pistas duplicadas | `rdp` |
+| Vigilancia | Barrido (cada blanco cada 4 s con 15 rpm), cobertura, PSR solo, SSR solo, combinada, pérdida y recuperación, sin pistas duplicadas; aeronaves a menos de 1 NM en distinto nivel, una sin transpondedor, con y sin ruido, y recuperación de la pista por su código o su dirección de modo S | `rdp` |
 | Correlación | Por modo S, por código, manual, duplicado | `fdp` |
 | Interfaz | Contenido de etiquetas, cuadro del scope, vista y medición, mundo a partir de la base, panel de planes; parser de órdenes y plantillas de colación (N-07) | `scope`, `apps/radar`, `comms` |
 | Navegador | Dibujo del scope con 30 pistas y su tiempo por cuadro; sesión en el Web Worker. Fuera de CI: `npm run test:browser -w @atcsims-radar/scope` y `-w @atcsims-radar/app` | `scope`, `apps/radar` |

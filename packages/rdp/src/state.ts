@@ -1,9 +1,10 @@
 /**
  * Estado y paso de la vigilancia (PLAN.md §4.2, pasos 4 y 5).
  *
- * Después de que `sim` avanza un paso, cada sensor encendido barre su sector y el tracker procesa
- * los plots en orden de tiempo. El estado es JSON, como el de `sim`, y viaja en el mismo
- * *snapshot*. Los plots no se guardan: se vuelven a producir al rehacer.
+ * Después de que `sim` avanza un paso, cada sensor encendido barre su sector y el tracker asigna
+ * los plots del paso anterior, mirando también los de este (N-11). El estado es JSON, como el de
+ * `sim`, y viaja en el mismo *snapshot*: incluye esos plots pendientes, que no se pueden volver a
+ * producir porque el barrido ya pasó.
  */
 
 import { compareEvents, compareText, DT_S, type EventKey, type SimState } from '@atcsims-radar/sim';
@@ -13,7 +14,7 @@ import {
   associateManually,
   dissociate,
   indexSensors,
-  trackPlot,
+  trackPlots,
   type ManualProblem,
   type SensorIndex,
   type Track,
@@ -52,6 +53,11 @@ export interface RdpState {
    * el instante del cruce de la antena; el tracker no las lee.
    */
   previous: PreviousPosition[];
+  /**
+   * Plots del último paso, ordenados por tiempo. Se asignan en el paso siguiente, junto con los de
+   * ese paso: la pantalla los ve un paso (0,25 s) después de que la antena pasó.
+   */
+  pending: Plot[];
 }
 
 export function createRdpState(config: RdpConfig, sim: SimState): RdpState {
@@ -60,6 +66,7 @@ export function createRdpState(config: RdpConfig, sim: SimState): RdpState {
     tracks: [],
     nextTrackId: 1,
     previous: positionsOf(sim),
+    pending: [],
   };
 }
 
@@ -122,13 +129,14 @@ export function stepRdp(
   // porque `sort` es estable.
   plots.sort((a, b) => a.time - b.time || compareText(a.sensorId, b.sensorId));
   const tracker = { tracks: state.tracks, nextTrackId: state.nextTrackId };
-  for (const plot of plots) trackPlot(tracker, config.index, plot);
+  trackPlots(tracker, config.index, state.pending, plots);
   for (const id of ageTracks(tracker, config.index, (step + 1) * DT_S)) {
     notices?.push({ step, kind: 'TRACK_DROPPED', subject: String(id) });
   }
   state.tracks = tracker.tracks;
   state.nextTrackId = tracker.nextTrackId;
   state.previous = positionsOf(sim);
+  state.pending = plots;
   return plots;
 }
 

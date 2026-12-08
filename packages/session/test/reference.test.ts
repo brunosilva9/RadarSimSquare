@@ -15,7 +15,7 @@ import { farMssr, mssr, psr } from '../../rdp/test/harness.js';
 import { scenario, testBase } from '../../sim/test/fixtures.js';
 import { addEvent, advanceTo, createSession, initialState, stateHash, type SessionEvent, type World } from '../src/index.js';
 
-const REFERENCE_HASH = '430d22e0';
+const REFERENCE_HASH = '7a756c29';
 
 const base = testBase({ qnhHpa: 1009 });
 const world: World = {

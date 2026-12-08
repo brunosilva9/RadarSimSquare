@@ -62,6 +62,14 @@ export const TRACKER = {
   gateNm: 1,
   /** Lo que crece la ventana por cada segundo sin plot (maniobra no prevista), en NM. */
   gateGrowthNmPerS: 0.02,
+  /**
+   * Parte fija de la ventana de combinación: dos plots de sensores distintos en el mismo barrido
+   * son de la misma aeronave si están a menos de esto más `gateSigmas` veces su error típico
+   * combinado. La misma ventana vale para una pista de un solo barrido. En NM.
+   */
+  combineNm: 0.1,
+  /** Errores típicos que cubre la ventana de combinación: con 4, se sale uno de cada 3000 plots. */
+  gateSigmas: 4,
   /** Velocidad máxima que se supone a una pista con un solo plot, para su ventana, en nudos. */
   maxSpeedKt: 600,
   /** Diferencia de modo C que se tolera entre una pista y un plot sin contar el tiempo, en pies. */
