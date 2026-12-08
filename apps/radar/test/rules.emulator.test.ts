@@ -96,6 +96,7 @@ const denied = (pending: Promise<unknown>) => expect(pending).rejects.toMatchObj
 
 /** Los roles de `users/{uid}` en ATCsimS, con el de pseudopiloto que agrega su N-16. */
 const USERS = {
+  'uid-adm': 'admin',
   'uid-ins': 'instructor',
   'uid-ins2': 'instructor',
   'uid-ctl': 'student',
@@ -118,6 +119,7 @@ const definition = demoDefinition({ aircraft: setup.aircraft, plans: setup.plans
 
 const db = {} as Record<keyof typeof USERS | 'anon', Firestore>;
 let sessionId = '';
+let rules = '';
 
 beforeAll(async () => {
   await setRules(OPEN_RULES);
@@ -125,7 +127,9 @@ beforeAll(async () => {
   for (const [uid, role] of Object.entries(USERS)) await setDoc(doc(seeder, 'users', uid), { role });
   await setDoc(doc(seeder, 'fixes', 'TEST'), { id: 'TEST' });
   await setDoc(doc(seeder, 'scenarios', 'TEST'), { name: 'TEST' });
-  await setRules(await atcsimsRules());
+  await setDoc(doc(seeder, 'radarScenarios', 'TEST'), { name: 'TEST' });
+  rules = await atcsimsRules();
+  await setRules(rules);
   for (const uid of Object.keys(USERS) as (keyof typeof USERS)[]) db[uid] = client(uid);
   db.anon = client(null);
 });
@@ -246,14 +250,57 @@ describe('reglas de radarRuns', () => {
 });
 
 describe('la base de navegación del radar', () => {
-  it('la carga cualquier cuenta; una colección sin regla queda como dato que falta', async () => {
-    // `airspaces` todavía no existe en ATCsimS: sin regla, Firestore la niega.
-    await denied(getDoc(doc(db['uid-ctl'], 'airspaces', 'X')));
+  it('la carga cualquier cuenta, también las colecciones planificadas que todavía están vacías', async () => {
     const { base, loaded } = await loadNavBase(db['uid-ctl']);
-    expect(base.airspaces).toBeNull();
-    expect(loaded.find((l) => l.collection === 'airspaces')?.count).toBeNull();
+    expect(base.airspaces).toEqual([]);
     expect(loaded.find((l) => l.collection === 'fixes')?.count).toBe(1);
     await denied(loadNavBase(db.anon));
+  });
+
+  it('si la regla de airspaces no está publicada, la colección queda como dato que falta', async () => {
+    const without = rules.replace(/^\s*match \/airspaces\/\{doc\}.*$/m, '');
+    expect(without).not.toBe(rules);
+    await setRules(without);
+    try {
+      await denied(getDoc(doc(db['uid-ctl'], 'airspaces', 'X')));
+      const { base, loaded } = await loadNavBase(db['uid-ctl']);
+      expect(base.airspaces).toBeNull();
+      expect(loaded.find((l) => l.collection === 'airspaces')?.count).toBeNull();
+    } finally {
+      await setRules(rules);
+    }
+  });
+
+  it('las colecciones planificadas de la base las lee cualquier cuenta y las edita solo admin', async () => {
+    for (const name of ['airspaces', 'minimumAltitudes', 'routingRules']) {
+      await getDoc(doc(db['uid-ctl'], name, 'X'));
+      await denied(getDoc(doc(db.anon, name, 'X')));
+      await denied(setDoc(doc(db['uid-ins'], name, 'X'), { id: 'X' }));
+      await setDoc(doc(db['uid-adm'], name, 'X'), { id: 'X' });
+    }
+  });
+});
+
+describe('escenarios, perfiles y fraseología del radar', () => {
+  it('los escenarios son del instructor, como el banco: el alumno no los ve', async () => {
+    expect((await getDoc(doc(db['uid-ins'], 'radarScenarios', 'TEST'))).exists()).toBe(true);
+    await setDoc(doc(db['uid-ins'], 'radarScenarios', 'NUEVO'), { name: 'NUEVO' });
+    await denied(getDoc(doc(db['uid-ctl'], 'radarScenarios', 'TEST')));
+    await denied(getDoc(doc(db['uid-pil'], 'radarScenarios', 'TEST')));
+    await denied(setDoc(doc(db['uid-ctl'], 'radarScenarios', 'X'), { name: 'X' }));
+  });
+
+  it('los perfiles de safety nets los lee el puesto del alumno y los edita el instructor', async () => {
+    await setDoc(doc(db['uid-ins'], 'radarSafetyNetProfiles', 'P1'), { name: 'P1' });
+    expect((await getDoc(doc(db['uid-ctl'], 'radarSafetyNetProfiles', 'P1'))).exists()).toBe(true);
+    await denied(setDoc(doc(db['uid-ctl'], 'radarSafetyNetProfiles', 'P1'), { name: 'otro' }));
+    await denied(getDoc(doc(db.anon, 'radarSafetyNetProfiles', 'P1')));
+  });
+
+  it('la fraseología la lee cualquier cuenta y la edita solo admin', async () => {
+    await setDoc(doc(db['uid-adm'], 'radarPhraseology', 'es'), { language: 'es' });
+    expect((await getDoc(doc(db['uid-ctl'], 'radarPhraseology', 'es'))).exists()).toBe(true);
+    await denied(setDoc(doc(db['uid-ins'], 'radarPhraseology', 'es'), { language: 'es' }));
   });
 });
 
