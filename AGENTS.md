@@ -69,13 +69,15 @@ npm run dev                         # requiere apps/radar/.env.local (misma conf
 npm run typecheck
 npm test
 npm run build
+npm run test:firefox -w @atcsims-radar/session   # una vez antes: npx playwright install firefox
 ```
 
 Los paquetes internos (`@atcsims-radar/*`) no se compilan: exportan su `src/index.ts`, que Vite
 y Vitest transforman directamente. Los de ATCsimS se usan publicados, con versión fija.
 
 Antes de dar una tarea por terminada deben pasar `typecheck`, `test` y `build`: son los mismos
-pasos del workflow de CI.
+pasos del workflow de CI. Un cambio en `sim`, `rdp` o `session` además pasa `test:firefox`: la
+prueba de referencia tiene que dar el mismo resumen en Node y en Firefox.
 
 ## Base de datos compartida
 

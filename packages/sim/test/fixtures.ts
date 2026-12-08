@@ -10,8 +10,10 @@ import type { AircraftType, CategoryPerformanceLevel, PerformanceLevel } from '@
 import {
   addAircraft,
   buildSimBase,
+  cosDeg,
   createSimState,
   planeOrigin,
+  sinDeg,
   type AircraftSpec,
   type BaseFix,
   type SimBase,
@@ -130,6 +132,7 @@ export function spec(overrides: Partial<AircraftSpec> & Pick<AircraftSpec, 'id'>
     headingDeg: 0,
     route: [],
     squawk: '2000',
+    transponderOn: true,
     modeSAddress: null,
     flightId: null,
     ...overrides,
@@ -138,7 +141,9 @@ export function spec(overrides: Partial<AircraftSpec> & Pick<AircraftSpec, 'id'>
 
 /**
  * Escenario de referencia para las pruebas de determinismo: `count` aeronaves repartidas en
- * círculo alrededor del origen, con rutas, niveles y tipos variados.
+ * círculo alrededor del origen, con rutas, niveles y tipos variados. Las posiciones se calculan con
+ * `detmath` y no con `Math.sin`: la prueba de referencia tiene que partir del mismo estado en
+ * Node y en Firefox. Las aeronaves pares tienen modo S.
  */
 export function scenario(base: SimBase, count: number, seed = 20261208): SimState {
   const state = createSimState(seed);
@@ -159,12 +164,14 @@ export function scenario(base: SimBase, count: number, seed = 20261208): SimStat
       spec({
         id: `AC${String(i).padStart(2, '0')}`,
         icaoType: types[i % types.length] as string,
-        position: { x: radius * Math.sin((angle * Math.PI) / 180), y: radius * Math.cos((angle * Math.PI) / 180) },
+        position: { x: radius * sinDeg(angle), y: radius * cosDeg(angle) },
         pressureAltFt: 6000 + (i % 7) * 2000,
         headingDeg: (angle + 180) % 360,
         route: routes[i % routes.length] as readonly string[],
         // Códigos octales: 4000, 4001… 4007, 4010…
         squawk: (0o4000 + i).toString(8),
+        modeSAddress: i % 2 === 0 ? (0xe80000 + i).toString(16).toUpperCase() : null,
+        flightId: i % 2 === 0 ? `AC${String(i).padStart(2, '0')}` : null,
       }),
     );
   }

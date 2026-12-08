@@ -29,6 +29,8 @@ export type LateralTarget =
 export type SpeedTarget = { readonly mode: 'PROFILE' } | { readonly mode: 'ASSIGNED'; readonly iasKt: number };
 
 export interface Transponder {
+  /** Apagado, en standby o sin transpondedor: no contesta al SSR y la aeronave es solo un eco primario. */
+  on: boolean;
   /** Código de modo A, cuatro dígitos octales. */
   code: string;
   modeC: boolean;
@@ -100,6 +102,8 @@ export interface AircraftSpec {
   /** Ruta fix a fix. Vacía = mantiene el rumbo inicial. */
   readonly route: readonly string[];
   readonly squawk: string;
+  /** False para una aeronave sin transpondedor o con el transpondedor apagado. */
+  readonly transponderOn: boolean;
   readonly modeSAddress: string | null;
   readonly flightId: string | null;
 }
@@ -151,6 +155,7 @@ export function createAircraft(base: SimBase, seed: number, spec: AircraftSpec):
     targetAltFt: spec.pressureAltFt,
     speed: { mode: 'PROFILE' },
     transponder: {
+      on: spec.transponderOn,
       code: spec.squawk,
       modeC: true,
       modeSAddress: spec.modeSAddress,

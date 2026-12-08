@@ -68,9 +68,11 @@ npm run dev          # servidor de desarrollo de apps/radar
 npm run typecheck    # TypeScript estricto en todos los paquetes
 npm test             # pruebas
 npm run build        # build de producción en apps/radar/dist
+npm run test:firefox -w @atcsims-radar/session   # prueba de referencia del motor en Firefox
 ```
 
-`typecheck`, `test` y `build` son los mismos pasos del workflow de CI.
+`typecheck`, `test` y `build` son los mismos pasos del workflow de CI. La prueba en Firefox no corre
+en CI: se ejecuta antes de cambiar el motor y necesita una vez `npx playwright install firefox`.
 
 ## Estructura
 

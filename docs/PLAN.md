@@ -147,8 +147,11 @@ tamaño del paso.
 - **Una prueba revisa el código fuente** de `sim`, `rdp`, `fdp` y `session` y falla si encuentra
   `Math.random`, `Date.now`, `performance.now`, `new Date` o una función trascendente de `Math`.
 - **Prueba de referencia:** un escenario fijo de 10 minutos con 3 sensores y 12 aeronaves produce un
-  resumen numérico (hash FNV-1a del JSON canónico del estado) que se guarda en el repo. Corre en
-  Node en CI; antes de cerrar N-04 se verifica también en Firefox (Vitest en modo navegador).
+  resumen numérico (hash FNV-1a del JSON canónico del estado) que se guarda en el repo
+  (`packages/session/test/reference.test.ts`). Corre en Node en CI y en Firefox con
+  `npm run test:firefox -w @atcsims-radar/session` (Vitest en modo navegador con Playwright); desde
+  N-04 los dos dan el mismo valor. Un cambio del motor que mueve el resumen lo actualiza en el
+  mismo commit y lo explica.
 
 ### 4.4. Geometría: plano local
 
@@ -263,10 +266,16 @@ MSAW (M-04), y se declara como limitación.
   con el mismo código generan un aviso de código duplicado.
 - Los parámetros de detección y ruido son provisionales y configurables por el instructor.
 
-**Combinación en el sitio.** El PSR y el MSSR de Cerro Colorado giran a la misma velocidad (15 rpm
-en `radars`). Sus plots se combinan si caen dentro de una ventana de distancia y azimut; eso da la
-pista combinada de CU-04. Si el ATC confirma que no comparten antena, la combinación se hace en el
-tracker.
+**Combinación en el tracker.** Un plot PSR y uno SSR del mismo avión actualizan la misma pista de
+sistema: esa es la pista combinada de CU-04, compartan antena o no. El PSR y el MSSR de Cerro
+Colorado giran a la misma velocidad (15 rpm en `radars`) y sus plots llegan en el mismo instante;
+dos plots a menos de 1 s cuentan como un barrido. Como la pista es una sola, la pérdida de un
+sensor no la duplica ni la borra (EO-05, EO-06).
+
+**Simplificaciones de la etapa 1**, declaradas: el plot usa la distancia sobre el suelo y no la
+oblicua; el horizonte radar toma la elevación de la antena y la altitud de presión del blanco sobre
+el nivel del mar; el modo S informa la altitud de 100 en 100 ft, como el modo C. Los parámetros de
+detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF-11).
 
 **Tracker.** Pistas de sistema alimentadas por todos los sensores, en orden de tiempo:
 

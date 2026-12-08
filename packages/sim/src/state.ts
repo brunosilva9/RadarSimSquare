@@ -51,8 +51,15 @@ export interface InstructionEvent {
 /** Eventos que entiende el motor. Crece con el pseudopiloto y el instructor (N-08, N-09). */
 export type SimEvent = InstructionEvent;
 
+/** Lo que todo evento de la sesión lleva para ordenarse, sea de `sim`, de `rdp` o de `fdp`. */
+export interface EventKey {
+  readonly step: number;
+  readonly author: string;
+  readonly seq: number;
+}
+
 /** Orden total de los eventos: paso, autor y secuencia (PLAN.md §4.2). */
-export function compareEvents(a: SimEvent, b: SimEvent): number {
+export function compareEvents(a: EventKey, b: EventKey): number {
   return a.step - b.step || compareText(a.author, b.author) || a.seq - b.seq;
 }
 

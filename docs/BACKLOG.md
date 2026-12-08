@@ -119,36 +119,6 @@ longitud igual a su latitud.
 
 **Depende de.** ATCsimS N-03, N-13, N-14 y N-15.
 
-### N-04 · Sensores PSR y SSR, seguimiento y asociación
-
-**Cubre.** CU-02, CU-03, CU-04, CU-05; EO-01 a EO-06; RNF-01.
-
-**Contexto.** El requisito crítico es que el radar no sea un dibujo de aviones: los sensores generan
-plots independientes y el RDP mantiene pistas (§12-A, §13; PLAN.md §4.6).
-
-**Alcance.**
-
-1. Interfaz `Sensor` común; PSR y SSR (modos A, C y S, SPI) configurados desde `radars`.
-2. Barrido continuo: cada blanco se detecta cuando la antena cruza su azimut.
-3. Cobertura por alcance, horizonte radar, cono de silencio y alcance mínimo del PSR; probabilidad
-   de detección, ruido y ecos falsos con parámetros provisionales.
-4. Combinación de plots PSR y MSSR del mismo sitio.
-5. Tracker α-β con `dt` variable: adquisición, confirmación, memoria, pérdida y recuperación;
-   calidad de pista; historia de 1 a 5 posiciones; vector de velocidad.
-6. Asociación y desasociación manual PSR/SSR.
-7. Aviso de código duplicado.
-8. Prueba de referencia de 10 minutos verificada en Node y en Firefox.
-
-**Criterios de aceptación.**
-
-- Criterios 1, 2 y 3 de REQUISITOS.md §10 como pruebas del motor.
-- Con el SSR apagado, la pista sigue con PSR (EO-05) y al revés (EO-06), sin duplicarse.
-- Con 15 rpm, cada pista se actualiza cada 4 s; con 12 rpm, cada 5 s.
-- La prueba de referencia da el mismo hash en Node y en Firefox.
-
-**Depende de.** Para ver blancos en la aplicación: coordenadas de antenas (N-02); las
-pruebas usan sensores de prueba que solo existen en ellas.
-
 ### N-05 · Presentación radar básica
 
 **Cubre.** CU-01, CU-06 (visualización); EO-01 a EO-03; RNF-03, RNF-12.
@@ -180,7 +150,8 @@ pruebas usan sensores de prueba que solo existen en ellas.
 - D-09: símbolos y formato de etiqueta de referencia.
 - D-05: fondo con MapLibre o solo mapa de video.
 
-**Depende de.** N-04.
+**Depende de.** Para ver los blancos de los sensores de Santiago: coordenadas y elevación de las
+antenas (N-02). Sin ellas, los sensores no se crean y la pantalla lo dice (`sensorFromRadar`).
 
 ### N-06 · Planes de vuelo y correlación
 
@@ -203,8 +174,6 @@ pruebas usan sensores de prueba que solo existen en ellas.
 **Criterios de aceptación.**
 
 - Criterios 4 y 7 de REQUISITOS.md §10 automatizados.
-
-**Depende de.** N-04.
 
 ### N-07 · Instrucciones desde la etiqueta y comunicaciones con voz
 
@@ -296,16 +265,17 @@ motor; solo viajan eventos (PLAN.md §5).
 
 **Cubre.** RNF-14; la decisión de N-01 de usar las mismas versiones mayores que ATCsimS.
 
-**Contexto.** El 8 de diciembre de 2026, `npm audit` reporta 7 avisos. Tres vienen de vitest 3.2.7:
-2 críticos por `tinypool` y uno moderado por `@vitest/mocker`. Se corrigen en vitest 4.1.12, pero
-vitest solo corre las pruebas y no llega al sitio. Los otros cuatro son altos y vienen de
+**Contexto.** El 8 de diciembre de 2026, `npm audit` reporta 8 avisos. Cuatro vienen de vitest 3.2.7:
+2 críticos por `tinypool` y dos moderados por `@vitest/mocker`, uno de ellos a través de
+`@vitest/browser` (la prueba de referencia en Firefox). Se corrigen en vitest 4.1.12, pero vitest
+solo corre las pruebas y no llega al sitio. Los otros cuatro son altos y vienen de
 `@grpc/grpc-js`, que `@firebase/firestore` fija en `~1.9.0` hasta `firebase` 13.4.0, la última
 versión. Esos no tienen arreglo, no entran en el bundle del navegador y los avisos son del lado
 servidor. ATCsimS registró el mismo problema en ATCsimS N-17.
 
 **Alcance.**
 
-1. Subir vitest a la misma versión mayor que elija ATCsimS N-17.
+1. Subir vitest y `@vitest/browser` a la misma versión mayor que elija ATCsimS N-17.
 2. Verificar `typecheck`, `test` y `build`.
 
 **Criterios de aceptación.**

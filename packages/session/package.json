@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:firefox": "vitest run --config vitest.firefox.config.ts"
   },
   "dependencies": {
     "@atcsims-radar/fdp": "0.1.0",
