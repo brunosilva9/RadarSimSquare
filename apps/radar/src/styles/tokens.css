@@ -83,6 +83,8 @@
   --scope-alert: #ff4d3a;
   /* Transferencia entrante o saliente. */
   --scope-transfer: #c3a6ff;
+  /* Menús sobre el scope (los de la etiqueta): apenas más claros que el fondo, con borde del mapa. */
+  --scope-panel: #0e171b;
 
   --radius: 4px;
   --gap: 12px;

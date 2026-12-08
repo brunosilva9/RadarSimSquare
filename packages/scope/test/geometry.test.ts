@@ -10,6 +10,7 @@ import {
   formatDistance,
   hitTest,
   labelBox,
+  labelCellBoxes,
   labelLines,
   leaderEnd,
   measure,
@@ -144,6 +145,18 @@ describe('etiqueta en pantalla', () => {
     expect(box.h).toBe(3 * 15 + 4);
   });
 
+  it('cada campo de la etiqueta tiene su caja, donde lo pone el dibujo', () => {
+    const lines = labelLines(track, null);
+    const box = { x: 200, y: 40, w: 44, h: 49 };
+    const cells = labelCellBoxes(box, lines, metrics);
+    expect(cells.map((c) => c.field)).toEqual(['CODE', 'REPORTED_LEVEL', 'GROUND_SPEED']);
+    expect(cells[0]?.box).toEqual({ x: 202, y: 42, w: 5 * 8, h: 15 });
+    expect(cells[2]?.box).toEqual({ x: 202, y: 42 + 2 * 15, w: 2 * 8, h: 15 });
+    // En una línea con dos celdas, la segunda empieza después del espacio.
+    const two = labelCellBoxes(box, [[...(lines[0] ?? []), { field: 'SPI', text: 'ID', source: 'SENSOR', emphasis: 'NORMAL' }]], metrics);
+    expect(two[1]?.box.x).toBe(202 + 6 * 8);
+  });
+
   it('la línea guía termina en el borde de la caja más cercano al blanco', () => {
     const box = { x: 120, y: 40, w: 60, h: 40 };
     expect(leaderEnd(100, 100, box)).toEqual({ x: 120, y: 80 });
@@ -162,12 +175,14 @@ describe('etiqueta en pantalla', () => {
   });
 
   it('bajo el puntero, la etiqueta de encima antes que el blanco', () => {
+    const level = { field: 'REPORTED_LEVEL' as const, box: { x: 122, y: 62, w: 24, h: 15 } };
     const layouts = [
-      { trackId: 1, sx: 100, sy: 100, label: { x: 110, y: 50, w: 60, h: 40 } },
-      { trackId: 2, sx: 300, sy: 100, label: { x: 120, y: 60, w: 60, h: 40 } },
+      { trackId: 1, sx: 100, sy: 100, label: { x: 110, y: 50, w: 60, h: 40 }, cells: [] },
+      { trackId: 2, sx: 300, sy: 100, label: { x: 120, y: 60, w: 60, h: 40 }, cells: [level] },
     ];
-    expect(hitTest(layouts, 130, 70)).toEqual({ kind: 'LABEL', trackId: 2 });
-    expect(hitTest(layouts, 115, 55)).toEqual({ kind: 'LABEL', trackId: 1 });
+    expect(hitTest(layouts, 130, 70)).toEqual({ kind: 'LABEL', trackId: 2, cell: level });
+    expect(hitTest(layouts, 160, 90)).toEqual({ kind: 'LABEL', trackId: 2, cell: null });
+    expect(hitTest(layouts, 115, 55)).toEqual({ kind: 'LABEL', trackId: 1, cell: null });
     expect(hitTest(layouts, 104, 103)).toEqual({ kind: 'TARGET', trackId: 1 });
     expect(hitTest(layouts, 200, 200)).toBeNull();
   });

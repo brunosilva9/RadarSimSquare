@@ -7,7 +7,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      exclude: [...configDefaults.exclude, 'test/**/*.browser.test.ts'],
+      exclude: [...configDefaults.exclude, 'test/**/*.browser.test.{ts,tsx}'],
     },
   }),
 );

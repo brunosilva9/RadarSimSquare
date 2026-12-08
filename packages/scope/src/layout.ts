@@ -6,7 +6,7 @@
  * cajas, así que lo que se ve es lo que se puede agarrar.
  */
 
-import { lineText, type LabelLine } from './label.js';
+import { lineText, type LabelField, type LabelLine } from './label.js';
 
 export interface Box {
   readonly x: number;
@@ -45,6 +45,36 @@ export function labelBox(sx: number, sy: number, offset: LabelOffset, lines: rea
   const w = chars * metrics.charWidth + 2 * LABEL_PADDING;
   const h = lines.length * metrics.lineHeight + 2 * LABEL_PADDING;
   return { x: sx + offset.dx, y: sy + offset.dy - h, w, h };
+}
+
+/** Caja de una celda de la etiqueta: el campo que el controlador toca para dar una instrucción. */
+export interface CellBox {
+  readonly field: LabelField;
+  readonly box: Box;
+}
+
+/**
+ * Cajas de las celdas, con la misma cuenta de columnas que el dibujo: cada celda empieza un carácter
+ * después de la anterior. El espacio entre celdas no es de ninguna.
+ */
+export function labelCellBoxes(box: Box, lines: readonly LabelLine[], metrics: TextMetrics): CellBox[] {
+  const cells: CellBox[] = [];
+  lines.forEach((line, row) => {
+    let column = 0;
+    for (const cell of line) {
+      cells.push({
+        field: cell.field,
+        box: {
+          x: box.x + LABEL_PADDING + column * metrics.charWidth,
+          y: box.y + LABEL_PADDING + row * metrics.lineHeight,
+          w: cell.text.length * metrics.charWidth,
+          h: metrics.lineHeight,
+        },
+      });
+      column += cell.text.length + 1;
+    }
+  });
+  return cells;
 }
 
 /**
@@ -92,9 +122,13 @@ export interface TrackLayout {
   readonly sx: number;
   readonly sy: number;
   readonly label: Box;
+  readonly cells: readonly CellBox[];
 }
 
-export type Hit = { readonly kind: 'LABEL' | 'TARGET'; readonly trackId: number };
+/** En la etiqueta, el campo bajo el puntero y su caja; null en el margen o entre celdas. */
+export type Hit =
+  | { readonly kind: 'LABEL'; readonly trackId: number; readonly cell: CellBox | null }
+  | { readonly kind: 'TARGET'; readonly trackId: number };
 
 const inside = (box: Box, x: number, y: number) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
 
@@ -105,7 +139,10 @@ const inside = (box: Box, x: number, y: number) => x >= box.x && x <= box.x + bo
 export function hitTest(layouts: readonly TrackLayout[], x: number, y: number): Hit | null {
   for (let i = layouts.length - 1; i >= 0; i--) {
     const layout = layouts[i] as TrackLayout;
-    if (inside(layout.label, x, y)) return { kind: 'LABEL', trackId: layout.trackId };
+    if (inside(layout.label, x, y)) {
+      const cell = layout.cells.find((c) => inside(c.box, x, y)) ?? null;
+      return { kind: 'LABEL', trackId: layout.trackId, cell };
+    }
   }
   let best: Hit | null = null;
   let bestDistance = TARGET_HIT_RADIUS;

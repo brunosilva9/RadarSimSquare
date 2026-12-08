@@ -343,6 +343,42 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   radiotelefónico cuando `operators` lo tenga; si no, se deletrea el código.
 - **Registro:** cada instrucción y colación queda como evento con su paso.
 
+**Cómo quedó en N-07.**
+
+- `@atcsims-radar/comms` es pura y se prueba en Node: la línea de órdenes (`parseCommand` y la
+  tabla `COMMANDS`, que arma también la ayuda en pantalla), la fraseología ES/EN como datos en
+  `phraseology.ts` (D-08), los números dichos como en radio y el indicativo con designador
+  radiotelefónico.
+- Sintaxis: el indicativo, que se omite si hay una pista elegida, y las órdenes separadas por
+  espacios, con el valor junto o tras un espacio: `r270` rumbo por el lado más corto, `ri`/`rd`
+  rumbo virando a la izquierda o a la derecha, `vi20`/`vd30` virar grados, `n120` nivel de vuelo,
+  `a45` altitud (cientos de pie con menos de cuatro cifras), `v250` IAS, `vn` velocidad normal,
+  `d ASIMO` directo, `rn` retomar navegación propia, `sq4521` código, `id` IDENT y `c119.7`
+  contactar otra frecuencia. Una línea con un error no sale a medias.
+- Los rumbos se dan en magnético y se pasan a verdadero con la variación de la base antes de
+  llegar al simulador; sin variación se toman como verdaderos y la pantalla lo avisa.
+- Cada campo de la etiqueta abre el menú que lo cambia: la identificación, el rumbo; los niveles,
+  el nivel; la velocidad, la velocidad; el destino, la ruta; el código, el código. Los valores de
+  partida salen del cuadro (vector de la pista, plan del FDP). El menú arma la misma línea que la
+  línea de órdenes y la muestra, para que el alumno aprenda la sintaxis. Con teclado: las flechas
+  cambian el valor, Intro transmite y Escape cierra.
+- La radio está en el Web Worker: cada instrucción entra como evento `INSTRUCTION` en el paso
+  actual, y la colación (avisos `READBACK` y `UNABLE` de `sim/pilot`) vuelve una vez por
+  transmisión, con «imposible» y el motivo si algo no se puede cumplir. A un indicativo que no
+  vuela no contesta nadie.
+- Voz con Web Speech API. `speechSynthesis` no entrega el audio, así que el filtro pasa-banda de
+  REQUISITOS.md §19.3 no se puede aplicar a la voz: el efecto se arma alrededor (clic de squelch y
+  soplido en la banda de la radio). El filtro sobre la voz llega con Piper (M-06). Cada aeronave
+  tiene voz, tono y velocidad propios, derivados de su indicativo.
+- El idioma de la fraseología y la voz se guardan por usuario en el navegador; el idioma por
+  ejercicio llega con N-08. La fraseología es provisional (D-06) hasta que la valide un
+  controlador del TMA Santiago.
+- RNF-13 pide que la fraseología pase por i18next. Pasa por las plantillas tipadas de `comms`
+  (D-08), porque su idioma se elige aparte del de la interfaz (un alumno puede practicar la
+  fraseología en inglés con la pantalla en español) y porque `comms` no depende de React. Lo que
+  RNF-13 protege se cumple igual: ningún texto escrito en un componente, español por defecto e
+  inglés opcional, y la paridad de claves la comprueba el tipo de las plantillas.
+
 ### 4.9. Presentación (`scope`)
 
 - PixiJS v8 con capas separadas: mapa de video (estático, se redibuja solo al hacer zoom), blancos e
@@ -456,8 +492,8 @@ la versión no coincide.
 | Modelo | Viraje (90° a 250 kt TAS en 44 ± 1 s), ascenso y descenso con el régimen de la tabla, nivelación sin pasarse, conversión de velocidad (D-07) | `sim` |
 | Vigilancia | Barrido (cada blanco cada 4 s con 15 rpm), cobertura, PSR solo, SSR solo, combinada, pérdida y recuperación, sin pistas duplicadas; aeronaves a menos de 1 NM en distinto nivel, una sin transpondedor, con y sin ruido, y recuperación de la pista por su código o su dirección de modo S | `rdp` |
 | Correlación | Por modo S, por código, manual, duplicado | `fdp` |
-| Interfaz | Contenido de etiquetas, cuadro del scope, vista y medición, mundo a partir de la base, panel de planes; parser de órdenes y plantillas de colación (N-07) | `scope`, `apps/radar`, `comms` |
-| Navegador | Dibujo del scope con 30 pistas y su tiempo por cuadro; sesión en el Web Worker. Fuera de CI: `npm run test:browser -w @atcsims-radar/scope` y `-w @atcsims-radar/app` | `scope`, `apps/radar` |
+| Interfaz | Contenido de etiquetas y sus campos, cuadro del scope, vista y medición, mundo a partir de la base, panel de planes; parser de órdenes, plantillas de colación, menús de la etiqueta, radio y voz (N-07) | `scope`, `apps/radar`, `comms` |
+| Navegador | Dibujo del scope con 30 pistas y su tiempo por cuadro; sesión en el Web Worker con la colación; menú de la etiqueta con teclado y ratón. Fuera de CI: `npm run test:browser -w @atcsims-radar/scope` y `-w @atcsims-radar/app` | `scope`, `apps/radar` |
 | Rendimiento | RNF-02 en Vitest; RNF-03 medido en Firefox sin GPU y, a mano, en el portátil | `session`, `scope` |
 
 Criterios de aceptación de REQUISITOS.md §10:
@@ -471,7 +507,7 @@ Criterios de aceptación de REQUISITOS.md §10:
 | 5 | Rumbo por guía vectorial | N-03 | `sim`: viraje progresivo al régimen calculado |
 | 6 | Ascenso y descenso | N-03 | `sim`: llega al nivel con el régimen de su tipo |
 | 7 | Correlación de planes | N-06 | `fdp` |
-| 8 | Ver y modificar etiquetas | N-05, N-07 | `scope`: contenido; manual: arrastre y formato |
+| 8 | Ver y modificar etiquetas | N-05, N-07 | `apps/radar`: nivel, código e IDENT dados por radio se ven en la etiqueta; `scope`: contenido y campos de la etiqueta; manual: arrastre y formato |
 | 9 | Transferencia | M-01 | Etapa 2 |
 | 10 | Safety nets | M-03 | Etapa 2 (en la etapa 1, discrepancia de nivel) |
 | 11 | El instructor genera y modifica escenarios | N-08, N-09 | `session`: eventos del instructor |
@@ -505,7 +541,7 @@ antes de cada ítem:
 | N-01 | D-04: nombre visible del producto (el repositorio ya es `RadarSimSquare`) |
 | N-03 | D-02 (tipo de instrucción) y D-07 (velocidad asignada): adoptadas en N-03 con la recomendación de REQUISITOS.md §23, revisables |
 | N-05 | D-09 (símbolos y etiqueta de referencia) y D-05 (fondo): adoptadas en N-05 de forma provisional, revisables |
-| N-07 | D-06 (fraseología de referencia) y D-08 (dónde viven las plantillas) |
+| N-07 | D-06 (fraseología de referencia) y D-08 (dónde viven las plantillas): adoptadas en N-07 de forma provisional, revisables |
 | N-09 | D-01 (confirmar eventos por Firestore con la latencia medida) |
 
 ---

@@ -7,7 +7,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { rdpConfig } from '@atcsims-radar/rdp';
-import { buildFrame, type ScopeFrame } from '@atcsims-radar/scope';
+import { buildFrame, formatLevel, labelLines, type ScopeFrame } from '@atcsims-radar/scope';
 import { advanceBy, createSession, initialState, type Session } from '@atcsims-radar/session';
 import { addAircraft, createSimState, stepsFor } from '@atcsims-radar/sim';
 
@@ -166,5 +166,42 @@ describe('la radio en la sesión', () => {
     const replies = collectReplies(session, radio);
     expect(replies.map((r) => r.transmissionId).sort()).toEqual(['a', 'b']);
     expect(radio.pending).toEqual([]);
+  });
+});
+
+describe('criterio 8 de REQUISITOS §10: la etiqueta cambia con lo que dice el controlador', () => {
+  it('nivel, código e IDENT dados por radio se ven en la etiqueta de la pista', () => {
+    const session = demoSession();
+    const radio = createRadio();
+    advanceBy(session, stepsFor(20));
+    const before = buildFrame(session.world, session.state, session.state.sim.step);
+    const plan = before.plans.find((p) => p.trackId !== null && p.clearedLevelFt !== null);
+    if (plan === undefined || plan.clearedLevelFt === null) throw new Error('ningún plan correlacionado con nivel');
+    const levelFt = plan.clearedLevelFt - 2000;
+    const sent = transmit(session, radio, {
+      type: 'TRANSMIT',
+      transmissionId: 'tx',
+      callsign: plan.callsign,
+      instructions: [
+        { kind: 'LEVEL_CHANGE', altitudeFt: levelFt, reference: 'FL' },
+        { kind: 'SQUAWK', code: '4521' },
+        { kind: 'IDENT' },
+      ],
+    });
+    expect(sent).toBe(true);
+
+    // La demora del piloto y un barrido para que el sensor vea el código nuevo.
+    advanceBy(session, stepsFor(12));
+    const after = buildFrame(session.world, session.state, session.state.sim.step);
+    const nowPlan = after.plans.find((p) => p.id === plan.id);
+    const track = after.tracks.find((t) => t.id === plan.trackId);
+    if (nowPlan === undefined || track === undefined) throw new Error('se perdió la pista o el plan');
+    expect(nowPlan.trackId).toBe(track.id);
+    const cells = labelLines(track, nowPlan).flat();
+    const text = (field: string) => cells.find((c) => c.field === field)?.text ?? null;
+    expect(text('CLEARED_LEVEL')).toBe(formatLevel(levelFt));
+    expect(track.code).toBe('4521');
+    expect(track.codeMismatch).toBe(false);
+    expect(text('SPI')).toBe('ID');
   });
 });

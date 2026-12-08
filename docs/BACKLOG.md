@@ -171,36 +171,6 @@ pistas, un mapa de 300 fixes y etiquetas (`npm run test:browser -w @atcsims-rada
 mediana por dibujo al hacer zoom y desplazar, sin perder cuadros. Falta medirlo a mano en el
 portátil de 1366×768 y que un controlador verifique el criterio de CU-04.
 
-### N-07 · Instrucciones desde la etiqueta y comunicaciones con voz
-
-**Cubre.** CU-09, CU-10, CU-14 (texto y colación por voz); §19 nivel 1; RNF-13.
-
-**Contexto.** El controlador trabaja sobre la etiqueta y el piloto contesta con voz (PLAN.md §4.8).
-
-**Alcance.**
-
-1. Instrucciones de rumbo, viraje relativo, nivel, velocidad, directo, código, IDENT y contacto
-   desde la etiqueta (clic y teclado) y por una línea de órdenes compacta con ayuda en pantalla.
-2. `packages/comms`: plantillas de fraseología ES/EN como datos versionados, números dichos como en
-   radio, indicativo con designador radiotelefónico cuando exista.
-3. Colación del piloto con Web Speech API y efecto de radio (Web Audio API); idioma por ejercicio y
-   por usuario.
-4. Registro de instrucciones y colaciones como eventos.
-
-**Criterios de aceptación.**
-
-- Una instrucción de rumbo dada en la etiqueta se oye colacionada en español y, cambiando el idioma,
-  en inglés.
-- Pruebas del parser y de las plantillas en verde.
-- Criterio 8 de REQUISITOS.md §10.
-
-**Decisiones pendientes.**
-
-- D-06: fraseología de referencia y quién la valida.
-- D-08: dónde viven las plantillas (recomendación: en el repo durante la etapa 1).
-
-**Depende de.** N-05.
-
 ### N-08 · Modo individual jugable
 
 **Cubre.** CU-15 (piloto automático), CU-16 (básico), CU-17 (registro); §20.4; criterios 11 y 12
@@ -219,13 +189,15 @@ pseudopiloto ni instructor y sin escribir en la base hasta el final (PLAN.md §2
 4. Al cerrar, `radarRuns` con escenario, base usada, semilla, versión del motor, eventos y resumen.
 5. Reproducir el registro desde el inicio, con el mismo estado final (base para M-08).
 6. Bloque de reglas de `radarRuns` (anexo B de PLAN.md) entregado al usuario.
+7. Idioma de la fraseología por ejercicio (REQUISITOS.md §19.1): N-07 dejó solo el del usuario,
+   guardado en el navegador.
 
 **Criterios de aceptación.**
 
 - Un ejercicio de 30 minutos con 12 aeronaves se juega de principio a fin sin escrituras intermedias.
 - Repetir el registro da el mismo estado final que la sesión (criterio 12).
 
-**Depende de.** N-05, N-07.
+**Depende de.** N-05.
 
 ### N-09 · Sesiones multipuesto por eventos
 

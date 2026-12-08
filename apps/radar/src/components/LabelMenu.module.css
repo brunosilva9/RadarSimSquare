@@ -1,0 +1,175 @@
+/*
+ * El menú es parte del scope: siempre oscuro, con los tokens `--scope-*`, como la etiqueta que lo
+ * abre. Compacto, para tapar lo menos posible del tránsito.
+ */
+.menu {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  max-width: 300px;
+  padding: 6px 8px 8px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--scope-label);
+  background: var(--scope-panel);
+  border: 1px solid var(--scope-map);
+  border-radius: var(--radius);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.callsign {
+  margin-right: auto;
+  font-family: var(--font-data);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--scope-selected);
+}
+
+.close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--scope-label);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.tabs,
+.choices,
+.fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tab,
+.choice,
+.fix,
+.action,
+.send {
+  padding: 2px 7px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--scope-label);
+  background: transparent;
+  border: 1px solid var(--scope-map);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.tab[aria-pressed='true'],
+.choice[aria-pressed='true'] {
+  color: var(--scope-bg);
+  background: var(--scope-label-fdp);
+  border-color: var(--scope-label-fdp);
+}
+
+.fix {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  align-self: flex-start;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.valueLabel {
+  min-width: 52px;
+  color: var(--scope-label-fdp);
+}
+
+.input {
+  width: 76px;
+  padding: 3px 6px;
+  font-family: var(--font-data);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--scope-target);
+  background: var(--scope-bg);
+  border: 1px solid var(--scope-map);
+  border-radius: var(--radius);
+}
+
+.unit {
+  font-family: var(--font-data);
+  color: var(--scope-history);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--scope-range-ring);
+}
+
+/* La orden equivalente: lo que habría que escribir en la línea de órdenes. */
+.equivalent {
+  margin-right: auto;
+  font-family: var(--font-data);
+  font-size: 12px;
+  color: var(--scope-map-label);
+}
+
+.send {
+  font-weight: 600;
+  color: var(--scope-bg);
+  background: var(--scope-selected);
+  border-color: var(--scope-selected);
+}
+
+.note {
+  margin: 0;
+  max-width: 240px;
+  color: var(--scope-warn);
+}
+
+.problems {
+  margin: 0;
+  padding: 0 0 0 16px;
+  max-width: 280px;
+  color: var(--scope-warn);
+}
+
+.close:focus-visible,
+.tab:focus-visible,
+.choice:focus-visible,
+.fix:focus-visible,
+.action:focus-visible,
+.send:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--scope-selected);
+  outline-offset: 1px;
+}
+
+.tab:hover,
+.choice:hover,
+.fix:hover,
+.action:hover,
+.close:hover {
+  border-color: var(--scope-label);
+}

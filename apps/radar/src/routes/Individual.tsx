@@ -4,19 +4,21 @@
  * Por ahora corre un tránsito de demostración para revisar la presentación con el ATC; N-08 trae
  * la elección del tránsito, la velocidad y el registro. La sesión corre en un Web Worker y la
  * pantalla recibe solo lo observado y lo autorizado (PLAN.md §4.9). Las instrucciones salen por la
- * línea de órdenes y el piloto colaciona con voz (N-07).
+ * línea de órdenes o por el menú de cada campo de la etiqueta, y el piloto colaciona con voz (N-07).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { DEFAULT_SCOPE_OPTIONS, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
+import { DEFAULT_SCOPE_OPTIONS, type Box, type LabelField, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
 import type { ScopeController } from '@atcsims-radar/scope/render';
 
 import { callsignOfTrack } from '../comms/controller.js';
+import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import { useRadio } from '../comms/useRadio.js';
 import { CommsPanel } from '../components/CommsPanel.js';
+import { LabelMenu } from '../components/LabelMenu.js';
 import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
 import { ScopeView } from '../components/ScopeView.js';
 import { TrackPanel } from '../components/TrackPanel.js';
@@ -61,6 +63,14 @@ export function Individual() {
   return <IndividualView nav={nav} world={outcome.world} />;
 }
 
+/** El menú abierto sobre la etiqueta: de qué pista, en qué pestaña y junto a qué campo. */
+interface OpenMenu {
+  readonly id: number;
+  readonly trackId: number;
+  readonly tab: MenuTab;
+  readonly anchor: Box;
+}
+
 function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
   const { t } = useTranslation();
   const [useTestSensors, setUseTestSensors] = useState(false);
@@ -73,6 +83,8 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
   const [options, setOptions] = useState<ScopeOptions>(DEFAULT_SCOPE_OPTIONS);
   const [measureMode, setMeasureMode] = useState(false);
   const [range, setRange] = useState(INITIAL_RANGE_NM);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const menuCount = useRef(0);
   const controllerRef = useRef<ScopeController | null>(null);
   const clientRef = useRef<SessionClient | null>(null);
   const commandRef = useRef<HTMLInputElement | null>(null);
@@ -94,6 +106,7 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
     setEngineError(null);
     setPaused(false);
     setSelected(null);
+    setMenu(null);
     radioRef.current.reset();
     if (sensors.length === 0 || demo.traffic === null) return;
     const client = startSession(
@@ -121,6 +134,18 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
     setSelected(id);
     if (id !== null) commandRef.current?.focus({ preventScroll: true });
   }, []);
+
+  // Cada clic en un campo abre un menú nuevo, con los valores de ese momento.
+  const onLabelField = useCallback((trackId: number, field: LabelField, anchor: Box) => {
+    setMenu({ id: ++menuCount.current, trackId, tab: tabForField(field), anchor });
+  }, []);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  // El menú es de una pista: se cierra al elegir otra, o si la pista deja de verse.
+  const menuTrackGone = menu !== null && frame !== null && !frame.tracks.some((tr) => tr.id === menu.trackId);
+  useEffect(() => {
+    if (menu !== null && (selected !== menu.trackId || menuTrackGone)) setMenu(null);
+  }, [menu, selected, menuTrackGone]);
 
   // El alcance se muestra redondeado: no hace falta volver a pintar el panel en cada cuadro de un zoom.
   const onRangeChange = useCallback((next: number) => setRange((r) => (Math.round(r) === Math.round(next) ? r : next)), []);
@@ -238,8 +263,22 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
             initialRangeNm={INITIAL_RANGE_NM}
             onSelect={onSelect}
             onRangeChange={onRangeChange}
+            onLabelField={onLabelField}
             controllerRef={controllerRef}
-          />
+          >
+            {menu !== null ? (
+              <LabelMenu
+                key={menu.id}
+                callsign={callsignOfTrack(frame, menu.trackId)}
+                initialTab={menu.tab}
+                context={menuContext(frame, menu.trackId, world.variationDeg)}
+                magnetic={world.variationDeg !== null}
+                anchor={menu.anchor}
+                onSubmit={radio.submit}
+                onClose={closeMenu}
+              />
+            ) : null}
+          </ScopeView>
           </div>
           <CommsPanel
             entries={radio.entries}

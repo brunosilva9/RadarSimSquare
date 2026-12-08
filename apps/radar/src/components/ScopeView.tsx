@@ -4,7 +4,7 @@
  * `interfaz-radar`, PLAN.md §4.9).
  */
 
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -12,6 +12,8 @@ import {
   formatDistance,
   rangeOf,
   readPalette,
+  type Box,
+  type LabelField,
   type Measurement,
   type ScopeFrame,
   type ScopeOptions,
@@ -31,6 +33,10 @@ export interface ScopeViewProps {
   readonly initialRangeNm: number;
   readonly onSelect: (trackId: number | null) => void;
   readonly onRangeChange: (rangeNm: number) => void;
+  /** Clic en un campo de la etiqueta: la caja va en píxeles del scope, donde se dibujan los hijos. */
+  readonly onLabelField?: (trackId: number, field: LabelField, box: Box) => void;
+  /** Lo que va encima del lienzo, como el menú de la etiqueta. */
+  readonly children?: ReactNode;
   /** Para los controles de fuera del lienzo: escalas, centrar, borrar la medición. */
   readonly controllerRef: MutableRefObject<ScopeController | null>;
 }
@@ -76,6 +82,7 @@ export function ScopeView(props: ScopeViewProps) {
         callbacks: {
           onSelect: (id) => latest.current.onSelect(id),
           onViewChange: (view) => latest.current.onRangeChange(rangeOf(view)),
+          onLabelField: (trackId, field, box) => latest.current.onLabelField?.(trackId, field, box),
         },
       });
       if (cancelled) {
@@ -119,6 +126,7 @@ export function ScopeView(props: ScopeViewProps) {
   return (
     <div className={styles.scope}>
       <div ref={host} className={styles.canvasHost} />
+      {ready ? props.children : null}
       {status === 'loading' ? <p className={styles.status}>{t('scope.loading')}</p> : null}
       {status === 'error' ? (
         <div className={styles.status} role="alert">

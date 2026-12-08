@@ -7,7 +7,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   worker: { format: 'es' },
   test: {
-    include: ['test/**/*.browser.test.ts'],
+    include: ['test/**/*.browser.test.{ts,tsx}'],
     browser: {
       enabled: true,
       provider: 'playwright',

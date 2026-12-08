@@ -13,15 +13,17 @@
 import { Application, BitmapFont, BitmapText, Container, Graphics } from 'pixi.js';
 
 import type { ScopeFrame, ScopePlan, ScopePoint, ScopeTrack } from '../frame.js';
-import { labelLines, type LabelLine } from '../label.js';
+import { labelLines, type LabelField, type LabelLine } from '../label.js';
 import {
   DEFAULT_LABEL_OFFSET,
   LABEL_PADDING,
   hitTest,
   labelBox,
+  labelCellBoxes,
   leaderEnd,
   placeWithoutOverlap,
   type Box,
+  type CellBox,
   type Hit,
   type LabelOffset,
   type TextMetrics,
@@ -66,6 +68,11 @@ export interface ScopeCallbacks {
   readonly onSelect?: (trackId: number | null) => void;
   readonly onViewChange?: (view: Viewport) => void;
   readonly onMeasure?: (measurement: Measurement | null) => void;
+  /**
+   * Clic sin arrastre en un campo de la etiqueta: la aplicación abre el menú de ese campo (N-07).
+   * La caja del campo va en píxeles del lienzo, para poner el menú junto a ella.
+   */
+  readonly onLabelField?: (trackId: number, field: LabelField, box: Box) => void;
 }
 
 export interface ScopeInit {
@@ -114,7 +121,15 @@ type Anchor = { readonly kind: 'POINT'; readonly point: ScopePoint } | { readonl
 type Gesture =
   | { readonly kind: 'NONE' }
   | { readonly kind: 'PAN'; lastX: number; lastY: number; moved: boolean; readonly startX: number; readonly startY: number }
-  | { readonly kind: 'LABEL'; readonly trackId: number; readonly startX: number; readonly startY: number; readonly start: LabelOffset; moved: boolean }
+  | {
+      readonly kind: 'LABEL';
+      readonly trackId: number;
+      readonly cell: CellBox | null;
+      readonly startX: number;
+      readonly startY: number;
+      readonly start: LabelOffset;
+      moved: boolean;
+    }
   | { readonly kind: 'MEASURE'; readonly startX: number; readonly startY: number };
 
 interface LabelView {
@@ -408,7 +423,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         const end = leaderEnd(sx, sy, box, SYMBOL_PX + 3);
         if (end !== null) leaders.push(sx, sy, end.x, end.y);
         if (isSelected) selectionBoxes.push(box);
-        layouts.push({ trackId: track.id, sx, sy, label: box });
+        layouts.push({ trackId: track.id, sx, sy, label: box, cells: labelCellBoxes(box, lines, labelMetrics) });
       }
       g.stroke({ width: 1, color: palette.target, pixelLine: true });
 
@@ -529,7 +544,8 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
 
   function cursorFor(hit: Hit | null): string {
     if (measureMode) return 'crosshair';
-    if (hit?.kind === 'LABEL') return 'move';
+    // Un campo se toca para dar una instrucción; el resto de la etiqueta, para moverla.
+    if (hit?.kind === 'LABEL') return hit.cell === null ? 'move' : 'pointer';
     if (hit?.kind === 'TARGET') return 'pointer';
     return 'default';
   }
@@ -549,7 +565,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     const hit = hitTest(layouts, x, y);
     if (hit?.kind === 'LABEL') {
       select(hit.trackId);
-      gesture = { kind: 'LABEL', trackId: hit.trackId, startX: x, startY: y, start: offsets.get(hit.trackId) ?? DEFAULT_LABEL_OFFSET, moved: false };
+      gesture = {
+        kind: 'LABEL',
+        trackId: hit.trackId,
+        cell: hit.cell,
+        startX: x,
+        startY: y,
+        start: offsets.get(hit.trackId) ?? DEFAULT_LABEL_OFFSET,
+        moved: false,
+      };
     } else if (hit?.kind === 'TARGET') {
       select(hit.trackId);
       gesture = { kind: 'NONE' };
@@ -594,6 +618,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     const { x, y } = local(event);
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (gesture.kind === 'PAN' && !gesture.moved) select(null);
+    if (gesture.kind === 'LABEL' && !gesture.moved && gesture.cell !== null) {
+      init.callbacks?.onLabelField?.(gesture.trackId, gesture.cell.field, gesture.cell.box);
+    }
     // Un clic sin arrastre con la herramienta de medir borra la medición anterior.
     if (gesture.kind === 'MEASURE' && Math.hypot(x - gesture.startX, y - gesture.startY) < DRAG_THRESHOLD_PX) {
       measurement = null;
