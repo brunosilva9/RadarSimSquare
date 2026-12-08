@@ -9,6 +9,7 @@ import {
   turnRateDegPerS,
   type AircraftState,
   type AssumptionCode,
+  type EnterEvent,
   type SimBase,
   type SimState,
 } from '../src/index.js';
@@ -217,5 +218,60 @@ describe('supuestos al crear la aeronave', () => {
     addAircraft(base, state, spec({ id: 'A' }));
     expect(state.aircraft.map((a) => a.id)).toEqual(['A', 'B']);
     expect(() => addAircraft(base, state, spec({ id: 'A' }))).toThrow();
+  });
+});
+
+describe('entrada al ejercicio (N-08)', () => {
+  const enter = (step: number, overrides: Parameters<typeof spec>[0], author = 'exercise', seq = 0): EnterEvent => ({
+    kind: 'ENTER',
+    step,
+    author,
+    seq,
+    aircraftId: overrides.id,
+    spec: spec(overrides),
+  });
+
+  it('la aeronave aparece en su paso, no antes', () => {
+    const base = testBase();
+    const state = createSimState(1);
+    stepSim(base, state, []);
+    expect(state.aircraft).toEqual([]);
+    stepSim(base, state, [enter(1, { id: 'A' })]);
+    expect(state.aircraft.map((a) => a.id)).toEqual(['A']);
+  });
+
+  it('una instrucción del mismo paso la encuentra, sea cual sea su autor', () => {
+    const base = testBase();
+    const state = createSimState(1);
+    const notices: Parameters<typeof stepSim>[3] = [];
+    stepSim(
+      base,
+      state,
+      [
+        { kind: 'INSTRUCTION', step: 0, author: 'aaa', seq: 0, aircraftId: 'A', instructionId: 'i1', instruction: { kind: 'IDENT' } },
+        enter(0, { id: 'A' }, 'zzz'),
+      ],
+      notices,
+    );
+    expect(notices?.some((n) => n.kind === 'UNKNOWN_AIRCRAFT')).toBe(false);
+    expect(state.aircraft[0]?.pilot.pending.map((p) => p.instructionId)).toEqual(['i1']);
+  });
+
+  it('con altitud objetivo sube sin instrucción, como una salida por su SID', () => {
+    const base = testBase();
+    const state = createSimState(1);
+    stepSim(base, state, [enter(0, { id: 'A', pressureAltFt: 3000, targetAltFt: 9000 })]);
+    const ac = state.aircraft[0] as AircraftState;
+    runUntil(base, state, () => ac.pressureAltFt >= 9000);
+    expect(ac.pressureAltFt).toBe(9000);
+  });
+
+  it('una entrada repetida o con otro identificador es un error del ejercicio', () => {
+    const base = testBase();
+    const state = createSimState(1);
+    stepSim(base, state, [enter(0, { id: 'A' })]);
+    expect(() => stepSim(base, state, [enter(1, { id: 'A' })])).toThrow();
+    const wrong = { ...enter(1, { id: 'B' }), aircraftId: 'C' };
+    expect(() => stepSim(base, state, [wrong])).toThrow();
   });
 });

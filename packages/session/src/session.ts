@@ -66,6 +66,7 @@ export function stepWorld(world: World, state: SessionState, events: readonly Se
         fdpEvents.push(event);
         break;
       case 'PILOT_SQUAWK':
+      case 'ENTER':
         simEvents.push(event);
         break;
       case 'SENSOR':

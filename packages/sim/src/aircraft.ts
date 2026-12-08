@@ -106,6 +106,11 @@ export interface AircraftSpec {
   readonly transponderOn: boolean;
   readonly modeSAddress: string | null;
   readonly flightId: string | null;
+  /**
+   * Altitud de presión hacia la que va sin que se lo instruyan: la de crucero de una salida, que
+   * sube por su SID (N-08). Ausente = mantiene la inicial hasta que el controlador diga otra.
+   */
+  readonly targetAltFt?: number;
 }
 
 export function createAircraft(base: SimBase, seed: number, spec: AircraftSpec): AircraftState {
@@ -152,7 +157,7 @@ export function createAircraft(base: SimBase, seed: number, spec: AircraftSpec):
     lateral: route.length > 0 ? { mode: 'ROUTE' } : { mode: 'HEADING', headingDeg, turn: null },
     route,
     routeIndex: 0,
-    targetAltFt: spec.pressureAltFt,
+    targetAltFt: spec.targetAltFt ?? spec.pressureAltFt,
     speed: { mode: 'PROFILE' },
     transponder: {
       on: spec.transponderOn,

@@ -61,8 +61,23 @@ export interface PilotSquawkEvent {
   readonly code: string;
 }
 
+/**
+ * Una aeronave del ejercicio aparece en ese paso (N-08): el tránsito entra a su hora y no todo al
+ * comienzo. Es un evento como los demás, así que la repetición y los otros puestos la ven entrar
+ * en el mismo paso.
+ */
+export interface EnterEvent {
+  readonly kind: 'ENTER';
+  readonly step: number;
+  readonly author: string;
+  readonly seq: number;
+  /** El de `spec`: ordena y filtra los eventos igual que los de una aeronave que ya está. */
+  readonly aircraftId: string;
+  readonly spec: AircraftSpec;
+}
+
 /** Eventos que entiende el motor. Crece con el pseudopiloto y el instructor (N-08, N-09). */
-export type SimEvent = InstructionEvent | PilotSquawkEvent;
+export type SimEvent = InstructionEvent | PilotSquawkEvent | EnterEvent;
 
 /** Lo que todo evento de la sesión lleva para ordenarse, sea de `sim`, de `rdp` o de `fdp`. */
 export interface EventKey {
@@ -90,6 +105,16 @@ export function stepSim(
   const ordered = events.length > 1 ? [...events].sort(compareEvents) : events;
   for (const event of ordered) {
     if (event.step !== step) throw new Error(`Evento del paso ${event.step} aplicado en el paso ${step}.`);
+  }
+  // Primero las que entran: una instrucción del mismo paso ya las encuentra, sea cual sea el
+  // autor de cada evento.
+  for (const event of ordered) {
+    if (event.kind !== 'ENTER') continue;
+    if (event.spec.id !== event.aircraftId) throw new Error(`Entrada de ${event.spec.id} con el identificador ${event.aircraftId}.`);
+    addAircraft(base, state, event.spec);
+  }
+  for (const event of ordered) {
+    if (event.kind === 'ENTER') continue;
     const ac = state.aircraft.find((a) => a.id === event.aircraftId);
     if (ac === undefined) {
       notices?.push({

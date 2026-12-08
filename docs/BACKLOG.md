@@ -199,6 +199,14 @@ pseudopiloto ni instructor y sin escribir en la base hasta el final (PLAN.md §2
 
 **Depende de.** N-05.
 
+**Avance.** El motor recibe la entrada de cada aeronave como evento `ENTER` en su paso, y una
+salida sube sola hasta su crucero (`targetAltFt`). `apps/radar/src/world/exercise.ts` convierte los
+vuelos del generador y de un escenario en aeronave, plan y paso de entrada: una llegada cruza el
+primer fix de su STAR a su hora y nivel, como en ATCsimS; una salida aparece en el punto del
+aeródromo. Los vuelos que no se pueden ubicar se listan con el motivo y lo supuesto queda
+declarado en cada vuelo. Falta la pantalla del punto 1 (con la lectura de `sampleFlights`,
+`separation` y `approaches` para el generador), los puntos 3 a 7 y los escenarios.
+
 ### N-09 · Sesiones multipuesto por eventos
 
 **Cubre.** CU-15, CU-16 (básico); §7.2, §20.3; RNF-04, RNF-05.

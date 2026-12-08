@@ -57,7 +57,7 @@ export type WorldOutcome =
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** Coordenadas presentes y plausibles; si no, null. */
-function plausible(lat: unknown, lon: unknown): GeoPoint | null {
+export function plausible(lat: unknown, lon: unknown): GeoPoint | null {
   if (!isNumber(lat) || !isNumber(lon)) return null;
   return impossibleReason({ lat, lon }) === null ? { lat, lon } : null;
 }

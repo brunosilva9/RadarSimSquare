@@ -136,6 +136,19 @@ describe('determinismo', () => {
     expect(late.notices).toEqual(onTime.notices);
   });
 
+  it('una aeronave que entra tarde: recibir su entrada después del paso da lo mismo que a tiempo', () => {
+    const entry: SessionEvent = { kind: 'ENTER', step: 200, author: 'exercise', seq: 0, aircraftId: 'LATE', spec: spec({ id: 'LATE', squawk: '4321' }) };
+    const onTime = createSession(world, start(6));
+    addEvent(onTime, entry);
+    advanceTo(onTime, 600);
+    const late = createSession(world, start(6));
+    advanceTo(late, 400);
+    addEvent(late, entry);
+    advanceTo(late, 600);
+    expect(late.state.sim.aircraft.some((a) => a.id === 'LATE')).toBe(true);
+    expect(stateHash(late.state)).toBe(stateHash(onTime.state));
+  });
+
   it('evento tardío más viejo que la ventana: rehace desde el estado inicial', () => {
     const onTime = sessionWithScript();
     const late = createSession(world, start(12), { maxCheckpoints: 3 });
