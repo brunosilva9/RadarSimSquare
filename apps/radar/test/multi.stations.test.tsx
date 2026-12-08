@@ -161,6 +161,13 @@ describe('puestos de la multipuesto contra el emulador', () => {
     expect(new Set(tracks).size).toBe(1);
     expect(all.every((p) => p.station?.writeProblem === null)).toBe(true);
 
+    // Las medidas de los criterios: el instructor recibió la instrucción y la respuesta, y cada
+    // puesto cuenta sus escrituras (3 mediciones del reloj, más sus eventos, reloj y snapshot).
+    expect(ins.station?.view?.network.received).toBe(2);
+    expect(ctl.station?.view?.network.received).toBe(1);
+    for (const p of all) expect(p.station?.view?.network.late ?? 0).toBeLessThanOrEqual(p.station?.view?.network.received ?? 0);
+    expect(all.map((p) => p.station?.writes)).toEqual([3 + 3, 3 + 1, 3 + 1, 3]);
+
     ins.station?.client?.close();
     await until(() => ins.closed !== null, 20_000, 'el instructor cierra con el registro');
     expect(ins.closed?.replay.matches).toBe(true);

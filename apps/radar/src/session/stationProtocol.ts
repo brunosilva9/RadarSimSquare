@@ -47,8 +47,14 @@ export type ToStation =
   /** El anfitrión cierra: llega el registro, como en el modo individual. */
   | { readonly type: 'CLOSE' };
 
+/** Eventos ajenos recibidos y cuántos llegaron después de su paso (más de 1 s): la latencia de N-09. */
+export interface NetworkStats {
+  readonly received: number;
+  readonly late: number;
+}
+
 export type FromStation =
-  | { readonly type: 'FRAME'; readonly frame: ScopeFrame; readonly paused: boolean; readonly speed: number }
+  | { readonly type: 'FRAME'; readonly frame: ScopeFrame; readonly paused: boolean; readonly speed: number; readonly network: NetworkStats }
   /** Solo para el pseudopiloto y el instructor: las aeronaves reales y lo que espera respuesta. */
   | { readonly type: 'PILOT_FRAME'; readonly step: number; readonly aircraft: readonly PilotAircraft[] }
   /** Un evento propio, ya aplicado aquí, para publicar. */

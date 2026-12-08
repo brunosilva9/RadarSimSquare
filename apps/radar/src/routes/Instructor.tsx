@@ -24,7 +24,8 @@ import { db } from '../lib/firebase.js';
 import { definitionOf, worldPayload, type SessionDoc, type StationRole } from '../multi/documents.js';
 import { closeRadarSession, createRadarSession } from '../multi/firestore.js';
 import { openingClock, sessionSetup, stationLink } from '../multi/open.js';
-import { stationProblemOf, useStation, type StationProblem } from '../multi/useStation.js';
+import { sessionWrites, stationProblemOf, useStation, type StationProblem } from '../multi/useStation.js';
+import type { NetworkStats } from '../session/stationProtocol.js';
 import type { NavBase } from '../navdata/types.js';
 import type { ClosedRun } from '../runs/record.js';
 import { SPEEDS } from '../session/protocol.js';
@@ -327,7 +328,14 @@ function InstructorStation({ world, sessionId, uid, onClosed }: InstructorStatio
       }
       panelTop={
         <>
-          <SessionPanel session={session} copied={copied} pseudopilot={pseudopilot} onCopy={copy} />
+          <SessionPanel
+            session={session}
+            copied={copied}
+            pseudopilot={pseudopilot}
+            network={view?.network ?? null}
+            writes={station.writes}
+            onCopy={copy}
+          />
           {pseudopilot ? (
             <PilotPanel
               aircraft={station.pilot}
@@ -346,11 +354,17 @@ interface SessionPanelProps {
   readonly session: SessionDoc | null;
   readonly copied: string | null;
   readonly pseudopilot: boolean;
+  readonly network: NetworkStats | null;
+  /** Escrituras de este puesto. */
+  readonly writes: number;
   readonly onCopy: (role: 'alumno' | 'pseudopiloto') => void;
 }
 
-/** Los enlaces para los otros puestos y quiénes se sumaron, por puesto. */
-function SessionPanel({ session, copied, pseudopilot, onCopy }: SessionPanelProps) {
+/**
+ * Los enlaces para los otros puestos y quiénes se sumaron, por puesto. Debajo, las dos medidas de
+ * los criterios de N-09: cuántos eventos llegaron con más de 1 s y cuántas escrituras lleva la sesión.
+ */
+function SessionPanel({ session, copied, pseudopilot, network, writes, onCopy }: SessionPanelProps) {
   const { t } = useTranslation();
   const roles: ('alumno' | 'pseudopiloto')[] = pseudopilot ? ['alumno', 'pseudopiloto'] : ['alumno'];
   const count = (role: StationRole) => Object.values(session?.participants ?? {}).filter((r) => r === role).length;
@@ -372,6 +386,18 @@ function SessionPanel({ session, copied, pseudopilot, onCopy }: SessionPanelProp
           </li>
         ))}
       </ul>
+      {network !== null ? (
+        <p className={own.hint}>
+          {network.received === 0
+            ? t('instructor.networkNone')
+            : t('instructor.network', {
+                received: network.received,
+                late: network.late,
+                percent: Math.round((100 * (network.received - network.late)) / network.received),
+              })}{' '}
+          {t('instructor.writes', { count: sessionWrites(writes, network.received, Object.keys(session?.participants ?? {}).length) })}
+        </p>
+      ) : null}
     </section>
   );
 }

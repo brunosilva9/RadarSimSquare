@@ -237,6 +237,9 @@ describe('puestos de una sesión', () => {
     expect(all.map((s) => s.session.events.length)).toEqual([7, 7, 2]);
     // Alguno recibió un evento después de su paso y rehízo; el resultado es el mismo.
     expect(all.reduce((n, s) => n + s.late, 0)).toBeGreaterThan(0);
+    // Cada uno cuenta los ajenos una vez, aunque la red se los entregue de nuevo, y los tardíos están entre ellos.
+    expect(all.map((s) => s.received)).toEqual([5, 3, 1]);
+    for (const s of all) expect(s.late).toBeLessThanOrEqual(s.received);
 
     // Repetir desde el comienzo el registro de un puesto que estuvo desde el comienzo da ese mismo estado.
     for (const station of all.slice(0, 2)) {

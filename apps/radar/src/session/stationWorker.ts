@@ -55,7 +55,13 @@ function post(message: FromStation): void {
 function sendFrames(): void {
   if (station === null) return;
   const { session, clock } = station;
-  post({ type: 'FRAME', frame: buildFrame(session.world, session.state, session.state.sim.step), paused: clock.paused, speed: clock.speed });
+  post({
+    type: 'FRAME',
+    frame: buildFrame(session.world, session.state, session.state.sim.step),
+    paused: clock.paused,
+    speed: clock.speed,
+    network: { received: station.received, late: station.late },
+  });
   // El pseudopiloto es el piloto; el instructor ve todo. El controlador, nunca.
   if (role !== 'alumno') post({ type: 'PILOT_FRAME', step: session.state.sim.step, aircraft: pilotView(session.state.sim) });
 }

@@ -220,8 +220,9 @@ cuatro puestos con su worker y su cliente de Firestore, uno que entra tarde con 
 pausar los cuatro muestran el mismo cuadro. El anexo B (punto 5) está probado contra el emulador
 con las escrituras reales de la aplicación (`rules.emulator.test.ts`); se ajustó para que un
 instructor pueda sumarse como pseudopiloto. El registro de una sesión se guarda en modo `MULTI` y lo
-leen sus controladores. Faltan la medición de latencia y la prueba con tres navegadores durante 30
-minutos, que necesitan las reglas publicadas (ATCsimS N-16).
+leen sus controladores. El panel del instructor mide los dos criterios: el porcentaje de eventos
+que llegó en menos de 1 s y las escrituras de la sesión. Falta correr la sesión de 30 minutos con
+tres navegadores y anotar esas cifras, que necesita las reglas publicadas (ATCsimS N-16).
 
 ### N-10 · Dependencias con avisos de seguridad
 

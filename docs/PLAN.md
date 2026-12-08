@@ -534,6 +534,11 @@ sin red: quien los usa publica los eventos y los cambios del reloj y entrega los
   tiene el scope y la lista de aeronaves para ejecutar o no cada instrucción y cambiar el código.
   La base de la sesión guarda también el origen del ejercicio, su hora y su fraseología, así el
   registro se arma aunque el instructor recargue la página.
+- La medición para los criterios: como cada evento se programa 1 s adelante, uno que llega después
+  de su paso tardó más de un segundo. Cada puesto cuenta los eventos ajenos y los tardíos, y el
+  panel del instructor muestra el porcentaje que llegó a tiempo y las escrituras de la sesión
+  (las suyas, cada evento ajeno y la entrada de cada participante). La sesión de 30 minutos con
+  tres navegadores deja ahí las dos cifras para confirmar D-01.
 
 ### 5.4. Repetición
 

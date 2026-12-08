@@ -10,6 +10,7 @@ import { clockStep } from '@atcsims-radar/session';
 import { displayHeading, instructionText, levelText } from '../src/components/PilotPanel.js';
 import { i18n } from '../src/i18n/index.js';
 import { openingClock, sessionSetup, stationLink } from '../src/multi/open.js';
+import { OFFSET_SAMPLES, sessionWrites } from '../src/multi/useStation.js';
 import type { RadarWorld } from '../src/world/build.js';
 import { demoDefinition } from '../src/world/definition.js';
 import { testSensors } from '../src/world/testSensors.js';
@@ -45,6 +46,20 @@ describe('abrir la sesión', () => {
     const location = { origin: 'https://brunosilva9.github.io', pathname: '/RadarSimSquare/' };
     expect(stationLink('alumno', 'abc123', location)).toBe('https://brunosilva9.github.io/RadarSimSquare/#/controlador?s=abc123');
     expect(stationLink('pseudopiloto', 'a b', location)).toBe('https://brunosilva9.github.io/RadarSimSquare/#/pseudopiloto?s=a%20b');
+  });
+});
+
+describe('escrituras de la sesión', () => {
+  it('las del anfitrión, la sesión y su base, cada evento ajeno y la entrada de cada participante', () => {
+    expect(OFFSET_SAMPLES).toBe(3);
+    // Instructor, controlador y pseudopiloto: 2 al abrir + 10 propias + 20 eventos ajenos + 2 × (1 + 3).
+    expect(sessionWrites(10, 20, 3)).toBe(40);
+    expect(sessionWrites(0, 0, 1)).toBe(2);
+  });
+
+  it('el presupuesto de PLAN.md §5.2 queda bajo 500 por hora', () => {
+    // 20 aeronaves: ~120 instrucciones y ~120 respuestas ajenas; el instructor: 3 mediciones, ~10 acciones, 60 snapshots y ~6 cambios de reloj.
+    expect(sessionWrites(3 + 10 + 60 + 6, 240, 3)).toBeLessThan(500);
   });
 });
 

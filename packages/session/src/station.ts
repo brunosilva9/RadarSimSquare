@@ -34,7 +34,12 @@ export interface Station {
   readonly marginS: number;
   /** Secuencia de los eventos propios. */
   seq: number;
-  /** Eventos ajenos que llegaron después de su paso y obligaron a rehacer. */
+  /** Eventos ajenos recibidos (sin los repetidos ni los que ya estaban en el *snapshot*). */
+  received: number;
+  /**
+   * De esos, los que llegaron después de su paso y obligaron a rehacer: con el margen de 1 s, los
+   * que tardaron más de un segundo. Es la medida del criterio de latencia de N-09.
+   */
   late: number;
 }
 
@@ -59,6 +64,7 @@ export function joinStation(setup: SessionSetup, options: StationOptions, events
     offsetMs: options.offsetMs,
     marginS: options.marginS ?? EVENT_MARGIN_S,
     seq: nextSeq(events, options.author),
+    received: 0,
     late: 0,
   };
   stationTick(station, localMs);
@@ -103,6 +109,7 @@ export function stationReceive(station: Station, event: SessionEvent): void {
   if (event.step < start) return;
   const known = station.session.events.some((e) => e.author === event.author && e.seq === event.seq);
   if (known) return;
+  station.received++;
   if (event.step < station.session.state.sim.step) station.late++;
   addEvent(station.session, event);
 }
