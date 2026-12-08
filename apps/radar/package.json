@@ -1,0 +1,33 @@
+{
+  "name": "@atcsims-radar/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplicación del simulador radar: puestos de controlador, pseudopiloto e instructor.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@atcsims-radar/comms": "0.1.0",
+    "@atcsims-radar/scope": "0.1.0",
+    "@atcsims-radar/session": "0.1.0",
+    "@brunosilva9/atcsims-core": "0.1.0",
+    "@brunosilva9/atcsims-navdata": "0.1.0",
+    "firebase": "^11.1.0",
+    "i18next": "^27.2.11",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-i18next": "^18.0.3",
+    "react-router-dom": "^7.1.1",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4"
+  }
+}

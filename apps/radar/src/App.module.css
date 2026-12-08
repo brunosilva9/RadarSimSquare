@@ -1,0 +1,145 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 14px;
+  padding-inline: 24px;
+  background: var(--surface);
+  /* La regla roja del logo, como en ATCsimS: separa la cabecera del contenido, una sola vez. */
+  border-bottom: 2px solid var(--brand-red);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* El logo está dibujado sobre blanco: lleva su placa para no quedar como un parche en el tema oscuro. */
+.logo {
+  display: block;
+  height: 34px;
+  width: auto;
+  padding: 5px 8px;
+  background: var(--logo-plate);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+}
+
+.navLink,
+.navLinkActive {
+  padding: 7px 13px;
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+
+.navLink:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.navLinkActive {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.accountEmail {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.button {
+  padding: 6px 10px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.button:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-block: 24px;
+  padding-inline: 24px;
+}
+
+.loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.loading p {
+  margin: 0;
+}
+
+.loadingError {
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.loadingDetail {
+  max-width: 66ch;
+  font-family: var(--font-data);
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .header,
+  .main {
+    padding-inline: 16px;
+  }
+}

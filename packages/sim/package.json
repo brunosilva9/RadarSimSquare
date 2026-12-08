@@ -1,0 +1,17 @@
+{
+  "name": "@atcsims-radar/sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Motor de vuelo y modelo de piloto: la verdad del escenario. Determinista.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@brunosilva9/atcsims-core": "0.1.0"
+  }
+}

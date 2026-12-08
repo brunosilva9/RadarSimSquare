@@ -1,0 +1,149 @@
+/**
+ * Lee de Firestore la base de navegación que el radar necesita, una vez por sesión.
+ *
+ * Sigue el criterio de `apps/web/src/state/navdata.ts` de ATCsimS: se trae todo al entrar y luego
+ * se trabaja en memoria. El radar solo lee: la base es de ATCsimS y se edita en su `/admin`
+ * (skill `base-compartida`). Aplica las mismas exclusiones de `@brunosilva9/atcsims-navdata`, para
+ * que las dos aplicaciones vean la misma base.
+ */
+
+import {
+  collection,
+  doc,
+  type DocumentData,
+  type Firestore,
+  FirestoreError,
+  getDoc,
+  getDocs,
+} from 'firebase/firestore';
+
+import type {
+  AircraftType,
+  CategoryPerformanceLevel,
+  Fix,
+  HoldingPattern,
+  PerformanceTable,
+  Procedure,
+} from '@brunosilva9/atcsims-core';
+import { EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosilva9/atcsims-navdata';
+
+import type {
+  Aerodrome,
+  Airspace,
+  LoadedCollection,
+  NavBase,
+  Operator,
+  Radar,
+  RadarRunway,
+  Tma,
+} from './types.js';
+
+/** `_meta` lo agrega la herramienta de subida de ATCsimS: no es parte del registro. */
+function clean(data: DocumentData): Record<string, unknown> {
+  const { _meta: _ignored, ...rest } = data;
+  return rest;
+}
+
+async function readCollection<T>(db: Firestore, name: string, withId = false): Promise<T[]> {
+  const snap = await getDocs(collection(db, name));
+  return snap.docs.map((d) => (withId ? { id: d.id, ...clean(d.data()) } : clean(d.data())) as T);
+}
+
+/**
+ * Una colección que todavía no existe en ATCsimS (como `airspaces`, de su N-05) tampoco tiene
+ * regla en `firestore.rules`, y Firestore niega la lectura. Eso no es un error de carga: es un
+ * dato que falta, y la pantalla «Datos» lo informa.
+ */
+async function readOptionalCollection<T>(db: Firestore, name: string): Promise<T[] | null> {
+  try {
+    return await readCollection<T>(db, name, true);
+  } catch (err) {
+    if (err instanceof FirestoreError && err.code === 'permission-denied') return null;
+    throw err;
+  }
+}
+
+async function readTma(db: Firestore): Promise<Tma | null> {
+  const snap = await getDoc(doc(db, 'tma', 'scel'));
+  return snap.exists() ? (clean(snap.data()) as unknown as Tma) : null;
+}
+
+export interface LoadResult {
+  readonly base: NavBase;
+  readonly loaded: readonly LoadedCollection[];
+}
+
+export async function loadNavBase(db: Firestore): Promise<LoadResult> {
+  const [
+    rawFixes,
+    rawProcedures,
+    runways,
+    radars,
+    aerodromes,
+    tma,
+    operators,
+    airspaces,
+    holdings,
+    aircraftTypes,
+    performance,
+    categoryPerformance,
+    approaches,
+    ssrBlocks,
+    units,
+  ] = await Promise.all([
+    readCollection<Fix>(db, 'fixes'),
+    readCollection<Procedure>(db, 'procedures'),
+    readCollection<RadarRunway>(db, 'runways'),
+    readCollection<Radar>(db, 'radars', true),
+    readCollection<Aerodrome>(db, 'aerodromes'),
+    readTma(db),
+    readCollection<Operator>(db, 'operators'),
+    readOptionalCollection<Airspace>(db, 'airspaces'),
+    readCollection<HoldingPattern>(db, 'holdings'),
+    readCollection<AircraftType>(db, 'aircraftTypes'),
+    readCollection<PerformanceTable[number]>(db, 'performance'),
+    readCollection<CategoryPerformanceLevel>(db, 'categoryPerformance'),
+    // Todavía no se usan: se leen para mostrar que están, y los usarán N-05 a N-07.
+    readCollection<unknown>(db, 'approaches'),
+    readCollection<unknown>(db, 'ssrBlocks'),
+    readCollection<unknown>(db, 'units'),
+  ]);
+
+  const fixes = rawFixes.filter((f) => !EXCLUDED_FIXES.has(f.ident));
+  const procedures = rawProcedures.filter((p) => !EXCLUDED_PROCEDURES.has(p.ident));
+
+  const base: NavBase = {
+    fixes,
+    procedures,
+    runways,
+    radars,
+    aerodromes,
+    tma,
+    operators,
+    airspaces,
+    holdings,
+    aircraftTypes,
+    performance,
+    categoryPerformance,
+  };
+
+  const loaded: LoadedCollection[] = [
+    { collection: 'fixes', count: fixes.length },
+    { collection: 'procedures', count: procedures.length },
+    { collection: 'runways', count: runways.length },
+    { collection: 'radars', count: radars.length },
+    { collection: 'aerodromes', count: aerodromes.length },
+    { collection: 'tma', count: tma ? 1 : 0 },
+    { collection: 'operators', count: operators.length },
+    { collection: 'airspaces', count: airspaces?.length ?? null },
+    { collection: 'holdings', count: holdings.length },
+    { collection: 'approaches', count: approaches.length },
+    { collection: 'aircraftTypes', count: aircraftTypes.length },
+    { collection: 'performance', count: performance.length },
+    { collection: 'categoryPerformance', count: categoryPerformance.length },
+    { collection: 'ssrBlocks', count: ssrBlocks.length },
+    { collection: 'units', count: units.length },
+  ];
+
+  return { base, loaded };
+}

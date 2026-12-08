@@ -1,0 +1,17 @@
+{
+  "name": "@atcsims-radar/fdp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Planes de vuelo, autorizaciones, estados y correlación con pistas: lo autorizado. Determinista.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atcsims-radar/rdp": "0.1.0"
+  }
+}

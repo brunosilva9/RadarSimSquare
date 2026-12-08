@@ -31,8 +31,6 @@ arquitectura y los requisitos no funcionales. El diseño técnico y el orden de 
 | `tools/` | Scripts de Node: terreno para MSAW, mapas de video, validaciones. |
 | `docs/` | Requisitos, plan, backlog y decisiones. |
 
-> Al crear el repositorio todavía no existen `packages/` ni `apps/`: los crea el ítem N-01 del backlog.
-
 ## Paquetes de ATCsimS
 
 | Paquete | Qué se usa |
@@ -63,15 +61,18 @@ los casos de uso (`CU-xx`) y escenarios (`EO-xx`) de `docs/REQUISITOS.md` que cu
 
 ## Comandos
 
-Se definen en N-01, con los mismos nombres de ATCsimS:
+Los mismos nombres de ATCsimS (detalle de la instalación en el README):
 
 ```bash
-npm install
-npm run dev -w @atcsims-radar/app   # requiere apps/radar/.env.local (misma config Firebase que ATCsimS)
+npm install                         # requiere NODE_AUTH_TOKEN con read:packages
+npm run dev                         # requiere apps/radar/.env.local (misma config Firebase que ATCsimS)
 npm run typecheck
 npm test
-npm run build -w @atcsims-radar/app
+npm run build
 ```
+
+Los paquetes internos (`@atcsims-radar/*`) no se compilan: exportan su `src/index.ts`, que Vite
+y Vitest transforman directamente. Los de ATCsimS se usan publicados, con versión fija.
 
 Antes de dar una tarea por terminada deben pasar `typecheck`, `test` y `build`: son los mismos
 pasos del workflow de CI.

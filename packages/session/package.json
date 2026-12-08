@@ -1,0 +1,19 @@
+{
+  "name": "@atcsims-radar/session",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reloj, registro de eventos, snapshots, rehecho y repetición sobre sim, rdp y fdp. Determinista.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atcsims-radar/fdp": "0.1.0",
+    "@atcsims-radar/rdp": "0.1.0",
+    "@atcsims-radar/sim": "0.1.0"
+  }
+}

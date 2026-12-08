@@ -1,0 +1,24 @@
+{
+  "name": "atcsims-radar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulador radar ATC (PSR/SSR) para el TMA Santiago (SCEL), proyecto hermano de ATCsimS",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @atcsims-radar/app",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w @atcsims-radar/app"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.4.3",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

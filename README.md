@@ -15,15 +15,90 @@ Firebase (cuentas, roles y base de navegación) y usa sus paquetes
 
 ## Empezar
 
-> La estructura de la aplicación se crea en el ítem N-01 del backlog.
+Hace falta **Node 24** (`.nvmrc`), git y una cuenta con acceso a ATCsimS.
 
-Los paquetes de ATCsimS se instalan desde GitHub Packages, que pide un token aunque sean públicos:
+### 1. Node 24
 
-1. Crear un token personal (classic) con el permiso `read:packages`.
-2. Exportarlo antes de instalar: `export NODE_AUTH_TOKEN=<token>` en bash, o
-   `$env:NODE_AUTH_TOKEN = "<token>"` en PowerShell (`setx NODE_AUTH_TOKEN <token>` lo deja fijo
-   para las terminales nuevas).
-3. `npm install`.
+| Windows (PowerShell) | Linux (bash) |
+|---|---|
+| `winget install Schniz.fnm`, abrir una terminal nueva y `fnm install 24` | [nvm](https://github.com/nvm-sh/nvm): `nvm install 24` |
+| En la carpeta del repo: `fnm use` | En la carpeta del repo: `nvm use` |
 
-El `.npmrc` del repo ya apunta a GitHub Packages y lee el token del entorno. El token nunca se
-escribe en un archivo.
+### 2. Token para los paquetes de ATCsimS
+
+GitHub Packages pide un token aunque los paquetes sean públicos. El `.npmrc` del repo lo lee de la
+variable `NODE_AUTH_TOKEN`; el token nunca se escribe en un archivo.
+
+Con [GitHub CLI](https://cli.github.com/), una sola vez se agrega el permiso `read:packages` a la
+sesión (abre el navegador):
+
+```bash
+gh auth refresh -h github.com -s read:packages
+```
+
+y en cada terminal donde se instale:
+
+| Windows (PowerShell) | Linux (bash) |
+|---|---|
+| `$env:NODE_AUTH_TOKEN = gh auth token` | `export NODE_AUTH_TOKEN=$(gh auth token)` |
+
+Sin GitHub CLI: crear un token personal (classic) con el permiso `read:packages` y ponerlo en la
+misma variable.
+
+### 3. Configuración de Firebase
+
+Copiar `apps/radar/.env.example` a `apps/radar/.env.local` y completarlo con los valores del
+proyecto de ATCsimS (son los mismos de `apps/web/.env` de ese repo). Sin este archivo la aplicación
+dice qué variables faltan.
+
+### 4. Instalar y levantar
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Se entra con la misma cuenta de ATCsimS. La pantalla **Datos** (`#/datos`) muestra lo que el radar
+leyó de la base y lo que le falta.
+
+## Comandos
+
+```bash
+npm run dev          # servidor de desarrollo de apps/radar
+npm run typecheck    # TypeScript estricto en todos los paquetes
+npm test             # pruebas
+npm run build        # build de producción en apps/radar/dist
+```
+
+`typecheck`, `test` y `build` son los mismos pasos del workflow de CI.
+
+## Estructura
+
+| Ruta | Contenido |
+|---|---|
+| `apps/radar` | Aplicación React + Vite |
+| `packages/sim` | Motor de vuelo y modelo de piloto (determinista) |
+| `packages/rdp` | Sensores PSR/SSR, seguimiento de pistas y safety nets (determinista) |
+| `packages/fdp` | Planes de vuelo, autorizaciones y correlación (determinista) |
+| `packages/session` | Reloj, eventos, *snapshots* y repetición (determinista) |
+| `packages/comms` | Fraseología, parser de instrucciones y voz |
+| `packages/scope` | Presentación radar con PixiJS |
+
+## Publicación
+
+Cada push a `main` corre `.github/workflows/deploy.yml`: instala, revisa tipos, prueba, construye
+y publica en GitHub Pages (`https://brunosilva9.github.io/RadarSimSquare/`). En un pull request
+solo comprueba. Antes del primer despliegue hay que configurar el repositorio una vez:
+
+1. **Pages:** Settings › Pages › Source: **GitHub Actions**.
+2. **Firebase:** Settings › Secrets and variables › Actions, los seis secrets
+   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`,
+   `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` y `VITE_FIREBASE_APP_ID`,
+   con los mismos valores que en ATCsimS.
+3. **Paquetes:** el workflow instala con su propio token. Si `npm ci` falla con 403, en la página
+   de cada paquete de ATCsimS (Package settings › Manage Actions access) se agrega el repositorio
+   `RadarSimSquare` con permiso de lectura, o se crea el secret `NODE_AUTH_TOKEN` con un token
+   personal con `read:packages`.
+
+El sitio se sirve en el mismo origen que ATCsimS, así que la sesión iniciada en una aplicación vale
+en la otra. El dominio `brunosilva9.github.io` ya está autorizado en Firebase Auth.

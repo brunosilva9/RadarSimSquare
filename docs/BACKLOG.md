@@ -68,6 +68,31 @@ los paquetes publicados. No depende de ningún dato faltante.
 - D-04: nombre visible del producto. El repositorio es `RadarSimSquare` y los paquetes internos,
   `@atcsims-radar/*`.
 
+**Decisiones tomadas.**
+
+- Se usan las versiones mayores de ATCsimS aunque haya otras más nuevas (TypeScript 5, Vite 6,
+  Vitest 3, firebase 11): las dos aplicaciones comparten la sesión de Auth en el mismo origen y se
+  actualizan juntas. Textos con i18next 27 y react-i18next 18.
+- Los paquetes internos exportan su `src/index.ts` y no se compilan. `sim`, `rdp`, `fdp` y
+  `session` no tienen `DOM` en `lib`: TypeScript rechaza una API del navegador dentro del motor.
+- CI instala con el token del propio workflow (`packages: read`); el secret `NODE_AUTH_TOKEN` queda
+  como alternativa si GitHub Packages lo rechaza.
+- El aeródromo base es SCEL, fijo: `tma.aerodrome` dice «TMA SANTIAGO» (ATCsimS N-03). Un
+  procedimiento sin configuración (NEBEG7A) no se cuenta en ninguna ni se deduce de su pista.
+- Los campos que todavía no existen se leen con los nombres de PLAN_MAPA.md §6, registrados en
+  ATCsimS N-13 (`apps/radar/src/navdata/types.ts`).
+- Las exclusiones se toman de `navdata`, para ver la misma base que ATCsimS, aunque eso arrastra al
+  bundle su copia JSON (unos 128 kB).
+
+**Avance.** Implementados los puntos 1 a 8. Con `package-lock.json` generado desde GitHub
+Packages, pasan `typecheck`, 21 pruebas y `build` en el repositorio. Los 6 secrets
+`VITE_FIREBASE_*` están cargados y Pages publica desde GitHub Actions. La función de faltantes,
+corrida sobre Firestore el 2026-12-08, da 3 antenas sin posición, SCEL sin coordenadas, 54 fixes
+sin coordenadas (uno es el punto de altitud 4000FT; en los procedimientos SUR, 18 de 51), DEP,
+TEGEB2 y TOY como coordenadas imposibles, 4 pistas sin umbral, sin variación magnética, sin
+polígono del TMA y 36 operadores sin designador. Falta: la primera corrida de CI y entrar con un
+usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
+
 ### N-02 · Datos de vigilancia en ATCsimS
 
 **Cubre.** CU-01, CU-02, CU-03; §21 de REQUISITOS.md.

@@ -1,0 +1,17 @@
+{
+  "name": "@atcsims-radar/rdp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sensores PSR/SSR, plots, seguimiento de pistas y safety nets: lo observado. Determinista.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atcsims-radar/sim": "0.1.0"
+  }
+}

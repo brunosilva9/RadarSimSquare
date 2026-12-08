@@ -1,0 +1,26 @@
+.screen {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.body {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.keys {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.keys code {
+  font-family: var(--font-data);
+  font-size: 13px;
+}

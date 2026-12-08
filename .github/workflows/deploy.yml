@@ -1,0 +1,85 @@
+# Comprueba y publica el radar en GitHub Pages, con los mismos pasos que ATCsimS: no se despliega
+# nada que no pase antes los tipos, las pruebas y el build. En un pull request se comprueba sin
+# publicar.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Permite republicar a mano desde la pestaña Actions sin tocar el código.
+  workflow_dispatch:
+
+# Solo lectura por defecto; cada job pide lo que necesita y nada más.
+permissions:
+  contents: read
+
+# Una corrida a la vez por rama. No se cancela la que está en curso: cortar un deploy a medias
+# puede dejar Pages sirviendo una versión incompleta.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Para instalar @brunosilva9/atcsims-core y atcsims-navdata desde GitHub Packages.
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar
+        run: npm ci
+        env:
+          # El .npmrc del repo lee el token de esta variable. Por defecto es el token del propio
+          # workflow; si GitHub Packages lo rechaza (403), se carga un token personal con
+          # read:packages como secret NODE_AUTH_TOKEN (README › Publicación).
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN || github.token }}
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Pruebas
+        run: npm test
+
+      - name: Construir
+        run: npm run build
+        env:
+          # Config pública del SDK de Firebase, la misma de ATCsimS (apps/radar/.env.example). No es
+          # secreta, pero no vive en el repo: se carga como secrets para que el build de producción
+          # la incluya igual que un .env.local.
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+
+      - uses: actions/configure-pages@v6
+        if: github.event_name != 'pull_request'
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: apps/radar/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

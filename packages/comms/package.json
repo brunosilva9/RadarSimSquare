@@ -1,0 +1,17 @@
+{
+  "name": "@atcsims-radar/comms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fraseología ES/EN, parser de instrucciones, voz sintética y efecto de radio.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@atcsims-radar/sim": "0.1.0"
+  }
+}

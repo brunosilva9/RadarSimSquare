@@ -1,0 +1,166 @@
+.gaps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* El borde izquierdo dice el estado de un vistazo; el rótulo lo repite en texto para no depender del color. */
+.gap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warn);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.gap[data-state='complete'] {
+  border-left-color: var(--ok);
+}
+
+.gapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.priority {
+  min-width: 2ch;
+  font-family: var(--font-data);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.gapTitle {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.badgeMissing,
+.badgeComplete {
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+/* Ámbar y no rojo: un dato que falta no es un fallo de la aplicación. */
+.badgeMissing {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.badgeComplete {
+  color: var(--ok);
+}
+
+.meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.without {
+  margin: 0;
+  font-size: 13px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.groupLabel {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  padding: 2px 8px;
+  font-size: 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Listado para que la cuenta coincida con la base, pero no es un faltante (punto de altitud). */
+.record[data-informational='true'] {
+  border-style: dashed;
+  background: none;
+  color: var(--text-muted);
+}
+
+.recordId {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.recordReason {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+
+.tableWrap {
+  max-width: 520px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  padding: 6px 10px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.table code {
+  font-family: var(--font-data);
+  font-size: 12px;
+}
+
+.table .count {
+  text-align: right;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.notYet {
+  font-family: var(--font-ui);
+  color: var(--warn);
+}
