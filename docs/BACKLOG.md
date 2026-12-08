@@ -333,6 +333,28 @@ motor; solo viajan eventos (PLAN.md §5).
 
 **Depende de.** N-08; ATCsimS N-16.
 
+### N-10 · Dependencias con avisos de seguridad
+
+**Cubre.** RNF-14; la decisión de N-01 de usar las mismas versiones mayores que ATCsimS.
+
+**Contexto.** El 8 de diciembre de 2026, `npm audit` reporta 7 avisos. Tres vienen de vitest 3.2.7:
+2 críticos por `tinypool` y uno moderado por `@vitest/mocker`. Se corrigen en vitest 4.1.12, pero
+vitest solo corre las pruebas y no llega al sitio. Los otros cuatro son altos y vienen de
+`@grpc/grpc-js`, que `@firebase/firestore` fija en `~1.9.0` hasta `firebase` 13.4.0, la última
+versión. Esos no tienen arreglo, no entran en el bundle del navegador y los avisos son del lado
+servidor. ATCsimS registró el mismo problema en ATCsimS N-17.
+
+**Alcance.**
+
+1. Subir vitest a la misma versión mayor que elija ATCsimS N-17.
+2. Verificar `typecheck`, `test` y `build`.
+
+**Criterios de aceptación.**
+
+- `npm audit` solo reporta la cadena de `@grpc/grpc-js` que trae `firebase`.
+
+**Depende de.** ATCsimS N-17, para mantener las mismas versiones mayores.
+
 ---
 
 ## Maybe
