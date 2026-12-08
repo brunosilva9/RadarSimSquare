@@ -13,6 +13,8 @@ export default mergeConfig(
     test: {
       include: ['test/**/*.emulator.test.ts'],
       environment: 'node',
+      // La prueba de las reglas las cambia en el emulador: los archivos no pueden correr a la vez.
+      fileParallelism: false,
     },
   }),
 );

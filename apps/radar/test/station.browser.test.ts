@@ -44,6 +44,7 @@ interface Seen {
   pilot: readonly PilotAircraft[];
   replies: ReplyMessage[];
   closed: ClosedMessage | null;
+  snapshots: number;
   errors: string[];
 }
 
@@ -63,7 +64,7 @@ describe('puestos de la multipuesto en sus workers', () => {
       pilotMode: 'PSEUDOPILOT',
     };
     const clock = startClock(0, Date.now());
-    const seen: Seen[] = [0, 1].map(() => ({ frame: null, paused: false, pilot: [], replies: [], closed: null, errors: [] }));
+    const seen: Seen[] = [0, 1].map(() => ({ frame: null, paused: false, pilot: [], replies: [], closed: null, snapshots: 0, errors: [] }));
     const clients: StationClient[] = [];
     // El relevo: lo que publica uno le llega al otro 150 ms después, como por Firestore.
     const relay = (from: number) => (message: FromStation) => {
@@ -75,6 +76,7 @@ describe('puestos de la multipuesto en sus workers', () => {
       } else if (message.type === 'PILOT_FRAME') mine.pilot = message.aircraft;
       else if (message.type === 'REPLY') mine.replies.push(message);
       else if (message.type === 'CLOSED') mine.closed = message;
+      else if (message.type === 'SNAPSHOT_OUT') mine.snapshots++;
       else if (message.type === 'OUT') setTimeout(() => other().receive([message.event]), 150);
       else if (message.type === 'CLOCK_OUT') setTimeout(() => other().setClock(message.clock), 150);
       else if (message.type === 'ERROR' || message.type === 'REJECTED') mine.errors.push(message.type);
@@ -88,6 +90,9 @@ describe('puestos de la multipuesto en sus workers', () => {
     try {
       await until(() => (ctlSeen.frame?.tracks.length ?? 0) >= 10, 20_000);
       expect(ctlSeen.errors).toEqual([]);
+      // A ×4, para que al pausar ya haya un snapshot asentado (10 s de simulación).
+      ctl.requestClock({ speed: 4 });
+      await until(() => (ctlSeen.frame?.step ?? 0) > 120, 15_000);
       // El controlador no recibe la vista del piloto; el pseudopiloto sí.
       expect(ctlSeen.pilot).toEqual([]);
       expect(pilSeen.pilot.length).toBe(traffic.aircraft.length);
@@ -112,6 +117,12 @@ describe('puestos de la multipuesto en sus workers', () => {
       await wait(1500);
       expect(ctlSeen.frame?.step).toBe(pilSeen.frame?.step);
       expect(JSON.stringify(ctlSeen.frame?.tracks)).toBe(JSON.stringify(pilSeen.frame?.tracks));
+
+      // En pausa el snapshot asentado no cambia: se entrega una vez, porque las reglas no dejan reescribirlo.
+      ctl.snapshot();
+      ctl.snapshot();
+      await wait(300);
+      expect(ctlSeen.snapshots).toBe(1);
 
       ctl.close();
       await until(() => ctlSeen.closed !== null, 10_000);

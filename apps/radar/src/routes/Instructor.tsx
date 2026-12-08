@@ -205,7 +205,12 @@ function InstructorStation({ world, sessionId, uid, onClosed }: InstructorStatio
       if (payload === null) return;
       // Primero se cierra la sesión para los demás; el registro queda en esta pantalla igual.
       void closeRadarSession(db, sessionId, Date.now()).catch(() => undefined);
-      onClosed({ definition: definitionOf(payload), log: message.log, summary: message.summary, replay: message.replay });
+      // Los controladores de la sesión podrán leer el registro (reglas de radarRuns).
+      const students = Object.entries(station.session?.participants ?? {})
+        .filter(([, role]) => role === 'alumno')
+        .map(([participant]) => participant)
+        .sort();
+      onClosed({ definition: definitionOf(payload), log: message.log, summary: message.summary, replay: message.replay, students });
     },
   });
 

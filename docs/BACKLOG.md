@@ -217,9 +217,11 @@ cada puesto corre en un Web Worker (`stationWorker.ts`), probado en Firefox con 
 pseudopiloto unidos por un relevo con demora. Están las pantallas `#/instructor`,
 `#/controlador?s=` y `#/pseudopiloto?s=`, y `test:emulator` las prueba de punta a punta en Firefox:
 cuatro puestos con su worker y su cliente de Firestore, uno que entra tarde con el *snapshot*, y al
-pausar los cuatro muestran el mismo cuadro. Faltan las pruebas de las reglas, la medición de
-latencia y la prueba con tres navegadores durante 30 minutos, que necesita las reglas publicadas
-(ATCsimS N-16).
+pausar los cuatro muestran el mismo cuadro. El anexo B (punto 5) está probado contra el emulador
+con las escrituras reales de la aplicación (`rules.emulator.test.ts`); se ajustó para que un
+instructor pueda sumarse como pseudopiloto. El registro de una sesión se guarda en modo `MULTI` y lo
+leen sus controladores. Faltan la medición de latencia y la prueba con tres navegadores durante 30
+minutos, que necesitan las reglas publicadas (ATCsimS N-16).
 
 ### N-10 · Dependencias con avisos de seguridad
 

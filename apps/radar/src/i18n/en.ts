@@ -439,7 +439,7 @@ export const en: Messages = {
     },
   },
   run: {
-    eyebrow: 'Individual · exercise finished',
+    eyebrow: { INDIVIDUAL: 'Individual · exercise finished', MULTI: 'Multi-position · exercise finished' },
     title: 'Exercise finished',
     scenario: {
       GENERATED: '{{configuration}} configuration, seed “{{seed}}”, from {{from}} to {{to}} UTC.',

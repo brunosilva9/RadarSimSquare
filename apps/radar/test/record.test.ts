@@ -102,6 +102,17 @@ describe('registro del ejercicio', () => {
     expect(replay(log).matches).toBe(true);
   });
 
+  it('en la multipuesto el registro es del modo MULTI y lo leen los controladores de la sesión', async () => {
+    const file = runFile({ ...closedRun(), students: ['uid-ctl-a', 'uid-ctl-b'] });
+    expect(file.mode).toBe('MULTI');
+    expect(file.students).toEqual(['uid-ctl-a', 'uid-ctl-b']);
+    const doc = await runDocument(file, 'uid-ins', 1_765_000_000_000);
+    expect(doc).toMatchObject({ mode: 'MULTI', closedBy: 'uid-ins', studentUids: ['uid-ctl-a', 'uid-ctl-b'] });
+    // Las reglas aceptan solo sus campos: la lista va en `studentUids`, no como `students`.
+    expect('students' in doc).toBe(false);
+    expect('students' in (await runDocument(runFile(closedRun()), 'uid-1', 0))).toBe(false);
+  });
+
   it('comprimir y descomprimir devuelve lo mismo', async () => {
     const value = { a: [1, 2.5, -3], b: 'ñandú', c: null };
     const packed = await gzipJson(value);

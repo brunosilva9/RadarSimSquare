@@ -44,6 +44,8 @@ let setup: SessionSetup | null = null;
 let role: StationRole = 'alumno';
 let radio: RadioState = createRadio();
 let closed = false;
+/** Paso del último *snapshot* entregado: en pausa sería el mismo, y las reglas no dejan reescribirlo. */
+let lastSnapshotStep: number | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 function post(message: FromStation): void {
@@ -97,6 +99,7 @@ function join(message: JoinMessage): void {
   role = message.role;
   radio = createRadio();
   closed = false;
+  lastSnapshotStep = null;
   sendFrames();
   timer = setInterval(tick, TICK_MS);
 }
@@ -150,7 +153,9 @@ function handle(message: ToStation): void {
     case 'SNAPSHOT': {
       // Uno asentado, que un evento tardío ya no puede cambiar; si todavía no hay, nada que guardar.
       const saved = stationSnapshot(current);
-      if (saved !== null) post({ type: 'SNAPSHOT_OUT', state: restore(saved.json) });
+      if (saved === null || saved.step === lastSnapshotStep) return;
+      lastSnapshotStep = saved.step;
+      post({ type: 'SNAPSHOT_OUT', state: restore(saved.json) });
       return;
     }
     case 'CLOSE':

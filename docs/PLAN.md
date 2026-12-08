@@ -654,8 +654,10 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 
 ## Anexo B · Borrador de reglas para `firestore.rules` de ATCsimS
 
-Borrador para ajustar en N-09 y probar con el emulador antes de publicarlo (ATCsimS N-16). Reutiliza
-`isAdmin()` e `isInstructor()`, que ya existen. El bloque de `radarRuns` ya sigue el documento que
+Borrador para publicar con ATCsimS N-16. Reutiliza `isAdmin()` e `isInstructor()`, que ya existen.
+`apps/radar/test/rules.emulator.test.ts` lo lee de aquí y lo prueba contra el emulador con las
+escrituras reales de la aplicación (`test:emulator`): un cambio en este bloque se prueba ahí antes
+de pasarlo a ATCsimS. El bloque de `radarRuns` ya sigue el documento que
 escribe N-08; hasta que se publique, la base rechaza el guardado y la pantalla de cierre ofrece
 descargar el registro.
 
@@ -688,7 +690,7 @@ descargar el registro.
             && request.resource.data.participants.diff(resource.data.participants)
                  .affectedKeys().hasOnly([request.auth.uid])
             && request.resource.data.participants[request.auth.uid] in ['alumno', 'pseudopiloto']
-            && (request.resource.data.participants[request.auth.uid] == 'alumno' || isPseudopilot()));
+            && (request.resource.data.participants[request.auth.uid] == 'alumno' || isPseudopilot() || isInstructor()));
       allow delete: if false;
 
       match /world/{doc} {

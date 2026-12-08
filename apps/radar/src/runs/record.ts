@@ -39,12 +39,16 @@ export interface ClosedRun {
   readonly log: RunLog;
   readonly summary: RunSummary;
   readonly replay: ReplayCheck;
+  /** Solo en la multipuesto (N-09): los uid de los controladores, que podrán leer el registro. */
+  readonly students?: readonly string[];
 }
+
+export type RunMode = 'INDIVIDUAL' | 'MULTI';
 
 /** El archivo descargable: JSON legible, con todo lo necesario para repetir. */
 export interface RunFile {
   readonly schema: number;
-  readonly mode: 'INDIVIDUAL';
+  readonly mode: RunMode;
   readonly scenario: RunScenario;
   /** Hora UTC del comienzo, en minutos; null en la demostración. */
   readonly startTime: UtcMinutes | null;
@@ -52,11 +56,13 @@ export interface RunFile {
   readonly summary: RunSummary;
   /** Si el registro repitió igual al cerrar (criterio 12). */
   readonly replayMatches: boolean;
+  /** Los controladores de una sesión multipuesto; en el modo individual, nadie más que quien cierra. */
+  readonly students?: readonly string[];
   readonly log: RunLog;
 }
 
 /** El documento de `radarRuns`: el archivo, con el registro comprimido y los campos de las reglas. */
-export interface RunDocument extends Omit<RunFile, 'log'> {
+export interface RunDocument extends Omit<RunFile, 'log' | 'students'> {
   readonly engineVersion: string;
   readonly finalStep: number;
   readonly finalHash: string;
@@ -99,12 +105,13 @@ export function runScenario(source: ExerciseSource): RunScenario {
 export function runFile(run: ClosedRun): RunFile {
   return {
     schema: RUN_SCHEMA,
-    mode: 'INDIVIDUAL',
+    mode: run.students === undefined ? 'INDIVIDUAL' : 'MULTI',
     scenario: runScenario(run.definition.source),
     startTime: run.definition.startTime,
     language: run.definition.language,
     summary: run.summary,
     replayMatches: run.replay.matches,
+    ...(run.students === undefined ? {} : { students: run.students }),
     log: run.log,
   };
 }
@@ -118,7 +125,8 @@ export function runFileName(file: RunFile, now: Date): string {
 }
 
 export async function runDocument(file: RunFile, uid: string, nowMs: number): Promise<RunDocument> {
-  const { log, ...rest } = file;
+  // Los controladores van en `studentUids`, el campo que miran las reglas.
+  const { log, students, ...rest } = file;
   const packed = await gzipJson(log);
   return {
     ...rest,
@@ -126,7 +134,7 @@ export async function runDocument(file: RunFile, uid: string, nowMs: number): Pr
     finalStep: log.finalStep,
     finalHash: log.finalHash,
     closedBy: uid,
-    studentUids: [uid],
+    studentUids: students ?? [uid],
     log: packed.data,
     logBytes: packed.size,
     createdAt: nowMs,

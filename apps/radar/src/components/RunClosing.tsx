@@ -65,7 +65,7 @@ export function RunClosing({ run, onSave, onRepeat, onNewExercise }: RunClosingP
   return (
     <div className={styles.closing}>
       <header>
-        <p className={styles.eyebrow}>{t('run.eyebrow')}</p>
+        <p className={styles.eyebrow}>{t(`run.eyebrow.${file.mode}`)}</p>
         <h1 className={styles.title}>{t('run.title')}</h1>
         <p className={styles.lead}>{scenario}</p>
       </header>

@@ -443,7 +443,7 @@ export const es = {
     },
   },
   run: {
-    eyebrow: 'Individual · ejercicio terminado',
+    eyebrow: { INDIVIDUAL: 'Individual · ejercicio terminado', MULTI: 'Multipuesto · ejercicio terminado' },
     title: 'Ejercicio terminado',
     scenario: {
       GENERATED: 'Configuración {{configuration}}, semilla «{{seed}}», de {{from}} a {{to}} UTC.',
