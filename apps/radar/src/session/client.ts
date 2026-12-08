@@ -3,10 +3,11 @@
  * cuadros del scope a quien los dibuja.
  */
 
-import type { FromWorker, StartMessage, ToWorker, TransmitMessage } from './protocol.js';
+import type { FromWorker, Speed, StartMessage, ToWorker, TransmitMessage } from './protocol.js';
 
 export interface SessionClient {
   setPaused(paused: boolean): void;
+  setSpeed(speed: Speed): void;
   transmit(message: Omit<TransmitMessage, 'type'>): void;
   stop(): void;
 }
@@ -25,6 +26,7 @@ export function startSession(start: Omit<StartMessage, 'type'>, handlers: Sessio
   send({ type: 'START', ...start });
   return {
     setPaused: (paused) => send({ type: 'PAUSE', paused }),
+    setSpeed: (speed) => send({ type: 'SPEED', speed }),
     transmit: (message) => send({ type: 'TRANSMIT', ...message }),
     stop: () => worker.terminate(),
   };

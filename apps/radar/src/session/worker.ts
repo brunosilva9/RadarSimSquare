@@ -9,10 +9,10 @@
 
 import { rdpConfig } from '@atcsims-radar/rdp';
 import { buildFrame } from '@atcsims-radar/scope';
-import { advanceTo, createSession, initialState, type Session } from '@atcsims-radar/session';
+import { addEvent, advanceTo, createSession, initialState, type Session } from '@atcsims-radar/session';
 import { addAircraft, createSimState, DT_S } from '@atcsims-radar/sim';
 
-import type { FromWorker, StartMessage, ToWorker } from './protocol.js';
+import type { FromWorker, Speed, StartMessage, ToWorker } from './protocol.js';
 import { collectReplies, createRadio, transmit, type RadioState } from './radio.js';
 
 /** Cada cuánto se simula y se manda un cuadro, en ms reales. Un barrido dura 4 s o 5 s. */
@@ -29,7 +29,8 @@ const scope = self as unknown as WorkerScope;
 let session: Session | null = null;
 let radio: RadioState = createRadio();
 let paused = false;
-/** Paso y hora real a partir de los cuales se cuenta el avance. Se rehacen al pausar y al reanudar. */
+let speed: Speed = 1;
+/** Paso y hora real a partir de los cuales se cuenta el avance. Se rehacen al pausar, al reanudar y al cambiar la velocidad. */
 let anchorStep = 0;
 let anchorMs = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -41,12 +42,12 @@ function post(message: FromWorker): void {
 function sendFrame(): void {
   if (session === null) return;
   const frame = buildFrame(session.world, session.state, session.state.sim.step);
-  post({ type: 'FRAME', frame, paused });
+  post({ type: 'FRAME', frame, paused, speed });
 }
 
 function tick(): void {
   if (session === null || paused) return;
-  const target = anchorStep + Math.floor((performance.now() - anchorMs) / 1000 / DT_S);
+  const target = anchorStep + Math.floor(((performance.now() - anchorMs) / 1000 / DT_S) * speed);
   if (target <= session.state.sim.step) return;
   try {
     advanceTo(session, target);
@@ -56,6 +57,13 @@ function tick(): void {
     return;
   }
   for (const reply of collectReplies(session, radio)) post(reply);
+  sendFrame();
+}
+
+function reanchor(): void {
+  if (session === null) return;
+  anchorStep = session.state.sim.step;
+  anchorMs = performance.now();
   sendFrame();
 }
 
@@ -70,8 +78,10 @@ function start(message: StartMessage): void {
   const sim = createSimState(message.seed);
   for (const spec of message.aircraft) addAircraft(world.base, sim, spec);
   session = createSession(world, initialState(world, sim, message.plans));
+  for (const entry of message.entries) addEvent(session, entry);
   radio = createRadio();
   paused = false;
+  speed = 1;
   anchorStep = session.state.sim.step;
   anchorMs = performance.now();
   sendFrame();
@@ -86,9 +96,12 @@ scope.onmessage = (event) => {
       if (session !== null && !transmit(session, radio, message)) post({ type: 'NO_REPLY', transmissionId: message.transmissionId });
     } else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {
       paused = message.paused;
-      anchorStep = session.state.sim.step;
-      anchorMs = performance.now();
-      sendFrame();
+      reanchor();
+    } else if (message.type === 'SPEED' && session !== null && message.speed !== speed) {
+      // Lo simulado hasta ahora queda; desde aquí se cuenta con la velocidad nueva.
+      tick();
+      speed = message.speed;
+      reanchor();
     }
   } catch (err) {
     stop();

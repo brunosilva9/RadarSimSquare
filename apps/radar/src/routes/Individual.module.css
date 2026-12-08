@@ -77,6 +77,11 @@
   outline-offset: 2px;
 }
 
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+
 .inline {
   display: flex;
   align-items: center;

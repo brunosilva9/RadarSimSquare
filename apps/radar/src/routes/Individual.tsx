@@ -1,9 +1,9 @@
 /**
- * `#/individual`: la posición radar en un solo navegador (N-05).
+ * `#/individual`: la posición radar en un solo navegador (N-05, N-08).
  *
- * Por ahora corre un tránsito de demostración para revisar la presentación con el ATC; N-08 trae
- * la elección del tránsito, la velocidad y el registro. La sesión corre en un Web Worker y la
- * pantalla recibe solo lo observado y lo autorizado (PLAN.md §4.9). Las instrucciones salen por la
+ * Primero se prepara el ejercicio (tránsito del generador de ATCsimS o de demostración) y después
+ * se controla. La sesión corre en un Web Worker y la pantalla recibe solo lo observado y lo
+ * autorizado (PLAN.md §4.9). Las instrucciones salen por la
  * línea de órdenes o por el menú de cada campo de la etiqueta, y el piloto colaciona con voz (N-07).
  */
 
@@ -17,17 +17,19 @@ import type { ScopeController } from '@atcsims-radar/scope/render';
 import { callsignOfTrack } from '../comms/controller.js';
 import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import { useRadio } from '../comms/useRadio.js';
+import { storedPhraseology } from '../comms/preferences.js';
 import { CommsPanel } from '../components/CommsPanel.js';
+import { ExerciseSetup } from '../components/ExerciseSetup.js';
 import { LabelMenu } from '../components/LabelMenu.js';
 import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
 import { ScopeView } from '../components/ScopeView.js';
 import { TrackPanel } from '../components/TrackPanel.js';
 import type { NavBase } from '../navdata/types.js';
 import { startSession, type SessionClient } from '../session/client.js';
-import type { TransmitMessage } from '../session/protocol.js';
+import { SPEEDS, type Speed, type TransmitMessage } from '../session/protocol.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
-import { DEMO_COUNTS, DEMO_SEED, demoTraffic } from '../world/demoTraffic.js';
+import { exerciseClock, type ExerciseDefinition } from '../world/definition.js';
 import {
   TEST_MSSR_RANGE_NM,
   TEST_PSR_RANGE_NM,
@@ -39,12 +41,6 @@ import styles from './Individual.module.css';
 
 /** Escala al abrir: el TMA entero, con margen para las STAR. */
 const INITIAL_RANGE_NM = 60;
-
-function clock(seconds: number): string {
-  const s = Math.floor(seconds);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
-}
 
 export function Individual() {
   const { t } = useTranslation();
@@ -60,7 +56,28 @@ export function Individual() {
       </div>
     );
   }
-  return <IndividualView nav={nav} world={outcome.world} />;
+  return <IndividualSession nav={nav} world={outcome.world} />;
+}
+
+/** Preparar y controlar se alternan: «Nuevo ejercicio» vuelve a la preparación con lo último elegido. */
+function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) {
+  const [definition, setDefinition] = useState<ExerciseDefinition | null>(null);
+  const [previous, setPrevious] = useState<ExerciseDefinition | null>(null);
+  if (definition === null) {
+    return (
+      <ExerciseSetup
+        nav={nav}
+        world={world}
+        previous={previous}
+        defaultLanguage={storedPhraseology()}
+        onStart={(d) => {
+          setPrevious(d);
+          setDefinition(d);
+        }}
+      />
+    );
+  }
+  return <IndividualView nav={nav} world={world} definition={definition} onNewExercise={() => setDefinition(null)} />;
 }
 
 /** El menú abierto sobre la etiqueta: de qué pista, en qué pestaña y junto a qué campo. */
@@ -71,13 +88,20 @@ interface OpenMenu {
   readonly anchor: Box;
 }
 
-function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
+interface IndividualViewProps {
+  readonly nav: NavBase;
+  readonly world: RadarWorld;
+  readonly definition: ExerciseDefinition;
+  readonly onNewExercise: () => void;
+}
+
+function IndividualView({ nav, world, definition, onNewExercise }: IndividualViewProps) {
   const { t } = useTranslation();
   const [useTestSensors, setUseTestSensors] = useState(false);
-  const [count, setCount] = useState<number>(DEMO_COUNTS[0]);
   const [run, setRun] = useState(0);
   const [frame, setFrame] = useState<ScopeFrame | null>(null);
   const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(1);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [options, setOptions] = useState<ScopeOptions>(DEFAULT_SCOPE_OPTIONS);
@@ -99,23 +123,34 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
     () => (baseHasSensors ? world.sensors : useTestSensors ? testSensors() : []),
     [baseHasSensors, world.sensors, useTestSensors],
   );
-  const demo = useMemo(() => demoTraffic(nav, world, count), [nav, world, count]);
 
   useEffect(() => {
     setFrame(null);
     setEngineError(null);
     setPaused(false);
+    setSpeed(1);
     setSelected(null);
     setMenu(null);
     radioRef.current.reset();
-    if (sensors.length === 0 || demo.traffic === null) return;
+    // La fraseología es la del ejercicio; el controlador puede cambiarla después en el panel.
+    radioRef.current.setLanguage(definition.language);
+    if (sensors.length === 0) return;
     const client = startSession(
-      { base: world.base, sensors, fdp: world.fdp, seed: DEMO_SEED, aircraft: demo.traffic.aircraft, plans: demo.traffic.plans },
+      {
+        base: world.base,
+        sensors,
+        fdp: world.fdp,
+        seed: definition.seed,
+        aircraft: definition.aircraft,
+        entries: definition.entries,
+        plans: definition.plans,
+      },
       {
         onMessage: (message) => {
           if (message.type === 'FRAME') {
             setFrame(message.frame);
             setPaused(message.paused);
+            setSpeed(message.speed);
           } else if (message.type === 'REPLY') radioRef.current.onReply(message);
           else if (message.type === 'NO_REPLY') radioRef.current.onNoReply(message.transmissionId);
           else setEngineError(message.message);
@@ -127,7 +162,7 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
       client.stop();
       clientRef.current = null;
     };
-  }, [world, sensors, demo, run]);
+  }, [world, sensors, definition, run]);
 
   // Elegir una aeronave deja la línea de órdenes lista para escribirle.
   const onSelect = useCallback((id: number | null) => {
@@ -172,8 +207,23 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
   }
   if (world.variationDeg === null) notices.push({ key: 'trueBearings', text: t('individual.notices.trueBearings') });
   if (world.origin.source === 'FIX_AVERAGE') notices.push({ key: 'origin', text: t('individual.notices.originFromFixes') });
-  if (demo.problem !== null) notices.push({ key: 'demo', text: t(`individual.problems.${demo.problem}`) });
-  else notices.push({ key: 'demo', text: t('individual.notices.demo', { count, qnh: DEFAULT_QNH_HPA }) });
+  const source = definition.source;
+  if (source.kind === 'DEMO') notices.push({ key: 'demo', text: t('individual.notices.demo', { count: source.count, qnh: DEFAULT_QNH_HPA }) });
+  else {
+    notices.push({
+      key: 'generated',
+      text: t('individual.notices.generated', {
+        configuration: source.configuration,
+        seed: source.request.seed,
+        placed: definition.traffic?.placed.length ?? 0,
+        qnh: DEFAULT_QNH_HPA,
+      }),
+    });
+    const unplaced = definition.traffic?.unplaced.length ?? 0;
+    if (unplaced > 0) notices.push({ key: 'unplaced', text: t('individual.notices.unplaced', { count: unplaced }) });
+    const assumed = definition.traffic?.placed.filter((p) => p.assumptions.length > 0).length ?? 0;
+    if (assumed > 0) notices.push({ key: 'assumptions', text: t('individual.notices.assumptions', { count: assumed }) });
+  }
   if (engineError !== null) notices.push({ key: 'engine', text: `${t('individual.problems.engineStopped')} ${engineError}` });
 
   const running = frame !== null;
@@ -181,9 +231,9 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
     <div className={styles.page}>
       <div className={styles.toolbar} role="toolbar" aria-label={t('individual.toolbar')}>
         <div className={styles.toolGroup}>
-          <span className={styles.eyebrow}>{t('individual.eyebrow')}</span>
+          <span className={styles.eyebrow}>{t(`individual.eyebrow.${source.kind}`)}</span>
           <span className={styles.clock} aria-live="off">
-            {frame === null ? '--:--:--' : clock(frame.timeS)}
+            {frame === null ? '--:--:--' : exerciseClock(definition.startTime, frame.timeS)}
           </span>
         </div>
         <div className={styles.toolGroup}>
@@ -218,18 +268,25 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
           <button type="button" className={styles.button} disabled={!running} onClick={() => clientRef.current?.setPaused(!paused)}>
             {paused ? t('individual.resume') : t('individual.pause')}
           </button>
-          <label className={styles.inline}>
-            {t('individual.aircraft')}
-            <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-              {DEMO_COUNTS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.segmented} role="group" aria-label={t('individual.speed')}>
+            {SPEEDS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={s === speed ? styles.buttonActive : styles.button}
+                aria-pressed={s === speed}
+                disabled={!running}
+                onClick={() => clientRef.current?.setSpeed(s)}
+              >
+                {t('individual.speedValue', { speed: s })}
+              </button>
+            ))}
+          </div>
           <button type="button" className={styles.button} onClick={() => setRun((r) => r + 1)}>
             {t('individual.restart')}
+          </button>
+          <button type="button" className={styles.button} onClick={onNewExercise}>
+            {t('individual.newExercise')}
           </button>
         </div>
       </div>

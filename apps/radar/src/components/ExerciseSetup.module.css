@@ -1,0 +1,268 @@
+/* Preparación: chrome, sigue el tema. Una columna legible, con la vista previa a todo el ancho. */
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 1100px;
+  padding: 22px 24px 40px;
+  overflow-y: auto;
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.lead {
+  margin: 6px 0 0;
+  max-width: 70ch;
+  color: var(--text-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sourceOption,
+.sourceActive {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.sourceActive {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sourceOption input,
+.sourceActive input {
+  grid-row: span 2;
+  margin-top: 3px;
+}
+
+.sourceName {
+  font-weight: 600;
+}
+
+.sourceHint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 20px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.field input,
+.field select {
+  padding: 5px 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.field input.data,
+.field input.number {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.field input.number {
+  width: 8ch;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.primary,
+.secondary {
+  padding: 7px 14px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.primary:disabled {
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border-color: var(--border);
+  cursor: default;
+}
+
+.secondary {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.secondary:hover {
+  background: var(--surface-sunken);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.sourceOption:focus-within,
+.sourceActive:focus-within,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* Dato que falta o supuesto: ámbar, no rojo. */
+.warn,
+.generatorNotes,
+.unplaced {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+}
+
+.generatorNotes p {
+  margin: 0;
+}
+
+.generatorNotes ul,
+.unplaced ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.subTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+}
+
+.table td {
+  padding: 5px 10px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.data {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  color: var(--text-muted);
+}
+
+.assumptions {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 12px;
+  color: var(--text);
+}

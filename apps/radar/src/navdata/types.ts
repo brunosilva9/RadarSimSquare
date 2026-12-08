@@ -18,8 +18,10 @@ import type {
   HoldingPattern,
   PerformanceTable,
   Procedure,
+  SeparationMinimum,
   Runway,
 } from '@brunosilva9/atcsims-core';
+import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 export interface Radar {
   /** ID del documento en Firestore; el radar lo usa para derivar el flujo de ruido del sensor. */
@@ -107,6 +109,13 @@ export interface SsrBlock {
 }
 
 /** Lo que el radar necesita de la base, ya leído y sin las exclusiones de `navdata`. */
+/** Una aproximación de `approaches`: para el generador solo importa su IAF. */
+export interface Approach {
+  readonly code: string;
+  readonly runway: string;
+  readonly iaf: string | null;
+}
+
 export interface NavBase {
   readonly fixes: readonly Fix[];
   readonly procedures: readonly Procedure[];
@@ -122,6 +131,11 @@ export interface NavBase {
   readonly performance: PerformanceTable;
   readonly categoryPerformance: readonly CategoryPerformanceLevel[];
   readonly ssrBlocks: readonly SsrBlock[];
+  /** Vuelos reales de donde el generador de ATCsimS saca indicativos, tipos y orígenes (N-08). */
+  readonly sampleFlights: readonly SampleFlight[];
+  /** Mínimas de separación de aproximación: el generador las usa para contar encuentros. */
+  readonly separation: readonly SeparationMinimum[];
+  readonly approaches: readonly Approach[];
 }
 
 /** Una fila de «Lo cargado». `count` null: la colección no se pudo leer porque no existe todavía. */

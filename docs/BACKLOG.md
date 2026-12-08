@@ -204,8 +204,12 @@ salida sube sola hasta su crucero (`targetAltFt`). `apps/radar/src/world/exercis
 vuelos del generador y de un escenario en aeronave, plan y paso de entrada: una llegada cruza el
 primer fix de su STAR a su hora y nivel, como en ATCsimS; una salida aparece en el punto del
 aeródromo. Los vuelos que no se pueden ubicar se listan con el motivo y lo supuesto queda
-declarado en cada vuelo. Falta la pantalla del punto 1 (con la lectura de `sampleFlights`,
-`separation` y `approaches` para el generador), los puntos 3 a 7 y los escenarios.
+declarado en cada vuelo. La preparación del ejercicio (`ExerciseSetup`) usa el generador de
+ATCsimS con `sampleFlights`, `separation` y `approaches` leídos de la base, filtra los
+procedimientos por la configuración elegida, muestra los vuelos que entran con sus supuestos y los
+que no con el motivo, y fija el idioma de la fraseología del ejercicio. La sesión corre a ×1, ×2 o
+×4 sin cambiar el paso del motor, con reloj UTC desde la hora de comienzo. Faltan el registro en
+`radarRuns`, su reproducción, el bloque de reglas y los escenarios (enlace e importación).
 
 ### N-09 · Sesiones multipuesto por eventos
 

@@ -3,7 +3,7 @@
  * armado con la base, el tránsito de demostración y los sensores de prueba llegan como cuadros
  * del scope, con los tres símbolos de CU-04, y la pausa detiene el reloj. Una instrucción de rumbo
  * llega al piloto con ese indicativo, que la colaciona; a un indicativo que no existe no contesta
- * nadie (N-07). Corre en tiempo real.
+ * nadie (N-07). A ×4 el reloj simulado corre cuatro veces más rápido (N-08). Corre en tiempo real.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ describe('sesión en el Web Worker', () => {
     const replies: ReplyMessage[] = [];
     const silent: string[] = [];
     const client = startSession(
-      { base: world.base, sensors: testSensors(), fdp: world.fdp, seed: DEMO_SEED, aircraft: traffic.aircraft, plans: traffic.plans },
+      { base: world.base, sensors: testSensors(), fdp: world.fdp, seed: DEMO_SEED, aircraft: traffic.aircraft, entries: [], plans: traffic.plans },
       {
         onMessage: (message) => {
           if (message.type === 'FRAME') latest = { frame: message.frame, paused: message.paused };
@@ -76,6 +76,15 @@ describe('sesión en el Web Worker', () => {
         ['tx1', [{ accepted: true, problem: null }, { accepted: false, problem: 'UNKNOWN_FIX' }]],
       ]);
       expect(silent).toEqual(['tx2']);
+
+      // A ×4 se simulan cuatro segundos por segundo real: el paso no cambia, cambia cuántos.
+      client.setSpeed(4);
+      await wait(300);
+      const fastFrom = (latest as { frame: ScopeFrame } | null)?.frame.step ?? 0;
+      await wait(2000);
+      const fastTo = (latest as { frame: ScopeFrame; speed?: number } | null)?.frame.step ?? 0;
+      expect(fastTo - fastFrom).toBeGreaterThan(20);
+      client.setSpeed(1);
 
       client.setPaused(true);
       await wait(500);

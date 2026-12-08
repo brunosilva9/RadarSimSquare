@@ -24,12 +24,14 @@ import type {
   HoldingPattern,
   PerformanceTable,
   Procedure,
+  SeparationMinimum,
 } from '@brunosilva9/atcsims-core';
-import { EXCLUDED_FIXES, EXCLUDED_PROCEDURES } from '@brunosilva9/atcsims-navdata';
+import { EXCLUDED_FIXES, EXCLUDED_PROCEDURES, type SampleFlight } from '@brunosilva9/atcsims-navdata';
 
 import type {
   Aerodrome,
   Airspace,
+  Approach,
   LoadedCollection,
   NavBase,
   Operator,
@@ -91,6 +93,8 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     approaches,
     ssrBlocks,
     units,
+    sampleFlights,
+    separation,
   ] = await Promise.all([
     readCollection<Fix>(db, 'fixes'),
     readCollection<Procedure>(db, 'procedures'),
@@ -104,10 +108,12 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     readCollection<AircraftType>(db, 'aircraftTypes'),
     readCollection<PerformanceTable[number]>(db, 'performance'),
     readCollection<CategoryPerformanceLevel>(db, 'categoryPerformance'),
-    // Todavía no se usan: se leen para mostrar que están, y los usarán N-07 y M-02.
-    readCollection<unknown>(db, 'approaches'),
+    // El generador de N-08 usa sus IAF; las aproximaciones mismas llegan con M-02.
+    readCollection<Approach>(db, 'approaches'),
     readCollection<SsrBlock>(db, 'ssrBlocks'),
     readCollection<unknown>(db, 'units'),
+    readCollection<SampleFlight>(db, 'sampleFlights'),
+    readCollection<SeparationMinimum>(db, 'separation'),
   ]);
 
   const fixes = rawFixes.filter((f) => !EXCLUDED_FIXES.has(f.ident));
@@ -127,6 +133,9 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     performance,
     categoryPerformance,
     ssrBlocks,
+    sampleFlights,
+    separation,
+    approaches,
   };
 
   const loaded: LoadedCollection[] = [
@@ -145,6 +154,8 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     { collection: 'categoryPerformance', count: categoryPerformance.length },
     { collection: 'ssrBlocks', count: ssrBlocks.length },
     { collection: 'units', count: units.length },
+    { collection: 'sampleFlights', count: sampleFlights.length },
+    { collection: 'separation', count: separation.length },
   ];
 
   return { base, loaded };
