@@ -186,6 +186,7 @@ export const es = {
       INVALID_VALUE: 'valor fuera de rango',
       UNKNOWN_FIX: 'punto desconocido',
       NO_ROUTE_TO_RESUME: 'no le queda ruta',
+      REFUSED: 'el piloto no la acata',
     },
     unable: '{{callsign}} no puede cumplir: {{reasons}}.',
   },

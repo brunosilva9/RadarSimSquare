@@ -40,7 +40,9 @@ export type InstructionKind = RadarInstruction['kind'];
 export type InstructionProblem =
   | 'INVALID_VALUE'
   | 'UNKNOWN_FIX'
-  | 'NO_ROUTE_TO_RESUME';
+  | 'NO_ROUTE_TO_RESUME'
+  /** El pseudopiloto no la acató (N-09): simula un incumplimiento. */
+  | 'REFUSED';
 
 const SQUAWK = /^[0-7]{4}$/;
 

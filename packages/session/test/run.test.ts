@@ -86,3 +86,33 @@ describe('registro de la corrida', () => {
     expect(summary.tracksDropped).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('registro con pseudopiloto (N-09)', () => {
+  it('una respuesta que llega tarde da lo mismo, y el registro guarda el modo y repite igual', () => {
+    const pseudoSetup: SessionSetup = { ...setup, pilotMode: 'PSEUDOPILOT' };
+    const order = instruction(40, 'AC00', 1, { kind: 'HEADING', headingDeg: 135, turn: 'LEFT' });
+    const answer = { kind: 'PILOT_ANSWER', step: 120, author: 'pil', seq: 0, aircraftId: 'AC00', instructionId: order.instructionId, accept: true } as const;
+
+    const onTime = openSession(pseudoSetup);
+    addEvent(onTime, order);
+    addEvent(onTime, answer);
+    advanceTo(onTime, 600);
+
+    const late = openSession(pseudoSetup);
+    addEvent(late, order);
+    advanceTo(late, 400);
+    addEvent(late, answer);
+    advanceTo(late, 600);
+    expect(stateHash(late.state)).toBe(stateHash(onTime.state));
+    expect(late.notices.sim.map((n) => [n.step, n.kind])).toEqual([
+      [120, 'READBACK'],
+      [120, 'EXECUTED'],
+    ]);
+
+    const log = throughJson(runLog(pseudoSetup, late));
+    expect(log.setup.pilotMode).toBe('PSEUDOPILOT');
+    expect(replay(log).matches).toBe(true);
+    // Sin el modo, el mismo registro daría otro estado: el piloto automático habría colacionado antes.
+    expect(replay({ ...log, setup: { ...log.setup, pilotMode: 'AUTO' } }).matches).toBe(false);
+  });
+});

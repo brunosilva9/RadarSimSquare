@@ -9,7 +9,7 @@
 
 import type { FdpConfig, PlanInput } from '@atcsims-radar/fdp';
 import { rdpConfig, type SensorConfig } from '@atcsims-radar/rdp';
-import { addAircraft, createSimState, DT_S, type AircraftSpec, type SimBase } from '@atcsims-radar/sim';
+import { addAircraft, createSimState, DT_S, type AircraftSpec, type PilotMode, type SimBase } from '@atcsims-radar/sim';
 
 import {
   addEvent,
@@ -41,6 +41,8 @@ export interface SessionSetup {
   /** Las que están desde el comienzo; las demás entran con eventos `ENTER`. */
   readonly aircraft: readonly AircraftSpec[];
   readonly plans: readonly PlanInput[];
+  /** Sin el campo, piloto automático (modo individual). */
+  readonly pilotMode?: PilotMode;
 }
 
 export function worldOf(setup: SessionSetup): World {
@@ -49,7 +51,7 @@ export function worldOf(setup: SessionSetup): World {
 
 export function openSession(setup: SessionSetup, options: SessionOptions = {}): Session {
   const world = worldOf(setup);
-  const sim = createSimState(setup.seed);
+  const sim = createSimState(setup.seed, setup.pilotMode ?? 'AUTO');
   for (const spec of setup.aircraft) addAircraft(world.base, sim, spec);
   return createSession(world, initialState(world, sim, setup.plans), options);
 }

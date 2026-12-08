@@ -182,6 +182,7 @@ export const en: Messages = {
       INVALID_VALUE: 'value out of range',
       UNKNOWN_FIX: 'unknown fix',
       NO_ROUTE_TO_RESUME: 'no route left',
+      REFUSED: 'the pilot does not comply',
     },
     unable: '{{callsign}} unable: {{reasons}}.',
   },

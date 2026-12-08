@@ -6,8 +6,11 @@ import {
   stepSim,
   stepsFor,
   type InstructionEvent,
+  type PilotActionEvent,
+  type PilotAnswerEvent,
   type RadarInstruction,
   type SimBase,
+  type SimEvent,
   type SimNotice,
   type SimState,
 } from '../src/index.js';
@@ -145,5 +148,76 @@ describe('piloto automático', () => {
   it('no acepta un evento en un paso que no es el suyo', () => {
     const { base, state } = setup();
     expect(() => stepSim(base, state, [event(5, 'A', { kind: 'IDENT' })])).toThrow();
+  });
+});
+
+describe('pseudopiloto (N-09)', () => {
+  function pseudo(): { base: SimBase; state: SimState } {
+    const base = testBase({ qnhHpa: 1013.25 });
+    const state = createSimState(99, 'PSEUDOPILOT');
+    addAircraft(base, state, spec({ id: 'A', pressureAltFt: 10000, headingDeg: 0, route: ['NORTH', 'EAST'] }));
+    return { base, state };
+  }
+
+  function answer(step: number, instructionId: string, accept: boolean): PilotAnswerEvent {
+    nextSeq++;
+    return { kind: 'PILOT_ANSWER', step, author: 'pil', seq: nextSeq, aircraftId: 'A', instructionId, accept };
+  }
+
+  function play(base: SimBase, state: SimState, steps: number, events: readonly SimEvent[]): SimNotice[] {
+    const notices: SimNotice[] = [];
+    for (let i = 0; i < steps; i++) stepSim(base, state, events.filter((e) => e.step === state.step), notices);
+    return notices;
+  }
+
+  it('sin piloto automático el estado no lleva el modo: el de siempre no cambia', () => {
+    expect('pilotMode' in createSimState(1)).toBe(false);
+    expect(createSimState(1, 'PSEUDOPILOT').pilotMode).toBe('PSEUDOPILOT');
+  });
+
+  it('la instrucción espera: no se colaciona sola', () => {
+    const { base, state } = pseudo();
+    const ev = event(4, 'A', { kind: 'HEADING', headingDeg: 90, turn: 'RIGHT' });
+    const notices = play(base, state, stepsFor(30), [ev]);
+    expect(notices).toEqual([]);
+    expect(state.aircraft[0]?.pilot.awaiting).toEqual([{ instructionId: ev.instructionId, instruction: ev.instruction, receivedStep: 4 }]);
+    expect(state.aircraft[0]?.lateral).toEqual({ mode: 'ROUTE' });
+  });
+
+  it('acatada, colaciona y ejecuta en el paso de la respuesta', () => {
+    const { base, state } = pseudo();
+    const ev = event(4, 'A', { kind: 'HEADING', headingDeg: 90, turn: 'RIGHT' });
+    const notices = play(base, state, 40, [ev, answer(30, ev.instructionId, true)]);
+    expect(notices.map((n) => [n.step, n.kind, n.instructionId])).toEqual([
+      [30, 'READBACK', ev.instructionId],
+      [30, 'EXECUTED', ev.instructionId],
+    ]);
+    expect(state.aircraft[0]?.lateral).toEqual({ mode: 'HEADING', headingDeg: 90, turn: 'RIGHT' });
+    expect(state.aircraft[0]?.pilot.awaiting).toEqual([]);
+  });
+
+  it('no acatada, la aeronave sigue igual y se avisa como incumplimiento', () => {
+    const { base, state } = pseudo();
+    const ev = event(4, 'A', { kind: 'HEADING', headingDeg: 90, turn: 'RIGHT' });
+    const notices = play(base, state, 40, [ev, answer(20, ev.instructionId, false), answer(30, ev.instructionId, true)]);
+    // La segunda respuesta llega a una instrucción ya contestada: no hace nada.
+    expect(notices.map((n) => [n.step, n.kind, n.problem])).toEqual([[20, 'UNABLE', 'REFUSED']]);
+    expect(state.aircraft[0]?.lateral).toEqual({ mode: 'ROUTE' });
+  });
+
+  it('acatar algo imposible se colaciona como imposible', () => {
+    const { base, state } = pseudo();
+    const ev = event(4, 'A', { kind: 'DIRECT', fix: 'NINGUNO' });
+    const notices = play(base, state, 20, [ev, answer(10, ev.instructionId, true)]);
+    expect(notices.map((n) => [n.kind, n.problem])).toEqual([['UNABLE', 'UNKNOWN_FIX']]);
+  });
+
+  it('por su cuenta, el pseudopiloto ejecuta sin colación', () => {
+    const { base, state } = pseudo();
+    nextSeq++;
+    const action: PilotActionEvent = { kind: 'PILOT_ACTION', step: 6, author: 'pil', seq: nextSeq, aircraftId: 'A', instruction: { kind: 'LEVEL_CHANGE', altitudeFt: 12000, reference: 'FL' } };
+    const notices = play(base, state, 10, [action]);
+    expect(notices.map((n) => [n.step, n.kind, n.instructionId])).toEqual([[6, 'EXECUTED', null]]);
+    expect(state.aircraft[0]?.targetAltFt).toBe(12000);
   });
 });

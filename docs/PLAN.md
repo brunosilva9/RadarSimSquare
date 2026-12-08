@@ -232,7 +232,12 @@ autorizado del nivel que mantiene la aeronave (CU-10):
   tras otra, ambas sacadas del flujo PRNG de la aeronave (valores provisionales). Como todo puesto
   calcula lo mismo, la ejecución no viaja por la red: solo viaja la instrucción.
 - **Pseudopiloto:** ve la instrucción y decide; su acción (ejecutar, ejecutar otra cosa, no
-  ejecutar, cambiar el código) es un evento propio.
+  ejecutar, cambiar el código) es un evento propio. Así quedó en N-09: con `pilotMode:
+  'PSEUDOPILOT'` en el estado, la instrucción espera (`awaiting`) hasta un `PILOT_ANSWER`; si la
+  acata, la aeronave colaciona y ejecuta en ese paso, y si no, se avisa como `UNABLE` con el
+  problema `REFUSED`. `PILOT_ACTION` ejecuta algo que nadie pidió, sin colación, y `PILOT_SQUAWK`
+  cambia el código. Sin el campo, el piloto es el automático: el estado de siempre no cambia, y la
+  prueba de referencia tampoco.
 - **Incumplimiento:** el instructor puede marcar una aeronave para que no cumpla o cumpla mal (por
   ejemplo, pasarse del nivel). Es un evento del instructor.
 

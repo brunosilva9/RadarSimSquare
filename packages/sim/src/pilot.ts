@@ -4,11 +4,13 @@
  * Toda instrucción del controlador pasa por el piloto: es lo que separa el nivel autorizado
  * (`fdp`) del que la aeronave tiene seleccionado y del que tiene de verdad. El piloto colaciona
  * tras una demora y ejecuta tras otra, sacadas del flujo PRNG de la aeronave. Como todos los
- * puestos calculan lo mismo, la ejecución no viaja por la red: solo la instrucción. El
- * pseudopiloto (N-09) reemplaza este automatismo con eventos propios.
+ * puestos calculan lo mismo, la ejecución no viaja por la red: solo la instrucción.
+ *
+ * Con pseudopiloto (N-09) la instrucción espera su respuesta: la acata o no con un evento propio,
+ * que viaja como los demás, y la aeronave colaciona y ejecuta en ese paso.
  */
 
-import type { AircraftState, PendingInstruction } from './aircraft.js';
+import type { AircraftState, AwaitingInstruction, PendingInstruction } from './aircraft.js';
 import { pressureAltitudeFt } from './altitude.js';
 import { declare } from './assumptions.js';
 import { findFix, stepsFor, type SimBase } from './base.js';
@@ -67,6 +69,55 @@ export function receiveInstruction(
     problem,
     readbackDone: false,
   });
+}
+
+/** Con pseudopiloto: la instrucción espera su respuesta, sin demoras propias ni sorteos. */
+export function awaitPilot(ac: AircraftState, step: number, instructionId: string, instruction: RadarInstruction): void {
+  (ac.pilot.awaiting ??= []).push({ instructionId, instruction, receivedStep: step });
+}
+
+/**
+ * El pseudopiloto contesta una instrucción que espera. Acatada, se colaciona y se ejecuta en este
+ * paso (si es imposible, se colaciona como tal); no acatada, la aeronave sigue igual. Una respuesta
+ * a algo que ya no espera, porque se contestó antes, no hace nada.
+ */
+export function answerInstruction(
+  base: SimBase,
+  ac: AircraftState,
+  step: number,
+  instructionId: string,
+  accept: boolean,
+  notices: SimNotice[] | null,
+): void {
+  const awaiting = ac.pilot.awaiting ?? [];
+  const index = awaiting.findIndex((a) => a.instructionId === instructionId);
+  if (index < 0) return;
+  const item = awaiting.splice(index, 1)[0] as AwaitingInstruction;
+  if (!accept) {
+    notices?.push({ step, aircraftId: ac.id, instructionId, kind: 'UNABLE', problem: 'REFUSED' });
+    return;
+  }
+  const problem = validateInstruction(item.instruction) ?? problemWithState(base, ac, item.instruction);
+  // `runPilot` corre después de los eventos del paso: colaciona y ejecuta ahora.
+  ac.pilot.pending.push({
+    instructionId,
+    instruction: item.instruction,
+    receivedStep: item.receivedStep,
+    readbackStep: step,
+    executeStep: step,
+    problem,
+    readbackDone: false,
+  });
+}
+
+/**
+ * El pseudopiloto mueve la aeronave por su cuenta (CU-15): un incumplimiento o una contingencia.
+ * No se colaciona porque nadie la pidió; el aviso no lleva instrucción.
+ */
+export function pilotAction(base: SimBase, ac: AircraftState, step: number, instruction: RadarInstruction, notices: SimNotice[] | null): void {
+  const problem = validateInstruction(instruction) ?? problemWithState(base, ac, instruction);
+  if (problem === null) execute(base, ac, instruction, step);
+  notices?.push({ step, aircraftId: ac.id, instructionId: null, kind: problem === null ? 'EXECUTED' : 'UNABLE', problem });
 }
 
 function problemWithState(base: SimBase, ac: AircraftState, instruction: RadarInstruction): InstructionProblem | null {

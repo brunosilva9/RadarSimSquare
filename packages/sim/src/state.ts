@@ -11,20 +11,31 @@ import type { SimBase } from './base.js';
 import { stepAircraft } from './dynamics.js';
 import { compareText } from './geo.js';
 import type { RadarInstruction } from './instructions.js';
-import { receiveInstruction, runPilot, type SimNotice } from './pilot.js';
+import { answerInstruction, awaitPilot, pilotAction, receiveInstruction, runPilot, type SimNotice } from './pilot.js';
+
+/**
+ * Quién contesta las instrucciones: el piloto automático (modo individual) o un pseudopiloto, con
+ * sus propios eventos (N-09).
+ */
+export type PilotMode = 'AUTO' | 'PSEUDOPILOT';
 
 export interface SimState {
   /** Pasos ya simulados. El paso que se simula a continuación es este número. */
   step: number;
   /** Semilla del ejercicio, entera. De ella salen todos los flujos PRNG. */
   readonly seed: number;
+  /**
+   * Solo con pseudopiloto. Sin el campo, piloto automático: así el estado de siempre no cambia y
+   * los registros anteriores repiten igual.
+   */
+  readonly pilotMode?: 'PSEUDOPILOT';
   /** Ordenadas por identificador: el orden de proceso no depende de cuándo llegó cada una. */
   aircraft: AircraftState[];
 }
 
-export function createSimState(seed: number): SimState {
+export function createSimState(seed: number, pilotMode: PilotMode = 'AUTO'): SimState {
   if (!Number.isInteger(seed)) throw new Error(`La semilla debe ser un entero: ${seed}.`);
-  return { step: 0, seed, aircraft: [] };
+  return pilotMode === 'PSEUDOPILOT' ? { step: 0, seed, pilotMode, aircraft: [] } : { step: 0, seed, aircraft: [] };
 }
 
 export function addAircraft(base: SimBase, state: SimState, spec: AircraftSpec): AircraftState {
@@ -76,8 +87,29 @@ export interface EnterEvent {
   readonly spec: AircraftSpec;
 }
 
-/** Eventos que entiende el motor. Crece con el pseudopiloto y el instructor (N-08, N-09). */
-export type SimEvent = InstructionEvent | PilotSquawkEvent | EnterEvent;
+/** El pseudopiloto acata o no una instrucción del controlador que espera su respuesta (N-09). */
+export interface PilotAnswerEvent {
+  readonly kind: 'PILOT_ANSWER';
+  readonly step: number;
+  readonly author: string;
+  readonly seq: number;
+  readonly aircraftId: string;
+  readonly instructionId: string;
+  readonly accept: boolean;
+}
+
+/** El pseudopiloto mueve la aeronave sin que se lo pidan: incumplimiento o contingencia (CU-15). */
+export interface PilotActionEvent {
+  readonly kind: 'PILOT_ACTION';
+  readonly step: number;
+  readonly author: string;
+  readonly seq: number;
+  readonly aircraftId: string;
+  readonly instruction: RadarInstruction;
+}
+
+/** Eventos que entiende el motor. Crece con el instructor (N-09). */
+export type SimEvent = InstructionEvent | PilotSquawkEvent | EnterEvent | PilotAnswerEvent | PilotActionEvent;
 
 /** Lo que todo evento de la sesión lleva para ordenarse, sea de `sim`, de `rdp` o de `fdp`. */
 export interface EventKey {
@@ -120,17 +152,27 @@ export function stepSim(
       notices?.push({
         step,
         aircraftId: event.aircraftId,
-        instructionId: event.kind === 'INSTRUCTION' ? event.instructionId : null,
+        instructionId: event.kind === 'INSTRUCTION' || event.kind === 'PILOT_ANSWER' ? event.instructionId : null,
         kind: 'UNKNOWN_AIRCRAFT',
         problem: null,
       });
       continue;
     }
-    if (event.kind === 'PILOT_SQUAWK') {
-      if (/^[0-7]{4}$/.test(event.code)) ac.transponder.code = event.code;
-      continue;
+    switch (event.kind) {
+      case 'PILOT_SQUAWK':
+        if (/^[0-7]{4}$/.test(event.code)) ac.transponder.code = event.code;
+        break;
+      case 'PILOT_ANSWER':
+        answerInstruction(base, ac, step, event.instructionId, event.accept, notices);
+        break;
+      case 'PILOT_ACTION':
+        pilotAction(base, ac, step, event.instruction, notices);
+        break;
+      case 'INSTRUCTION':
+        if (state.pilotMode === 'PSEUDOPILOT') awaitPilot(ac, step, event.instructionId, event.instruction);
+        else receiveInstruction(base, ac, step, event.instructionId, event.instruction);
+        break;
     }
-    receiveInstruction(base, ac, step, event.instructionId, event.instruction);
   }
   for (const ac of state.aircraft) {
     runPilot(base, ac, step, notices);

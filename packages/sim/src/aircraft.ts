@@ -53,10 +53,19 @@ export interface PendingInstruction {
   readbackDone: boolean;
 }
 
+/** Una instrucción que espera la respuesta del pseudopiloto (N-09). */
+export interface AwaitingInstruction {
+  readonly instructionId: string;
+  readonly instruction: RadarInstruction;
+  readonly receivedStep: number;
+}
+
 export interface PilotState {
   /** Flujo PRNG propio de la aeronave: sus demoras no dependen de las demás. */
   rng: number;
   pending: PendingInstruction[];
+  /** Solo con pseudopiloto: lo que el controlador dio y el pseudopiloto todavía no contestó. */
+  awaiting?: AwaitingInstruction[];
 }
 
 export interface AircraftState {
