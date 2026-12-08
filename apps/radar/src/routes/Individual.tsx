@@ -12,20 +12,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { DEFAULT_SCOPE_OPTIONS, type Box, type LabelField, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
-import type { ScopeController } from '@atcsims-radar/scope/render';
+import type { ScopeFrame } from '@atcsims-radar/scope';
 
-import { callsignOfTrack } from '../comms/controller.js';
-import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import { useRadio } from '../comms/useRadio.js';
 import { storedPhraseology } from '../comms/preferences.js';
-import { CommsPanel } from '../components/CommsPanel.js';
 import { ExerciseSetup } from '../components/ExerciseSetup.js';
-import { LabelMenu } from '../components/LabelMenu.js';
+import { RadarPosition, type PositionNotice } from '../components/RadarPosition.js';
 import { RunClosing } from '../components/RunClosing.js';
-import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
-import { ScopeView } from '../components/ScopeView.js';
-import { TrackPanel } from '../components/TrackPanel.js';
 import type { NavBase } from '../navdata/types.js';
 import { SaveRunFailure, type ClosedRun } from '../runs/record.js';
 import { startSession, type SessionClient } from '../session/client.js';
@@ -42,10 +35,7 @@ import {
   TEST_SENSOR_RPM,
   testSensors,
 } from '../world/testSensors.js';
-import styles from './Individual.module.css';
-
-/** Escala al abrir: el TMA entero, con margen para las STAR. */
-const INITIAL_RANGE_NM = 60;
+import styles from '../components/RadarPosition.module.css';
 
 export function Individual() {
   const { t } = useTranslation();
@@ -116,14 +106,6 @@ function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) 
   );
 }
 
-/** El menú abierto sobre la etiqueta: de qué pista, en qué pestaña y junto a qué campo. */
-interface OpenMenu {
-  readonly id: number;
-  readonly trackId: number;
-  readonly tab: MenuTab;
-  readonly anchor: Box;
-}
-
 interface IndividualViewProps {
   readonly nav: NavBase;
   readonly world: RadarWorld;
@@ -144,15 +126,9 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
   const [speed, setSpeed] = useState<Speed>(1);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [options, setOptions] = useState<ScopeOptions>(DEFAULT_SCOPE_OPTIONS);
-  const [measureMode, setMeasureMode] = useState(false);
-  const [range, setRange] = useState(INITIAL_RANGE_NM);
-  const [menu, setMenu] = useState<OpenMenu | null>(null);
   const [finishing, setFinishing] = useState<Finishing>('NO');
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
-  const menuCount = useRef(0);
-  const controllerRef = useRef<ScopeController | null>(null);
   const clientRef = useRef<SessionClient | null>(null);
   const commandRef = useRef<HTMLInputElement | null>(null);
   const send = useCallback((message: Omit<TransmitMessage, 'type'>) => clientRef.current?.transmit(message), []);
@@ -173,7 +149,6 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
     setPaused(false);
     setSpeed(1);
     setSelected(null);
-    setMenu(null);
     setFinishing('NO');
     radioRef.current.reset();
     // La fraseología es la del ejercicio; el controlador puede cambiarla después en el panel.
@@ -211,22 +186,7 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
     if (id !== null) commandRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // Cada clic en un campo abre un menú nuevo, con los valores de ese momento.
-  const onLabelField = useCallback((trackId: number, field: LabelField, anchor: Box) => {
-    setMenu({ id: ++menuCount.current, trackId, tab: tabForField(field), anchor });
-  }, []);
-  const closeMenu = useCallback(() => setMenu(null), []);
-
-  // El menú es de una pista: se cierra al elegir otra, o si la pista deja de verse.
-  const menuTrackGone = menu !== null && frame !== null && !frame.tracks.some((tr) => tr.id === menu.trackId);
-  useEffect(() => {
-    if (menu !== null && (selected !== menu.trackId || menuTrackGone)) setMenu(null);
-  }, [menu, selected, menuTrackGone]);
-
-  // El alcance se muestra redondeado: no hace falta volver a pintar el panel en cada cuadro de un zoom.
-  const onRangeChange = useCallback((next: number) => setRange((r) => (Math.round(r) === Math.round(next) ? r : next)), []);
-
-  const notices: { key: string; text: string; action?: { label: string; run: () => void } }[] = [];
+  const notices: PositionNotice[] = [];
   if (!baseHasSensors && !useTestSensors) {
     notices.push({
       key: 'noSensors',
@@ -269,42 +229,24 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
 
   const running = frame !== null;
   return (
-    <div className={styles.page}>
-      <div className={styles.toolbar} role="toolbar" aria-label={t('individual.toolbar')}>
+    <RadarPosition
+      world={world}
+      frame={frame}
+      selected={selected}
+      onSelect={onSelect}
+      onPanelSelect={setSelected}
+      radio={radio}
+      commandRef={commandRef}
+      notices={notices}
+      toolbarStart={
         <div className={styles.toolGroup}>
           <span className={styles.eyebrow}>{t(`individual.eyebrow.${source.kind}`)}</span>
           <span className={styles.clock} aria-live="off">
             {frame === null ? '--:--:--' : exerciseClock(definition.startTime, frame.timeS)}
           </span>
         </div>
-        <div className={styles.toolGroup}>
-          <button type="button" className={styles.button} onClick={() => controllerRef.current?.stepRange(-1)} aria-label={t('individual.zoomIn')}>
-            −
-          </button>
-          <span className={styles.range} title={t('individual.range')}>
-            {t('individual.rangeValue', { range: Math.round(range) })}
-          </span>
-          <button type="button" className={styles.button} onClick={() => controllerRef.current?.stepRange(1)} aria-label={t('individual.zoomOut')}>
-            +
-          </button>
-          <button type="button" className={styles.button} onClick={() => controllerRef.current?.centerOn(world.videoMap.center)}>
-            {t('individual.center')}
-          </button>
-        </div>
-        <div className={styles.toolGroup}>
-          <button
-            type="button"
-            className={measureMode ? styles.buttonActive : styles.button}
-            aria-pressed={measureMode}
-            title={t('individual.measureHint')}
-            onClick={() => setMeasureMode((m) => !m)}
-          >
-            {t('individual.measure')}
-          </button>
-          <button type="button" className={styles.button} onClick={() => controllerRef.current?.clearMeasurement()}>
-            {t('individual.clearMeasure')}
-          </button>
-        </div>
+      }
+      toolbarEnd={
         <div className={styles.toolGroup}>
           <button type="button" className={styles.button} disabled={!running} onClick={() => clientRef.current?.setPaused(!paused)}>
             {paused ? t('individual.resume') : t('individual.pause')}
@@ -338,94 +280,30 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
             {finishing === 'CLOSING' ? t('individual.closing') : t('individual.finish')}
           </button>
         </div>
-      </div>
-
-      {finishing === 'CONFIRM' ? (
-        <div className={styles.confirm} role="group" aria-label={t('individual.finish')}>
-          <span>{t('individual.finishConfirm')}</span>
-          <span className={styles.confirmActions}>
-            <button
-              type="button"
-              className={styles.buttonActive}
-              autoFocus
-              onClick={() => {
-                setFinishing('CLOSING');
-                clientRef.current?.close();
-              }}
-            >
-              {t('individual.finishYes')}
-            </button>
-            <button type="button" className={styles.button} onClick={() => setFinishing('NO')}>
-              {t('individual.finishNo')}
-            </button>
-          </span>
-        </div>
-      ) : null}
-
-      <ul className={styles.notices}>
-        {notices.map((n) => (
-          <li key={n.key} className={styles.notice}>
-            <span>{n.text}</span>
-            {n.action ? (
-              <button type="button" className={styles.button} onClick={n.action.run}>
-                {n.action.label}
+      }
+      banner={
+        finishing === 'CONFIRM' ? (
+          <div className={styles.confirm} role="group" aria-label={t('individual.finish')}>
+            <span>{t('individual.finishConfirm')}</span>
+            <span className={styles.confirmActions}>
+              <button
+                type="button"
+                className={styles.buttonActive}
+                autoFocus
+                onClick={() => {
+                  setFinishing('CLOSING');
+                  clientRef.current?.close();
+                }}
+              >
+                {t('individual.finishYes')}
               </button>
-            ) : null}
-          </li>
-        ))}
-        <li className={styles.noticeQuiet}>
-          {t('individual.notices.missingData')} <Link to="/datos">{t('individual.notices.missingDataLink')}</Link>
-        </li>
-      </ul>
-
-      <div className={styles.work}>
-        <div className={styles.scopeColumn}>
-          <div className={styles.scope}>
-          <ScopeView
-            frame={frame}
-            videoMap={world.videoMap}
-            options={options}
-            selected={selected}
-            variationDeg={world.variationDeg}
-            measureMode={measureMode}
-            initialRangeNm={INITIAL_RANGE_NM}
-            onSelect={onSelect}
-            onRangeChange={onRangeChange}
-            onLabelField={onLabelField}
-            controllerRef={controllerRef}
-          >
-            {menu !== null ? (
-              <LabelMenu
-                key={menu.id}
-                callsign={callsignOfTrack(frame, menu.trackId)}
-                initialTab={menu.tab}
-                context={menuContext(frame, menu.trackId, world.variationDeg)}
-                magnetic={world.variationDeg !== null}
-                anchor={menu.anchor}
-                onSubmit={radio.submit}
-                onClose={closeMenu}
-              />
-            ) : null}
-          </ScopeView>
+              <button type="button" className={styles.button} onClick={() => setFinishing('NO')}>
+                {t('individual.finishNo')}
+              </button>
+            </span>
           </div>
-          <CommsPanel
-            entries={radio.entries}
-            target={selected === null ? null : callsignOfTrack(frame, selected)}
-            language={radio.language}
-            onLanguageChange={radio.setLanguage}
-            voiceOn={radio.voiceOn}
-            voiceAvailable={radio.voiceAvailable}
-            onVoiceChange={radio.setVoiceOn}
-            onSubmit={radio.submit}
-            inputRef={commandRef}
-          />
-        </div>
-        <aside className={styles.panel} aria-label={t('individual.panel')}>
-          <TrackPanel frame={frame} selected={selected} onSelect={setSelected} />
-          <ScopeSettings options={options} onChange={setOptions} />
-          <ScopeLegend />
-        </aside>
-      </div>
-    </div>
+        ) : null
+      }
+    />
   );
 }

@@ -95,11 +95,11 @@ describe('ejercicio completo (criterio de N-08)', () => {
     for (const file of ['routes/Individual.tsx', 'session/worker.ts', 'session/client.ts']) {
       expect(readFileSync(join(root, file), 'utf8')).not.toMatch(/from '\.\.\/multi\//);
     }
-    // Y solo la pantalla de cierre la llama, a través de la ruta.
+    // Y solo la pantalla de cierre la llama, a través de la ruta: la del modo individual y la del instructor.
     const callers = sourceFiles(root)
       .filter((path) => /\bsaveRun\(/.test(readFileSync(path, 'utf8')))
       .map((path) => relative(root, path).replace(/\\/g, '/'))
       .sort();
-    expect(callers).toEqual(['routes/Individual.tsx', 'state/runs.ts']);
+    expect(callers).toEqual(['routes/Individual.tsx', 'routes/Instructor.tsx', 'state/runs.ts']);
   });
 });

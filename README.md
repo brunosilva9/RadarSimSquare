@@ -61,7 +61,10 @@ npm run dev          # http://localhost:5173
 Se entra con la misma cuenta de ATCsimS. La pantalla **Datos** (`#/datos`) muestra lo que el radar
 leyó de la base y lo que le falta. **Individual** (`#/individual`) es la presentación radar con
 tránsito de demostración; mientras la base no tenga la posición de las antenas, ofrece sensores de
-prueba en el centro del plano.
+prueba en el centro del plano. **Multipuesto** (`#/instructor`) prepara el mismo ejercicio, abre una
+sesión y entrega los enlaces de los otros puestos: `#/controlador?s=…` y `#/pseudopiloto?s=…`, cada
+uno en su equipo. Hasta que ATCsimS publique las reglas de `radarSessions` (su N-16), la base
+rechaza abrir la sesión y la pantalla lo dice.
 
 ## Comandos
 
@@ -73,7 +76,7 @@ npm run build        # build de producción en apps/radar/dist
 npm run test:firefox -w @atcsims-radar/session   # prueba de referencia del motor en Firefox
 npm run test:browser -w @atcsims-radar/scope     # dibujo del scope y su tiempo por cuadro
 npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker
-npm run test:emulator -w @atcsims-radar/app      # multipuesto contra el emulador de Firestore
+npm run test:emulator -w @atcsims-radar/app      # multipuesto contra el emulador de Firestore, en Node y en Firefox
 ```
 
 `typecheck`, `test` y `build` son los mismos pasos del workflow de CI. Las pruebas en Firefox no
@@ -81,9 +84,10 @@ corren en CI: se ejecutan antes de cambiar el motor o el dibujo y necesitan una 
 `npx playwright install firefox`. La del scope deja una captura en
 `packages/scope/test/__screenshots__/` para revisarla a ojo.
 
-`test:emulator` tampoco corre en CI: necesita firebase-tools (`npm install -g firebase-tools`) y
-Java. Levanta el emulador de Firestore con el proyecto `demo-radarsim`, que nunca toca la base
-real.
+`test:emulator` tampoco corre en CI: necesita firebase-tools (`npm install -g firebase-tools`),
+Java y Firefox. Levanta el emulador de Firestore con el proyecto `demo-radarsim`, que nunca toca la
+base real, y corre dos pruebas: la de los documentos en Node y la de los puestos completos (cada uno
+con su Web Worker) en Firefox.
 
 ## Estructura
 

@@ -214,8 +214,12 @@ clientes y uno que entra tarde; el anexo B se ajustó a esos documentos. El moto
 con pseudopiloto: la instrucción espera su respuesta (`PILOT_ANSWER`) y el pseudopiloto puede
 actuar por su cuenta (`PILOT_ACTION`, `PILOT_SQUAWK`); el registro guarda el modo. El motor de
 cada puesto corre en un Web Worker (`stationWorker.ts`), probado en Firefox con un controlador y un
-pseudopiloto unidos por un relevo con demora. Faltan las pantallas de instructor, controlador y
-pseudopiloto, las pruebas de las reglas y la medición de latencia.
+pseudopiloto unidos por un relevo con demora. Están las pantallas `#/instructor`,
+`#/controlador?s=` y `#/pseudopiloto?s=`, y `test:emulator` las prueba de punta a punta en Firefox:
+cuatro puestos con su worker y su cliente de Firestore, uno que entra tarde con el *snapshot*, y al
+pausar los cuatro muestran el mismo cuadro. Faltan las pruebas de las reglas, la medición de
+latencia y la prueba con tres navegadores durante 30 minutos, que necesita las reglas publicadas
+(ATCsimS N-16).
 
 ### N-10 · Dependencias con avisos de seguridad
 

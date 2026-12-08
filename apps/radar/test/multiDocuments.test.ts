@@ -5,9 +5,10 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { SessionEvent } from '@atcsims-radar/session';
+import type { SessionEvent, SessionSetup } from '@atcsims-radar/session';
 
-import { eventDocId, fromEventDoc, snapshotDocId, toEventDoc } from '../src/multi/documents.js';
+import { definitionOf, eventDocId, fromEventDoc, snapshotDocId, toEventDoc, worldPayload } from '../src/multi/documents.js';
+import type { ExerciseDefinition } from '../src/world/definition.js';
 
 const instruction: SessionEvent = {
   kind: 'INSTRUCTION',
@@ -33,5 +34,21 @@ describe('documentos de la multipuesto', () => {
     const ids = [eventDocId({ ...instruction, step: 99 }), eventDocId(instruction), eventDocId({ ...instruction, step: 10_000 })];
     expect([...ids].sort()).toEqual(ids);
     expect(snapshotDocId(240)).toBe('000000240');
+  });
+
+  it('la definición del ejercicio se rehace desde la base de la sesión', () => {
+    const definition: ExerciseDefinition = {
+      source: { kind: 'DEMO', count: 2 },
+      startTime: 600,
+      seed: 42,
+      aircraft: [],
+      entries: [],
+      plans: [],
+      traffic: null,
+      language: 'en',
+    };
+    const setup = { seed: 42, aircraft: [], plans: [] } as unknown as SessionSetup;
+    const payload = JSON.parse(JSON.stringify(worldPayload(setup, definition))) as ReturnType<typeof worldPayload>;
+    expect(definitionOf(payload)).toEqual(definition);
   });
 });

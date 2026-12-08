@@ -523,6 +523,17 @@ sin red: quien los usa publica los eventos y los cambios del reloj y entrega los
   los eventos propios por publicar, las colaciones y, al pseudopiloto y al instructor, la lista de
   aeronaves con las instrucciones que esperan respuesta. La entrada por la radio es la misma del
   modo individual; solo cambia quién publica el evento.
+- El *snapshot* que guarda el anfitrión no es el estado del momento sino el último estado guardado
+  con al menos 10 s de antigüedad (`stationSnapshot`): un evento que llegue más tarde que eso ya
+  obligó a rehacer en todos. El puesto que entra con él ignora los eventos anteriores, que la
+  primera lectura de la base le entrega igual.
+- Las pantallas: `#/instructor` prepara el ejercicio como el modo individual, elige pilotos con
+  pseudopiloto o automáticos y abre la sesión en pausa; comparte los enlaces, la comienza, maneja la
+  velocidad, ve la lista del pseudopiloto (y puede contestar) y cierra con el registro de N-08.
+  `#/controlador?s=` es la posición del modo individual sin pausa ni velocidad; `#/pseudopiloto?s=`
+  tiene el scope y la lista de aeronaves para ejecutar o no cada instrucción y cambiar el código.
+  La base de la sesión guarda también el origen del ejercicio, su hora y su fraseología, así el
+  registro se arma aunque el instructor recargue la página.
 
 ### 5.4. Repetición
 

@@ -23,12 +23,13 @@ import {
   requestClock,
   rewindTo,
   runLog,
-  snapshot,
+  SNAPSHOT_SETTLE_S,
   startClock,
   stateHash,
   stationClock,
   stationReceive,
   stationSend,
+  stationSnapshot,
   stationTick,
   type OwnEvent,
   type SessionClock,
@@ -159,6 +160,20 @@ describe('puestos de una sesión', () => {
     expect(result).toEqual({ ok: false, reason: 'ENGINE_VERSION', session: 'ref-00000000', station: ENGINE_VERSION });
   });
 
+  it('no hay snapshot que guardar hasta que un estado guardado queda atrás del margen', () => {
+    const joined = joinStation(setup, { author: 'ins', engineVersion: ENGINE_VERSION, clock: startClock(0, T0), offsetMs: 0 }, [], T0);
+    if (!joined.ok) throw new Error('no entró');
+    const host = joined.station;
+    expect(stationSnapshot(host)).toBeNull();
+    stationTick(host, T0 + 30_000);
+    const saved = stationSnapshot(host);
+    expect(saved?.step).toBe(stepsAt(20));
+    // Retomar desde él y avanzar da el mismo estado que el puesto.
+    const resumed = joinStation(setup, { author: 'pil', engineVersion: ENGINE_VERSION, clock: startClock(0, T0), offsetMs: 0, snapshot: saved?.json ?? '' }, [], T0 + 30_000);
+    if (!resumed.ok) throw new Error('no entró');
+    expect(stateHash(resumed.station.session.state)).toBe(stateHash(host.session.state));
+  });
+
   it('tres puestos con relojes desfasados y una red lenta terminan en el mismo estado', () => {
     const net = new Network();
     let clock = startClock(0, T0);
@@ -196,10 +211,16 @@ describe('puestos de una sesión', () => {
       if (t === 75_000) send(0, serverMs, { kind: 'SENSOR', sensorId: 'mssr-test', enabled: true });
       if (t === 90_000) changeAt(serverMs, { paused: true });
       if (t === 100_000) changeAt(serverMs, { paused: false, speed: 2 });
-      // El pseudopiloto llega tarde: entra con el último estado del anfitrión y los eventos posteriores.
+      // El pseudopiloto llega tarde: entra con el último snapshot asentado del anfitrión y los eventos posteriores.
       if (t === 120_000) {
         const host = stations[0] as Station;
-        stations[2] = join(2, clock, serverMs, host.session.events, snapshot(host.session.state));
+        const saved = stationSnapshot(host);
+        if (saved === null) throw new Error('sin snapshot');
+        expect(saved.step).toBeLessThanOrEqual(host.session.state.sim.step - stepsAt(SNAPSHOT_SETTLE_S));
+        const late = join(2, clock, serverMs, host.session.events, saved.json);
+        // La primera lectura de la base le entrega todos los eventos, también los que ya están en el snapshot.
+        for (const event of host.session.events) stationReceive(late, event);
+        stations[2] = late;
       }
       if (t === 150_000) send(2, serverMs, { kind: 'PILOT_SQUAWK', aircraftId: 'AC05', code: '7000' });
       if (t === 180_000) send(1, serverMs, { kind: 'INSTRUCTION', aircraftId: 'AC07', instructionId: 'tx4/0', instruction: { kind: 'DIRECT', fix: 'WEST' } });

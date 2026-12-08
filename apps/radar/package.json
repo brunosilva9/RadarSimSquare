@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
-    "test:emulator": "firebase emulators:exec --config test/emulator/firebase.json --only firestore --project demo-radarsim \"vitest run --config vitest.emulator.config.ts\""
+    "test:emulator": "firebase emulators:exec --config test/emulator/firebase.json --only firestore --project demo-radarsim \"vitest run --config vitest.emulator.config.ts && vitest run --config vitest.stations.config.ts\""
   },
   "dependencies": {
     "@atcsims-radar/comms": "0.1.0",

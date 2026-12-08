@@ -9,7 +9,9 @@
 
 import { changeClock, clockStep, eventStep, EVENT_MARGIN_S, type SessionClock } from './clock.js';
 import { ENGINE_VERSION, openSession, resumeSession, type SessionSetup } from './run.js';
-import { addEvent, advanceTo, rewindTo, type Session, type SessionEvent } from './session.js';
+import { stepsFor } from '@atcsims-radar/sim';
+
+import { addEvent, advanceTo, rewindTo, type Checkpoint, type Session, type SessionEvent } from './session.js';
 
 export interface StationOptions {
   /** Identifica los eventos del puesto: en la aplicación, el uid de quien lo ocupa. */
@@ -91,8 +93,14 @@ export function stationSend(station: Station, event: OwnEvent): SessionEvent {
   return full;
 }
 
-/** Un evento de otro puesto. El propio, si vuelve por la red, se ignora: ya está. */
+/**
+ * Un evento de otro puesto. El propio, si vuelve por la red, se ignora: ya está. También uno
+ * anterior al comienzo del puesto, que ya está en su *snapshot*: la primera lectura de la base los
+ * entrega todos.
+ */
 export function stationReceive(station: Station, event: SessionEvent): void {
+  const start = (station.session.checkpoints[0] as Checkpoint).step;
+  if (event.step < start) return;
   const known = station.session.events.some((e) => e.author === event.author && e.seq === event.seq);
   if (known) return;
   if (event.step < station.session.state.sim.step) station.late++;
@@ -113,6 +121,26 @@ export function stationClock(station: Station, clock: SessionClock, localMs: num
 /** El cambio del reloj que pide el anfitrión, en su hora local, con el margen del puesto. */
 export function requestClock(station: Station, localMs: number, change: { readonly speed?: number; readonly paused?: boolean }): SessionClock {
   return changeClock(station.clock, localMs + station.offsetMs, change, station.marginS);
+}
+
+/**
+ * Cuánto atrás del presente queda el *snapshot* que se guarda. Un evento que llegue con más demora
+ * que esto, para un paso anterior, lo dejaría distinto de lo que muestran los puestos; con el margen
+ * de 1 s, una demora así ya obligó a rehacer en todos.
+ */
+export const SNAPSHOT_SETTLE_S = 10;
+
+/**
+ * El estado guardado más reciente que ya no puede cambiar por un evento tardío, para escribirlo
+ * como *snapshot*. Null si todavía no hay uno posterior al comienzo del puesto.
+ */
+export function stationSnapshot(station: Station, settleS = SNAPSHOT_SETTLE_S): Checkpoint | null {
+  const { checkpoints, state } = station.session;
+  const limit = state.sim.step - stepsFor(settleS);
+  let found: Checkpoint | null = null;
+  // El primero es el comienzo del puesto: ya está guardado o es el estado inicial.
+  for (const cp of checkpoints.slice(1)) if (cp.step <= limit) found = cp;
+  return found;
 }
 
 function nextSeq(events: readonly SessionEvent[], author: string): number {

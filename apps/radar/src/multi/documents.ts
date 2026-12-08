@@ -6,8 +6,11 @@
  * probarla en Node; la lectura y la escritura están en `firestore.ts`.
  */
 
+import type { Language } from '@atcsims-radar/comms';
 import type { SessionClock, SessionEvent, SessionSetup } from '@atcsims-radar/session';
 import type { EnterEvent } from '@atcsims-radar/sim';
+
+import type { ExerciseDefinition, ExerciseSource } from '../world/definition.js';
 
 export const SESSIONS_COLLECTION = 'radarSessions';
 
@@ -32,6 +35,39 @@ export interface WorldPayload {
   readonly setup: SessionSetup;
   /** Las aeronaves que entran a su hora. Son de la preparación, no de nadie: no viajan como eventos. */
   readonly entries: readonly EnterEvent[];
+  /** De dónde salió el ejercicio, su hora y su fraseología: para el reloj, la radio y el registro. */
+  readonly exercise: {
+    readonly source: ExerciseSource;
+    readonly startTime: ExerciseDefinition['startTime'];
+    readonly language: Language;
+  };
+}
+
+/** La base de la sesión a partir de la preparación del instructor. */
+export function worldPayload(setup: SessionSetup, definition: ExerciseDefinition): WorldPayload {
+  return {
+    setup,
+    entries: definition.entries,
+    exercise: { source: definition.source, startTime: definition.startTime, language: definition.language },
+  };
+}
+
+/**
+ * La definición del ejercicio, rehecha desde la base de la sesión: la usa el registro al cerrar,
+ * aunque el instructor haya recargado la página. Sin los vuelos sin ubicar ni sus supuestos, que
+ * solo se muestran en la preparación.
+ */
+export function definitionOf(world: WorldPayload): ExerciseDefinition {
+  return {
+    source: world.exercise.source,
+    startTime: world.exercise.startTime,
+    seed: world.setup.seed,
+    aircraft: world.setup.aircraft,
+    entries: world.entries,
+    plans: world.setup.plans,
+    traffic: null,
+    language: world.exercise.language,
+  };
 }
 
 /** `events/{id}`. Cada participante escribe solo los suyos, y nadie los cambia. */

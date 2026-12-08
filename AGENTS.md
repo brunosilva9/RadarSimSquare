@@ -72,7 +72,7 @@ npm run build
 npm run test:firefox -w @atcsims-radar/session   # una vez antes: npx playwright install firefox
 npm run test:browser -w @atcsims-radar/scope     # dibujo del scope en Firefox
 npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker, en Firefox
-npm run test:emulator -w @atcsims-radar/app      # multipuesto en el emulador de Firestore (firebase-tools y Java)
+npm run test:emulator -w @atcsims-radar/app      # multipuesto en el emulador de Firestore, en Node y en Firefox (firebase-tools y Java)
 ```
 
 Los paquetes internos (`@atcsims-radar/*`) no se compilan: exportan su `src/index.ts`, que Vite

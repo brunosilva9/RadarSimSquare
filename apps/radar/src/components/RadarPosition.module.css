@@ -178,6 +178,12 @@
   border-left: 1px solid var(--border);
 }
 
+/* La lista del pseudopiloto necesita más ancho que el panel de pistas. */
+.panelWide {
+  composes: panel;
+  width: 440px;
+}
+
 .problem {
   display: flex;
   flex-direction: column;
@@ -199,5 +205,9 @@
 @media (max-width: 1400px) {
   .panel {
     width: 280px;
+  }
+
+  .panelWide {
+    width: 380px;
   }
 }

@@ -12,11 +12,13 @@ import {
   joinStation,
   replay,
   requestClock,
+  restore,
   runLog,
   runSummary,
   stationClock,
   stationReceive,
   stationSend,
+  stationSnapshot,
   stationTick,
   type SessionSetup,
   type Station,
@@ -145,9 +147,12 @@ function handle(message: ToStation): void {
       afterChange();
       return;
     }
-    case 'SNAPSHOT':
-      post({ type: 'SNAPSHOT_OUT', state: current.session.state });
+    case 'SNAPSHOT': {
+      // Uno asentado, que un evento tardío ya no puede cambiar; si todavía no hay, nada que guardar.
+      const saved = stationSnapshot(current);
+      if (saved !== null) post({ type: 'SNAPSHOT_OUT', state: restore(saved.json) });
       return;
+    }
     case 'CLOSE':
       close();
       return;

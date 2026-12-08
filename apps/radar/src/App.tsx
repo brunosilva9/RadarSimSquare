@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
@@ -12,14 +12,20 @@ import { useAuthStore } from './state/auth.js';
 import { useNavdataStore } from './state/navdata.js';
 import styles from './App.module.css';
 
+// La multipuesto se carga al entrar: trae la parte de Firestore que escucha cambios, que el resto
+// de la aplicación no usa.
+const Instructor = lazy(() => import('./routes/Instructor.js').then((m) => ({ default: m.Instructor })));
+const Station = lazy(() => import('./routes/Station.js').then((m) => ({ default: m.Station })));
+
 const LINKS = [
   { to: '/', label: 'nav.home', end: true },
   { to: '/individual', label: 'nav.individual', end: false },
+  { to: '/instructor', label: 'nav.instructor', end: false },
   { to: '/datos', label: 'nav.data', end: false },
 ] as const;
 
 /** Rutas con la posición radar: ocupan toda la ventana bajo la cabecera, sin márgenes. */
-const FULL_SCREEN = new Set(['/individual']);
+const FULL_SCREEN = new Set(['/individual', '/instructor', '/controlador', '/pseudopiloto']);
 
 export function App() {
   const { t } = useTranslation();
@@ -90,12 +96,17 @@ export function App() {
       </header>
 
       <main className={fullScreen ? styles.mainFull : styles.main}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/individual" element={<Individual />} />
-          <Route path="/datos" element={<Data />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/individual" element={<Individual />} />
+            <Route path="/instructor" element={<Instructor />} />
+            <Route path="/controlador" element={<Station role="alumno" />} />
+            <Route path="/pseudopiloto" element={<Station role="pseudopiloto" />} />
+            <Route path="/datos" element={<Data />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );
