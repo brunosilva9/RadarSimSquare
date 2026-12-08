@@ -47,6 +47,7 @@ import {
   writeSnapshot,
 } from '../src/multi/firestore.js';
 import { openingClock } from '../src/multi/open.js';
+import { loadNavBase } from '../src/navdata/load.js';
 import { RUNS_COLLECTION, runDocument, runFile } from '../src/runs/record.js';
 import { demoDefinition } from '../src/world/definition.js';
 
@@ -241,6 +242,18 @@ describe('reglas de radarRuns', () => {
     expect((await getDoc(doc(db['uid-ctl'], RUNS_COLLECTION, ref.id))).get('mode')).toBe('INDIVIDUAL');
     await denied(save(db['uid-ctl'], 'uid-ctl', runFile({ ...closed, students: ['uid-ctl2'] })));
     await denied(save(db['uid-ctl'], 'uid-ctl2', runFile(closed)));
+  });
+});
+
+describe('la base de navegación del radar', () => {
+  it('la carga cualquier cuenta; una colección sin regla queda como dato que falta', async () => {
+    // `airspaces` todavía no existe en ATCsimS: sin regla, Firestore la niega.
+    await denied(getDoc(doc(db['uid-ctl'], 'airspaces', 'X')));
+    const { base, loaded } = await loadNavBase(db['uid-ctl']);
+    expect(base.airspaces).toBeNull();
+    expect(loaded.find((l) => l.collection === 'airspaces')?.count).toBeNull();
+    expect(loaded.find((l) => l.collection === 'fixes')?.count).toBe(1);
+    await denied(loadNavBase(db.anon));
   });
 });
 

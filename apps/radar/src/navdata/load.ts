@@ -7,15 +7,7 @@
  * que las dos aplicaciones vean la misma base.
  */
 
-import {
-  collection,
-  doc,
-  type DocumentData,
-  type Firestore,
-  FirestoreError,
-  getDoc,
-  getDocs,
-} from 'firebase/firestore';
+import { collection, doc, type DocumentData, type Firestore, getDoc, getDocs } from 'firebase/firestore';
 
 import type {
   AircraftType,
@@ -53,6 +45,14 @@ async function readCollection<T>(db: Firestore, name: string, withId = false): P
 }
 
 /**
+ * Se mira el código y no la clase: el SDK rechaza con `FirebaseError`, que no es instancia de la
+ * `FirestoreError` que exporta `firebase/firestore`. Con `instanceof`, el rechazo de `airspaces`
+ * tumbaba la carga entera.
+ */
+const isPermissionDenied = (err: unknown): boolean =>
+  typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'permission-denied';
+
+/**
  * Una colección que todavía no existe en ATCsimS (como `airspaces`, de su N-05) tampoco tiene
  * regla en `firestore.rules`, y Firestore niega la lectura. Eso no es un error de carga: es un
  * dato que falta, y la pantalla «Datos» lo informa.
@@ -61,7 +61,7 @@ async function readOptionalCollection<T>(db: Firestore, name: string): Promise<T
   try {
     return await readCollection<T>(db, name, true);
   } catch (err) {
-    if (err instanceof FirestoreError && err.code === 'permission-denied') return null;
+    if (isPermissionDenied(err)) return null;
     throw err;
   }
 }
