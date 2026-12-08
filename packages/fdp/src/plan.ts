@@ -185,6 +185,8 @@ export function recordInstruction(
       plan.assignedCode = instruction.code;
       break;
     case 'IDENT':
+    case 'CONTACT':
+      // Quedan en el historial; no cambian lo autorizado.
       break;
   }
 }

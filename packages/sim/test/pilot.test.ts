@@ -94,6 +94,23 @@ describe('piloto automático', () => {
     expect(state.aircraft[0]!.transponder.code).toBe('2000');
   });
 
+  it('colaciona un cambio de frecuencia sin cambiar el vuelo, y rechaza una fuera de la banda VHF', () => {
+    const { base, state } = setup();
+    const before = JSON.stringify(state.aircraft[0]!.lateral);
+    const notices = run(base, state, 80, [
+      event(0, 'A', { kind: 'CONTACT', frequencyKhz: 119700 }),
+      event(0, 'A', { kind: 'CONTACT', frequencyKhz: 108000 }, 'ctl2'),
+    ]);
+    expect(notices.map((n) => [n.kind, n.problem])).toEqual(
+      expect.arrayContaining([
+        ['READBACK', null],
+        ['EXECUTED', null],
+        ['UNABLE', 'INVALID_VALUE'],
+      ]),
+    );
+    expect(JSON.stringify(state.aircraft[0]!.lateral)).toBe(before);
+  });
+
   it('cambia el código y hace IDENT durante 18 s', () => {
     const { base, state } = setup();
     const ac = state.aircraft[0]!;

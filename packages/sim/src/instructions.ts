@@ -26,7 +26,13 @@ export type RadarInstruction =
   /** Retomar la ruta en el siguiente fix no sobrevolado. */
   | { readonly kind: 'RESUME_OWN_NAVIGATION' }
   | { readonly kind: 'SQUAWK'; readonly code: string }
-  | { readonly kind: 'IDENT' };
+  | { readonly kind: 'IDENT' }
+  /**
+   * Cambio de frecuencia (N-07), en kHz enteros para que el valor sea exacto: 118100 es
+   * 118,100 MHz. En la etapa 1 el piloto lo colaciona y nada más; la transferencia de la pista y
+   * del plan llega con el handover (M-01).
+   */
+  | { readonly kind: 'CONTACT'; readonly frequencyKhz: number };
 
 export type InstructionKind = RadarInstruction['kind'];
 
@@ -51,6 +57,11 @@ export function validateInstruction(instruction: RadarInstruction): InstructionP
       return instruction.iasKt === null || isFiniteBetween(instruction.iasKt, 60, 400) ? null : 'INVALID_VALUE';
     case 'SQUAWK':
       return SQUAWK.test(instruction.code) ? null : 'INVALID_VALUE';
+    case 'CONTACT':
+      // Banda VHF aeronáutica de comunicaciones.
+      return Number.isInteger(instruction.frequencyKhz) && isFiniteBetween(instruction.frequencyKhz, 118000, 136990)
+        ? null
+        : 'INVALID_VALUE';
     case 'DIRECT':
     case 'RESUME_OWN_NAVIGATION':
     case 'IDENT':

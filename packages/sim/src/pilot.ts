@@ -145,5 +145,8 @@ function execute(base: SimBase, ac: AircraftState, instruction: RadarInstruction
     case 'IDENT':
       ac.transponder.identUntilStep = step + stepsFor(IDENT_DURATION_S);
       return;
+    case 'CONTACT':
+      // El modelo de vuelo no cambia: la frecuencia no es parte del estado en la etapa 1.
+      return;
   }
 }
