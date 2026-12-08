@@ -99,6 +99,13 @@ export interface Airspace {
   readonly upperFt?: number | null;
 }
 
+/** Un bloque de la colección `ssrBlocks`: 8 códigos que se asignan a los vuelos sin repetirse. */
+export interface SsrBlock {
+  readonly base: string;
+  readonly series: string;
+  readonly codes: readonly string[];
+}
+
 /** Lo que el radar necesita de la base, ya leído y sin las exclusiones de `navdata`. */
 export interface NavBase {
   readonly fixes: readonly Fix[];
@@ -114,6 +121,7 @@ export interface NavBase {
   readonly aircraftTypes: readonly AircraftType[];
   readonly performance: PerformanceTable;
   readonly categoryPerformance: readonly CategoryPerformanceLevel[];
+  readonly ssrBlocks: readonly SsrBlock[];
 }
 
 /** Una fila de «Lo cargado». `count` null: la colección no se pudo leer porque no existe todavía. */

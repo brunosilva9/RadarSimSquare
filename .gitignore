@@ -11,3 +11,6 @@ tools/serviceAccountKey.json
 # Terreno descargado (Copernicus DEM / SRTM). Pesa cientos de MB; lo versionado es la grilla de
 # altitudes mínimas que genera tools/ a partir de él.
 tools/terrain/raw/
+
+# Capturas de las pruebas del dibujo en el navegador: se miran, no se versionan.
+packages/*/test/__screenshots__/

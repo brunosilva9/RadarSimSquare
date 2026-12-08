@@ -1,0 +1,131 @@
+/**
+ * El scope dentro de React: monta el dibujo de PixiJS, que se carga bajo demanda, y le pasa lo que
+ * cambia. React no dibuja el scope ni guarda sus cuadros: solo lo configura (skill
+ * `interfaz-radar`, PLAN.md §4.9).
+ */
+
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  formatBearing,
+  formatDistance,
+  rangeOf,
+  readPalette,
+  type Measurement,
+  type ScopeFrame,
+  type ScopeOptions,
+  type VideoMap,
+} from '@atcsims-radar/scope';
+import type { ScopeController } from '@atcsims-radar/scope/render';
+
+import styles from './ScopeView.module.css';
+
+export interface ScopeViewProps {
+  readonly frame: ScopeFrame | null;
+  readonly videoMap: VideoMap;
+  readonly options: ScopeOptions;
+  readonly selected: number | null;
+  readonly variationDeg: number | null;
+  readonly measureMode: boolean;
+  readonly initialRangeNm: number;
+  readonly onSelect: (trackId: number | null) => void;
+  readonly onRangeChange: (rangeNm: number) => void;
+  /** Para los controles de fuera del lienzo: escalas, centrar, borrar la medición. */
+  readonly controllerRef: MutableRefObject<ScopeController | null>;
+}
+
+type Status = 'loading' | 'ready' | 'error';
+
+export function ScopeView(props: ScopeViewProps) {
+  const { t } = useTranslation();
+  const host = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<Status>('loading');
+  const [error, setError] = useState<string | null>(null);
+  // Los callbacks del dibujo leen siempre la versión vigente de las props.
+  const latest = useRef(props);
+  latest.current = props;
+  const { controllerRef } = props;
+
+  useEffect(() => {
+    const element = host.current;
+    if (element === null) return;
+    let cancelled = false;
+    let controller: ScopeController | null = null;
+    (async () => {
+      const style = getComputedStyle(document.documentElement);
+      const palette = readPalette((token) => style.getPropertyValue(token));
+      const fontFamily = style.getPropertyValue('--font-data').trim();
+      // La fuente de mapa de bits se arma una vez: tiene que estar cargada antes.
+      await document.fonts.load(`13px ${fontFamily}`).catch(() => undefined);
+      const { createScope } = await import('@atcsims-radar/scope/render');
+      if (cancelled) return;
+      controller = await createScope({
+        host: element,
+        palette,
+        fontFamily,
+        initialRangeNm: latest.current.initialRangeNm,
+        variationDeg: latest.current.variationDeg,
+        ariaLabel: t('scope.canvasLabel'),
+        formatMeasurement: (m: Measurement) =>
+          t('scope.measurement', {
+            bearing: formatBearing(m.bearingDeg),
+            reference: m.reference === 'TRUE' ? t('scope.trueSuffix') : '',
+            distance: formatDistance(m.distanceNm),
+          }),
+        callbacks: {
+          onSelect: (id) => latest.current.onSelect(id),
+          onViewChange: (view) => latest.current.onRangeChange(rangeOf(view)),
+        },
+      });
+      if (cancelled) {
+        controller.destroy();
+        return;
+      }
+      controllerRef.current = controller;
+      latest.current.onRangeChange(rangeOf(controller.view()));
+      setStatus('ready');
+    })().catch((err: unknown) => {
+      if (cancelled) return;
+      setError(err instanceof Error ? err.message : String(err));
+      setStatus('error');
+    });
+    return () => {
+      cancelled = true;
+      controller?.destroy();
+      controllerRef.current = null;
+    };
+    // El scope se crea una vez por montaje; lo que cambia después entra por los efectos de abajo.
+  }, []);
+
+  const ready = status === 'ready';
+  const controller = controllerRef.current;
+  useEffect(() => {
+    if (ready) controller?.setVideoMap(props.videoMap);
+  }, [ready, controller, props.videoMap]);
+  useEffect(() => {
+    if (ready) controller?.setOptions(props.options);
+  }, [ready, controller, props.options]);
+  useEffect(() => {
+    if (ready && props.frame !== null) controller?.setFrame(props.frame);
+  }, [ready, controller, props.frame]);
+  useEffect(() => {
+    if (ready) controller?.setSelected(props.selected);
+  }, [ready, controller, props.selected]);
+  useEffect(() => {
+    if (ready) controller?.setMeasureMode(props.measureMode);
+  }, [ready, controller, props.measureMode]);
+
+  return (
+    <div className={styles.scope}>
+      <div ref={host} className={styles.canvasHost} />
+      {status === 'loading' ? <p className={styles.status}>{t('scope.loading')}</p> : null}
+      {status === 'error' ? (
+        <div className={styles.status} role="alert">
+          <p>{t('scope.error')}</p>
+          <p className={styles.detail}>{error}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

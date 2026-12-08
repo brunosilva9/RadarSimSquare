@@ -147,40 +147,61 @@ longitud igual a su latitud.
 
 **Decisiones pendientes.**
 
-- D-09: símbolos y formato de etiqueta de referencia.
-- D-05: fondo con MapLibre o solo mapa de video.
+- D-09: símbolos y formato de etiqueta de referencia. Adoptada en N-05 de forma provisional: formas
+  genéricas (cruz, cuadrado, cuadrado con cruz y rombo en memoria) y etiqueta de tres líneas,
+  descritas en la leyenda de la pantalla; se cambian cuando el ATC describa las de la dependencia.
+- D-05: fondo con MapLibre o solo mapa de video. Adoptada en N-05 de forma provisional: solo mapa
+  de video.
 
 **Depende de.** Para ver los blancos de los sensores de Santiago: coordenadas y elevación de las
 antenas (N-02). Sin ellas, los sensores no se crean y la pantalla lo dice (`sensorFromRadar`).
 
-### N-06 · Planes de vuelo y correlación
+**Avance.** Hecha la pantalla `#/individual` con los puntos 1 a 6 del alcance: `packages/scope`
+arma el cuadro, la etiqueta, la vista, la medición y los rótulos sin encimarse, y lo dibuja con
+PixiJS cargado bajo demanda; la sesión corre en un Web Worker y manda solo lo observado y lo
+autorizado. Con ella se hizo la parte de pantalla de N-06. Límites de hoy:
 
-**Cubre.** CU-07, CU-08; EO-04, EO-14.
+- La base no tiene antenas: la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
+  declarados mientras se usan. El tránsito es de demostración, separado 5 NM, hasta N-08.
+- El mapa dibuja los límites del TMA y las pistas cuando ATCsimS cargue el polígono y los umbrales
+  (ATCsimS N-05 y N-13).
 
-**Contexto.** El FDP guarda lo autorizado, separado de lo observado (PLAN.md §4.7).
+Criterios: las pruebas de la etiqueta están en verde. RNF-03 medido en Firefox sin GPU con 30
+pistas, un mapa de 300 fixes y etiquetas (`npm run test:browser -w @atcsims-radar/scope`): 6 ms de
+mediana por dibujo al hacer zoom y desplazar, sin perder cuadros. Falta medirlo a mano en el
+portátil de 1366×768 y que un controlador verifique el criterio de CU-04.
+
+### N-11 · Seguimiento de aeronaves cercanas
+
+**Cubre.** CU-04, CU-05; EO-03.
+
+**Contexto.** Al probar N-05 con aeronaves a menos de 1,5 NM entre sí y en distinto nivel, el
+tracker de N-04 falló de dos maneras:
+
+1. Asoció el eco primario de una aeronave sin transpondedor a la pista combinada de otra cercana.
+   La aeronave solo primaria quedó sin pista propia y no apareció en pantalla.
+2. Con ese eco ajeno, la pista combinada de otra aeronave (código 5115) perdió su velocidad, pasó a
+   memoria y el modo A siguiente abrió una segunda pista con el mismo código. Las dos convivieron
+   unos 15 s, hasta que la primera se dio de baja.
+
+Es el caso normal de una espera o de dos tránsitos que se cruzan con separación vertical. Se
+reproduce con el escenario de `apps/radar/test/session.browser.test.ts` si se quita la separación
+del tránsito de demostración (`DEMO_SPACING_NM`): las aeronaves D04, D06 y D12 quedan a 1,2 NM.
 
 **Alcance.**
 
-1. `packages/fdp`: plan de vuelo con los campos OACI necesarios, creado desde un `Flight`, el
-   generador o el instructor; código libre desde `ssrBlocks` si no trae uno.
-2. Estados pendiente, activo, transferido y finalizado; autorizaciones con historial.
-3. Correlación automática por FlightID de modo S o código único; manual cuando no la hay; un código
-   duplicado no se correlaciona solo.
-4. Lista de planes y detalle al seleccionar la etiqueta; pistas sin plan y planes sin pista
-   señalados.
-5. Cambio de código por el controlador (instrucción al piloto) y por el pseudopiloto.
-6. Discrepancia de nivel autorizado frente a modo C, con tolerancia provisional.
+1. Pruebas en `rdp` con dos y tres aeronaves a menos de 1 NM en distinto nivel, una sin
+   transpondedor, durante varios barridos, con ruido y sin él.
+2. Asociación del plot primario que no corrompa una pista combinada con el eco de otra aeronave, y
+   que deje a la aeronave solo primaria con su propia pista.
+3. Un plot secundario con el código o la dirección de modo S de una pista viva no abre una pista
+   nueva con el mismo código.
+4. Prueba de referencia actualizada si cambia el resumen, verificada también en Firefox.
 
 **Criterios de aceptación.**
 
-- Criterios 4 y 7 de REQUISITOS.md §10 automatizados.
-
-**Depende de.** N-05, para la lista de planes y el detalle desde la etiqueta (punto 4).
-
-**Avance.** Hecho el motor: puntos 1, 2, 3, 5 y 6, y la parte de datos del punto 4
-(`correlationSummary`). `fdp` corre en la sesión después de `rdp`, con su estado en el mismo
-*snapshot*. Los criterios 4 y 7 de §10 son pruebas de `fdp` en verde. Falta la parte de pantalla
-del punto 4, que se hace con N-05.
+- Cada aeronave cercana conserva su pista y su símbolo durante toda la prueba.
+- No aparecen pistas duplicadas por el eco primario de otra aeronave.
 
 ### N-07 · Instrucciones desde la etiqueta y comunicaciones con voz
 
@@ -236,7 +257,7 @@ pseudopiloto ni instructor y sin escribir en la base hasta el final (PLAN.md §2
 - Un ejercicio de 30 minutos con 12 aeronaves se juega de principio a fin sin escrituras intermedias.
 - Repetir el registro da el mismo estado final que la sesión (criterio 12).
 
-**Depende de.** N-05, N-06, N-07.
+**Depende de.** N-05, N-07.
 
 ### N-09 · Sesiones multipuesto por eventos
 

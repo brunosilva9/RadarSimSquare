@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import { LanguageToggle } from './components/LanguageToggle.js';
 import { TrainingNotice } from './components/TrainingNotice.js';
 import { Data } from './routes/Data.js';
 import { Home } from './routes/Home.js';
+import { Individual } from './routes/Individual.js';
 import { Login } from './routes/Login.js';
 import { useAuthStore } from './state/auth.js';
 import { useNavdataStore } from './state/navdata.js';
@@ -13,13 +14,18 @@ import styles from './App.module.css';
 
 const LINKS = [
   { to: '/', label: 'nav.home', end: true },
+  { to: '/individual', label: 'nav.individual', end: false },
   { to: '/datos', label: 'nav.data', end: false },
 ] as const;
+
+/** Rutas con la posición radar: ocupan toda la ventana bajo la cabecera, sin márgenes. */
+const FULL_SCREEN = new Set(['/individual']);
 
 export function App() {
   const { t } = useTranslation();
   const { user, loading, signOut } = useAuthStore();
   const { status, error, load } = useNavdataStore();
+  const fullScreen = FULL_SCREEN.has(useLocation().pathname);
 
   useEffect(() => {
     if (user && status === 'idle') void load();
@@ -52,7 +58,7 @@ export function App() {
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={fullScreen ? styles.shellFull : styles.shell}>
       <TrainingNotice />
       <header className={styles.header}>
         <div className={styles.brand}>
@@ -83,9 +89,10 @@ export function App() {
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main className={fullScreen ? styles.mainFull : styles.main}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/individual" element={<Individual />} />
           <Route path="/datos" element={<Data />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

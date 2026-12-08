@@ -6,13 +6,18 @@
   "description": "Dibujo de la presentación radar con PixiJS. Sin lógica de dominio.",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./render": "./src/render/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@atcsims-radar/fdp": "0.1.0",
-    "@atcsims-radar/rdp": "0.1.0"
+    "@atcsims-radar/rdp": "0.1.0",
+    "@atcsims-radar/sim": "0.1.0",
+    "pixi.js": "^8.23.0"
   }
 }

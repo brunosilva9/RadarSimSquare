@@ -70,6 +70,8 @@ npm run typecheck
 npm test
 npm run build
 npm run test:firefox -w @atcsims-radar/session   # una vez antes: npx playwright install firefox
+npm run test:browser -w @atcsims-radar/scope     # dibujo del scope en Firefox
+npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker, en Firefox
 ```
 
 Los paquetes internos (`@atcsims-radar/*`) no se compilan: exportan su `src/index.ts`, que Vite
@@ -77,7 +79,9 @@ y Vitest transforman directamente. Los de ATCsimS se usan publicados, con versi�
 
 Antes de dar una tarea por terminada deben pasar `typecheck`, `test` y `build`: son los mismos
 pasos del workflow de CI. Un cambio en `sim`, `rdp` o `session` además pasa `test:firefox`: la
-prueba de referencia tiene que dar el mismo resumen en Node y en Firefox.
+prueba de referencia tiene que dar el mismo resumen en Node y en Firefox. Un cambio en el dibujo
+del scope (`packages/scope/src/render`) o en la sesión de la aplicación (`apps/radar/src/session`)
+pasa su `test:browser`.
 
 ## Base de datos compartida
 

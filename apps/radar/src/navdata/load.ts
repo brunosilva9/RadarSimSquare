@@ -35,6 +35,7 @@ import type {
   Operator,
   Radar,
   RadarRunway,
+  SsrBlock,
   Tma,
 } from './types.js';
 
@@ -103,9 +104,9 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     readCollection<AircraftType>(db, 'aircraftTypes'),
     readCollection<PerformanceTable[number]>(db, 'performance'),
     readCollection<CategoryPerformanceLevel>(db, 'categoryPerformance'),
-    // Todavía no se usan: se leen para mostrar que están, y los usarán N-05 a N-07.
+    // Todavía no se usan: se leen para mostrar que están, y los usarán N-07 y M-02.
     readCollection<unknown>(db, 'approaches'),
-    readCollection<unknown>(db, 'ssrBlocks'),
+    readCollection<SsrBlock>(db, 'ssrBlocks'),
     readCollection<unknown>(db, 'units'),
   ]);
 
@@ -125,6 +126,7 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     aircraftTypes,
     performance,
     categoryPerformance,
+    ssrBlocks,
   };
 
   const loaded: LoadedCollection[] = [

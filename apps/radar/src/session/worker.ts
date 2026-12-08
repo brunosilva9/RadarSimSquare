@@ -1,0 +1,91 @@
+/**
+ * Web Worker de la sesión: corre el motor fuera del hilo de la pantalla, para que el zoom y el
+ * arrastre no esperen a la simulación (RNF-03).
+ *
+ * El reloj del equipo solo decide cuántos pasos simular, nunca el resultado: el motor avanza en
+ * pasos fijos de `DT_S` y da lo mismo aunque el navegador atrase el temporizador. Si se atrasa,
+ * se pone al día simulando sin mandar cuadros intermedios.
+ */
+
+import { rdpConfig } from '@atcsims-radar/rdp';
+import { buildFrame } from '@atcsims-radar/scope';
+import { advanceTo, createSession, initialState, type Session } from '@atcsims-radar/session';
+import { addAircraft, createSimState, DT_S } from '@atcsims-radar/sim';
+
+import type { FromWorker, StartMessage, ToWorker } from './protocol.js';
+
+/** Cada cuánto se simula y se manda un cuadro, en ms reales. Un barrido dura 4 s o 5 s. */
+const TICK_MS = 250;
+
+interface WorkerScope {
+  postMessage(message: FromWorker): void;
+  onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
+}
+
+// La aplicación compila con la biblioteca DOM; en un worker, `self` es su ámbito global.
+const scope = self as unknown as WorkerScope;
+
+let session: Session | null = null;
+let paused = false;
+/** Paso y hora real a partir de los cuales se cuenta el avance. Se rehacen al pausar y al reanudar. */
+let anchorStep = 0;
+let anchorMs = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+function post(message: FromWorker): void {
+  scope.postMessage(message);
+}
+
+function sendFrame(): void {
+  if (session === null) return;
+  const frame = buildFrame(session.world, session.state, session.state.sim.step);
+  post({ type: 'FRAME', frame, paused });
+}
+
+function tick(): void {
+  if (session === null || paused) return;
+  const target = anchorStep + Math.floor((performance.now() - anchorMs) / 1000 / DT_S);
+  if (target <= session.state.sim.step) return;
+  try {
+    advanceTo(session, target);
+  } catch (err) {
+    stop();
+    post({ type: 'ERROR', message: err instanceof Error ? err.message : String(err) });
+    return;
+  }
+  sendFrame();
+}
+
+function stop(): void {
+  if (timer !== null) clearInterval(timer);
+  timer = null;
+}
+
+function start(message: StartMessage): void {
+  stop();
+  const world = { base: message.base, rdp: rdpConfig(message.sensors), fdp: message.fdp };
+  const sim = createSimState(message.seed);
+  for (const spec of message.aircraft) addAircraft(world.base, sim, spec);
+  session = createSession(world, initialState(world, sim, message.plans));
+  paused = false;
+  anchorStep = session.state.sim.step;
+  anchorMs = performance.now();
+  sendFrame();
+  timer = setInterval(tick, TICK_MS);
+}
+
+scope.onmessage = (event) => {
+  const message = event.data;
+  try {
+    if (message.type === 'START') start(message);
+    else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {
+      paused = message.paused;
+      anchorStep = session.state.sim.step;
+      anchorMs = performance.now();
+      sendFrame();
+    }
+  } catch (err) {
+    stop();
+    post({ type: 'ERROR', message: err instanceof Error ? err.message : String(err) });
+  }
+};

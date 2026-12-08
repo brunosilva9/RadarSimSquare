@@ -9,12 +9,16 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@atcsims-radar/comms": "0.1.0",
+    "@atcsims-radar/fdp": "0.1.0",
+    "@atcsims-radar/rdp": "0.1.0",
     "@atcsims-radar/scope": "0.1.0",
     "@atcsims-radar/session": "0.1.0",
+    "@atcsims-radar/sim": "0.1.0",
     "@brunosilva9/atcsims-core": "0.1.0",
     "@brunosilva9/atcsims-navdata": "0.1.0",
     "firebase": "^11.1.0",

@@ -1,0 +1,231 @@
+/**
+ * `#/individual`: la posición radar en un solo navegador (N-05).
+ *
+ * Por ahora corre un tránsito de demostración para revisar la presentación con el ATC; N-08 trae
+ * la elección del tránsito, la velocidad y el registro. La sesión corre en un Web Worker y la
+ * pantalla recibe solo lo observado y lo autorizado (PLAN.md §4.9).
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+
+import { DEFAULT_SCOPE_OPTIONS, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
+import type { ScopeController } from '@atcsims-radar/scope/render';
+
+import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
+import { ScopeView } from '../components/ScopeView.js';
+import { TrackPanel } from '../components/TrackPanel.js';
+import type { NavBase } from '../navdata/types.js';
+import { startSession } from '../session/client.js';
+import { useNavdataStore } from '../state/navdata.js';
+import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
+import { DEMO_COUNTS, DEMO_SEED, demoTraffic } from '../world/demoTraffic.js';
+import {
+  TEST_MSSR_RANGE_NM,
+  TEST_PSR_RANGE_NM,
+  TEST_SENSOR_ELEVATION_FT,
+  TEST_SENSOR_RPM,
+  testSensors,
+} from '../world/testSensors.js';
+import styles from './Individual.module.css';
+
+/** Escala al abrir: el TMA entero, con margen para las STAR. */
+const INITIAL_RANGE_NM = 60;
+
+function clock(seconds: number): string {
+  const s = Math.floor(seconds);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
+export function Individual() {
+  const { t } = useTranslation();
+  const nav = useNavdataStore((s) => s.base);
+  const outcome = useMemo(() => (nav === null ? null : buildWorld(nav)), [nav]);
+  if (nav === null || outcome === null) return null;
+  if (outcome.world === null) {
+    return (
+      <div className={styles.problem} role="alert">
+        <p>{t(`individual.problems.${outcome.problem}`)}</p>
+        {outcome.detail !== null ? <p className={styles.detail}>{outcome.detail}</p> : null}
+        <Link to="/datos">{t('individual.notices.missingDataLink')}</Link>
+      </div>
+    );
+  }
+  return <IndividualView nav={nav} world={outcome.world} />;
+}
+
+function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
+  const { t } = useTranslation();
+  const [useTestSensors, setUseTestSensors] = useState(false);
+  const [count, setCount] = useState<number>(DEMO_COUNTS[0]);
+  const [run, setRun] = useState(0);
+  const [frame, setFrame] = useState<ScopeFrame | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [options, setOptions] = useState<ScopeOptions>(DEFAULT_SCOPE_OPTIONS);
+  const [measureMode, setMeasureMode] = useState(false);
+  const [range, setRange] = useState(INITIAL_RANGE_NM);
+  const controllerRef = useRef<ScopeController | null>(null);
+  const pauseRef = useRef<((paused: boolean) => void) | null>(null);
+
+  const baseHasSensors = world.sensors.length > 0;
+  const sensors = useMemo(
+    () => (baseHasSensors ? world.sensors : useTestSensors ? testSensors() : []),
+    [baseHasSensors, world.sensors, useTestSensors],
+  );
+  const demo = useMemo(() => demoTraffic(nav, world, count), [nav, world, count]);
+
+  useEffect(() => {
+    setFrame(null);
+    setEngineError(null);
+    setPaused(false);
+    setSelected(null);
+    if (sensors.length === 0 || demo.traffic === null) return;
+    const client = startSession(
+      { base: world.base, sensors, fdp: world.fdp, seed: DEMO_SEED, aircraft: demo.traffic.aircraft, plans: demo.traffic.plans },
+      {
+        onMessage: (message) => {
+          if (message.type === 'FRAME') {
+            setFrame(message.frame);
+            setPaused(message.paused);
+          } else setEngineError(message.message);
+        },
+      },
+    );
+    pauseRef.current = client.setPaused;
+    return () => {
+      client.stop();
+      pauseRef.current = null;
+    };
+  }, [world, sensors, demo, run]);
+
+  // El alcance se muestra redondeado: no hace falta volver a pintar el panel en cada cuadro de un zoom.
+  const onRangeChange = useCallback((next: number) => setRange((r) => (Math.round(r) === Math.round(next) ? r : next)), []);
+
+  const notices: { key: string; text: string; action?: { label: string; run: () => void } }[] = [];
+  if (!baseHasSensors && !useTestSensors) {
+    notices.push({
+      key: 'noSensors',
+      text: t('individual.notices.noSensors'),
+      action: { label: t('individual.notices.useTestSensors'), run: () => setUseTestSensors(true) },
+    });
+  }
+  if (!baseHasSensors && useTestSensors) {
+    notices.push({
+      key: 'testSensors',
+      text: t('individual.notices.testSensors', {
+        psr: TEST_PSR_RANGE_NM,
+        mssr: TEST_MSSR_RANGE_NM,
+        rpm: TEST_SENSOR_RPM,
+        elevation: TEST_SENSOR_ELEVATION_FT,
+      }),
+      action: { label: t('individual.notices.removeTestSensors'), run: () => setUseTestSensors(false) },
+    });
+  }
+  if (world.variationDeg === null) notices.push({ key: 'trueBearings', text: t('individual.notices.trueBearings') });
+  if (world.origin.source === 'FIX_AVERAGE') notices.push({ key: 'origin', text: t('individual.notices.originFromFixes') });
+  if (demo.problem !== null) notices.push({ key: 'demo', text: t(`individual.problems.${demo.problem}`) });
+  else notices.push({ key: 'demo', text: t('individual.notices.demo', { count, qnh: DEFAULT_QNH_HPA }) });
+  if (engineError !== null) notices.push({ key: 'engine', text: `${t('individual.problems.engineStopped')} ${engineError}` });
+
+  const running = frame !== null;
+  return (
+    <div className={styles.page}>
+      <div className={styles.toolbar} role="toolbar" aria-label={t('individual.toolbar')}>
+        <div className={styles.toolGroup}>
+          <span className={styles.eyebrow}>{t('individual.eyebrow')}</span>
+          <span className={styles.clock} aria-live="off">
+            {frame === null ? '--:--:--' : clock(frame.timeS)}
+          </span>
+        </div>
+        <div className={styles.toolGroup}>
+          <button type="button" className={styles.button} onClick={() => controllerRef.current?.stepRange(-1)} aria-label={t('individual.zoomIn')}>
+            −
+          </button>
+          <span className={styles.range} title={t('individual.range')}>
+            {t('individual.rangeValue', { range: Math.round(range) })}
+          </span>
+          <button type="button" className={styles.button} onClick={() => controllerRef.current?.stepRange(1)} aria-label={t('individual.zoomOut')}>
+            +
+          </button>
+          <button type="button" className={styles.button} onClick={() => controllerRef.current?.centerOn(world.videoMap.center)}>
+            {t('individual.center')}
+          </button>
+        </div>
+        <div className={styles.toolGroup}>
+          <button
+            type="button"
+            className={measureMode ? styles.buttonActive : styles.button}
+            aria-pressed={measureMode}
+            title={t('individual.measureHint')}
+            onClick={() => setMeasureMode((m) => !m)}
+          >
+            {t('individual.measure')}
+          </button>
+          <button type="button" className={styles.button} onClick={() => controllerRef.current?.clearMeasurement()}>
+            {t('individual.clearMeasure')}
+          </button>
+        </div>
+        <div className={styles.toolGroup}>
+          <button type="button" className={styles.button} disabled={!running} onClick={() => pauseRef.current?.(!paused)}>
+            {paused ? t('individual.resume') : t('individual.pause')}
+          </button>
+          <label className={styles.inline}>
+            {t('individual.aircraft')}
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+              {DEMO_COUNTS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={styles.button} onClick={() => setRun((r) => r + 1)}>
+            {t('individual.restart')}
+          </button>
+        </div>
+      </div>
+
+      <ul className={styles.notices}>
+        {notices.map((n) => (
+          <li key={n.key} className={styles.notice}>
+            <span>{n.text}</span>
+            {n.action ? (
+              <button type="button" className={styles.button} onClick={n.action.run}>
+                {n.action.label}
+              </button>
+            ) : null}
+          </li>
+        ))}
+        <li className={styles.noticeQuiet}>
+          {t('individual.notices.missingData')} <Link to="/datos">{t('individual.notices.missingDataLink')}</Link>
+        </li>
+      </ul>
+
+      <div className={styles.work}>
+        <div className={styles.scope}>
+          <ScopeView
+            frame={frame}
+            videoMap={world.videoMap}
+            options={options}
+            selected={selected}
+            variationDeg={world.variationDeg}
+            measureMode={measureMode}
+            initialRangeNm={INITIAL_RANGE_NM}
+            onSelect={setSelected}
+            onRangeChange={onRangeChange}
+            controllerRef={controllerRef}
+          />
+        </div>
+        <aside className={styles.panel} aria-label={t('individual.panel')}>
+          <TrackPanel frame={frame} selected={selected} onSelect={setSelected} />
+          <ScopeSettings options={options} onChange={setOptions} />
+          <ScopeLegend />
+        </aside>
+      </div>
+    </div>
+  );
+}

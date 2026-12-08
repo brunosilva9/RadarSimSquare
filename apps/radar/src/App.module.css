@@ -4,6 +4,14 @@
   flex-direction: column;
 }
 
+/* Con el scope, la página no se desplaza: el scope y el panel ocupan lo que queda de la ventana. */
+.shellFull {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -108,6 +116,12 @@
   margin: 0 auto;
   padding-block: 24px;
   padding-inline: 24px;
+}
+
+.mainFull {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 .loading {

@@ -7,4 +7,6 @@ export default defineConfig({
   // entorno que alguien pueda olvidar. El rutado va todo en el hash, que no depende del base.
   base: './',
   plugins: [react()],
+  // El Web Worker de la sesión importa los paquetes del motor como módulos ES.
+  worker: { format: 'es' },
 });

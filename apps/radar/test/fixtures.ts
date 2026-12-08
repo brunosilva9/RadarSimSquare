@@ -81,6 +81,7 @@ export function base(overrides: Partial<NavBase> = {}): NavBase {
     aircraftTypes: [],
     performance: [],
     categoryPerformance: [],
+    ssrBlocks: [],
     ...overrides,
   };
 }

@@ -275,7 +275,9 @@ sensor no la duplica ni la borra (EO-05, EO-06).
 **Simplificaciones de la etapa 1**, declaradas: el plot usa la distancia sobre el suelo y no la
 oblicua; el horizonte radar toma la elevación de la antena y la altitud de presión del blanco sobre
 el nivel del mar; el modo S informa la altitud de 100 en 100 ft, como el modo C. Los parámetros de
-detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF-11).
+detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF-11). Con aeronaves a
+menos de 1,5 NM entre sí, el tracker todavía puede dar el eco primario de una a la pista de otra
+(N-11).
 
 **Tracker.** Pistas de sistema alimentadas por todos los sensores, en orden de tiempo:
 
@@ -341,6 +343,28 @@ detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF
   al iniciar (skill `interfaz-radar`).
 - El contenido de la etiqueta lo arma una función pura (pista + plan + configuración → líneas de
   texto con su origen: sensor o FDP), que se prueba sin PixiJS.
+
+**Cómo quedó en N-05.**
+
+- `@atcsims-radar/scope` es pura y se prueba en Node: el cuadro (`buildFrame`: pistas confirmadas y
+  en memoria con su símbolo, planes, sensores, pistas sin plan y planes sin pista), la etiqueta, la
+  vista, la medición, las cajas y los rótulos que no se enciman. El dibujo está en
+  `@atcsims-radar/scope/render`, que la aplicación carga con `import()`.
+- La sesión corre en un Web Worker (`apps/radar/src/session/worker.ts`). La pantalla le manda el
+  ejercicio (base, sensores, aeronaves y planes) y recibe un cuadro cada 250 ms: nunca el estado de
+  `sim`. El reloj del equipo solo decide cuántos pasos simular.
+- Todo se dibuja en coordenadas de pantalla, cuando llega un cuadro o el controlador interactúa,
+  juntando los pedidos en un `requestAnimationFrame`. La interacción usa las mismas cajas del
+  dibujo: clic en blanco o etiqueta para elegir, arrastre de etiqueta, arrastre del fondo, rueda y
+  teclado para la escala, botón derecho (o la herramienta «Medir») para rumbo y distancia, que se
+  ancla a una pista si empieza o termina sobre ella.
+- Símbolos y etiqueta provisionales (D-09): cruz para el primario, cuadrado para el secundario,
+  los dos juntos para la combinada y rombo en memoria; tres líneas de etiqueta con los datos del
+  FDP en otro color y lo que hay que mirar en ámbar y con recuadro. La leyenda de la pantalla lo
+  describe.
+- Sin antenas en la base, la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
+  declarados mientras se usan. Hasta N-08, el tránsito es de demostración: llegadas por las STAR,
+  separadas 5 NM, con una aeronave solo primaria, una sin plan y una con otro código cada diez.
 
 ### 4.10. Aplicación (`apps/radar`)
 
@@ -420,8 +444,9 @@ la versión no coincide.
 | Modelo | Viraje (90° a 250 kt TAS en 44 ± 1 s), ascenso y descenso con el régimen de la tabla, nivelación sin pasarse, conversión de velocidad (D-07) | `sim` |
 | Vigilancia | Barrido (cada blanco cada 4 s con 15 rpm), cobertura, PSR solo, SSR solo, combinada, pérdida y recuperación, sin pistas duplicadas | `rdp` |
 | Correlación | Por modo S, por código, manual, duplicado | `fdp` |
-| Interfaz | Contenido de etiquetas, parser de órdenes, plantillas de colación | `scope`, `comms` |
-| Rendimiento | RNF-02 en Vitest; RNF-03 medido a mano en N-05 | `session`, `apps/radar` |
+| Interfaz | Contenido de etiquetas, cuadro del scope, vista y medición, mundo a partir de la base, panel de planes; parser de órdenes y plantillas de colación (N-07) | `scope`, `apps/radar`, `comms` |
+| Navegador | Dibujo del scope con 30 pistas y su tiempo por cuadro; sesión en el Web Worker. Fuera de CI: `npm run test:browser -w @atcsims-radar/scope` y `-w @atcsims-radar/app` | `scope`, `apps/radar` |
+| Rendimiento | RNF-02 en Vitest; RNF-03 medido en Firefox sin GPU y, a mano, en el portátil | `session`, `scope` |
 
 Criterios de aceptación de REQUISITOS.md §10:
 
@@ -467,7 +492,7 @@ antes de cada ítem:
 |---|---|
 | N-01 | D-04: nombre visible del producto (el repositorio ya es `RadarSimSquare`) |
 | N-03 | D-02 (tipo de instrucción) y D-07 (velocidad asignada): adoptadas en N-03 con la recomendación de REQUISITOS.md §23, revisables |
-| N-05 | D-09 (símbolos y etiqueta de referencia) y D-05 (fondo) |
+| N-05 | D-09 (símbolos y etiqueta de referencia) y D-05 (fondo): adoptadas en N-05 de forma provisional, revisables |
 | N-07 | D-06 (fraseología de referencia) y D-08 (dónde viven las plantillas) |
 | N-09 | D-01 (confirmar eventos por Firestore con la latencia medida) |
 

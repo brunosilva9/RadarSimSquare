@@ -1,0 +1,231 @@
+/// <reference types="vite/client" />
+/**
+ * El dibujo del scope en un navegador real (Firefox, con `npm run test:browser -w
+ * @atcsims-radar/scope`): arranca con los tokens de la aplicación, dibuja 30 pistas con un mapa
+ * del tamaño del de Santiago y responde al zoom y al desplazamiento dentro del presupuesto de un
+ * cuadro a 60 por segundo (RNF-03).
+ *
+ * Lo que exige es el tiempo del código del scope en cada dibujo (mapa y pistas), que es el que
+ * puede trabar la interfaz. El de PixiJS con WebGL depende del equipo: sin GPU lo rasteriza la CPU.
+ * La medición final de RNF-03 se hace a mano en un portátil (PLAN.md §6).
+ */
+
+import { page } from '@vitest/browser/context';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import tokens from '../../../apps/radar/src/styles/tokens.css?raw';
+import {
+  DEFAULT_SCOPE_OPTIONS,
+  readPalette,
+  type ScopeFrame,
+  type ScopePlan,
+  type ScopeTrack,
+  type VideoMap,
+} from '../src/index.js';
+import { createScope, type ScopeController } from '../src/render/index.js';
+
+/** El área que le queda al scope en 1366×768, descontando la cabecera, la barra y el panel. */
+const WIDTH = 1086;
+const HEIGHT = 600;
+
+// Sin el @import de las fuentes de Google: Firefox no aplica la hoja hasta cargarlo, y la prueba no
+// tiene por qué depender de la red. Sin la fuente, el texto sale en la monoespaciada del sistema.
+const style = document.createElement('style');
+style.textContent = tokens.replace(/^@import .*$/gm, '');
+document.head.appendChild(style);
+
+const host = document.createElement('div');
+host.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
+document.body.style.margin = '0';
+document.body.appendChild(host);
+
+/** Un mapa del orden del de Santiago: 300 fixes, 40 procedimientos, dos pistas y tres áreas. */
+function videoMap(): VideoMap {
+  const fixes = Array.from({ length: 300 }, (_, i) => {
+    const r = 3 + (i * 0.27) % 80;
+    const a = i * 2.39996;
+    return { ident: `FX${String(i).padStart(3, '0')}`, x: r * Math.sin(a), y: r * Math.cos(a) };
+  });
+  const procedures = Array.from({ length: 40 }, (_, i) => ({
+    ident: `PRC${i}`,
+    kind: i % 2 === 0 ? ('STAR' as const) : ('SID' as const),
+    points: Array.from({ length: 8 }, (_, j) => fixes[(i * 7 + j * 13) % fixes.length] as { x: number; y: number }),
+  }));
+  const ring = (cx: number, cy: number, r: number) => Array.from({ length: 24 }, (_, i) => ({ x: cx + r * Math.sin(i / 3.8), y: cy + r * Math.cos(i / 3.8) }));
+  return {
+    center: { x: 0, y: 0 },
+    fixes,
+    procedures,
+    runways: [
+      { ident: '17L/35R', from: { x: 0.3, y: 1.1 }, to: { x: 0.5, y: -0.9 } },
+      { ident: '17R/35L', from: { x: -0.3, y: 1.1 }, to: { x: -0.1, y: -0.9 } },
+    ],
+    areas: [{ name: 'TMA', points: ring(0, 0, 55) }, { name: 'R1', points: ring(20, 15, 6) }, { name: 'R2', points: ring(-25, -10, 8) }],
+  };
+}
+
+/** 30 pistas en llegada, con historia, planes y los casos especiales de la etiqueta. */
+function frame(): ScopeFrame {
+  const symbols = ['COMBINED', 'COMBINED', 'SSR', 'PSR', 'COMBINED', 'COASTING'] as const;
+  const tracks: ScopeTrack[] = [];
+  const plans: ScopePlan[] = [];
+  for (let i = 0; i < 30; i++) {
+    const r = 8 + (i % 10) * 4.5;
+    const a = (i / 30) * 2 * Math.PI;
+    const x = r * Math.sin(a);
+    const y = r * Math.cos(a);
+    const vx = -230 * Math.sin(a);
+    const vy = -230 * Math.cos(a);
+    const symbol = symbols[i % symbols.length] as ScopeTrack['symbol'];
+    const hasPlan = symbol !== 'PSR' && i % 9 !== 0;
+    tracks.push({
+      id: i + 1,
+      symbol,
+      x,
+      y,
+      vxKt: vx,
+      vyKt: vy,
+      groundSpeedKt: 230,
+      history: Array.from({ length: 5 }, (_, k) => ({ x: x - (vx * (5 - k) * 4) / 3600, y: y - (vy * (5 - k) * 4) / 3600 })),
+      code: symbol === 'PSR' ? null : (0o5100 + i).toString(8),
+      modeCFt: symbol === 'PSR' ? null : 6000 + i * 300,
+      trend: i % 3 === 0 ? 'DESCEND' : 'LEVEL',
+      flightId: i % 2 === 0 ? `LAN${100 + i}` : null,
+      spi: i === 4,
+      duplicateCode: false,
+      planId: hasPlan ? `P${i}` : null,
+      codeMismatch: i === 8,
+      levelDiscrepancy: i === 10 ? 'NOT_AT_LEVEL' : null,
+    });
+    if (hasPlan) {
+      plans.push({
+        id: `P${i}`,
+        callsign: `LAN${100 + i}`,
+        icaoType: 'A320',
+        wake: 'M',
+        adep: 'SAEZ',
+        ades: 'SCEL',
+        route: [],
+        procedure: null,
+        status: 'ACTIVE',
+        assignedCode: (0o5100 + i).toString(8),
+        requestedLevelFt: 35000,
+        clearedLevelFt: 6000 + i * 300,
+        clearedReference: 'FL',
+        clearedIasKt: null,
+        trackId: i + 1,
+      });
+    }
+  }
+  return {
+    step: 400,
+    timeS: 100,
+    tracks,
+    plans,
+    sensors: [{ id: 'psr', kind: 'PSR', modeS: false, x: 0, y: 0, rangeNm: 60, enabled: true }],
+    tracksWithoutPlan: [],
+    plansWithoutTrack: [],
+  };
+}
+
+const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+let scope: ScopeController | null = null;
+
+afterAll(() => scope?.destroy());
+
+describe('scope en el navegador', () => {
+  it('arranca con los tokens de la aplicación y dibuja pistas, etiquetas y mapa', async () => {
+    const computed = getComputedStyle(document.documentElement);
+    scope = await createScope({
+      host,
+      palette: readPalette((t) => computed.getPropertyValue(t)),
+      fontFamily: computed.getPropertyValue('--font-data').trim() || 'monospace',
+      initialRangeNm: 40,
+      variationDeg: null,
+      formatMeasurement: (m) => `${Math.round(m.bearingDeg)}° ${m.distanceNm.toFixed(1)} NM`,
+      ariaLabel: 'scope',
+    });
+    scope.setVideoMap(videoMap());
+    scope.setOptions(DEFAULT_SCOPE_OPTIONS);
+    scope.setFrame(frame());
+    scope.setSelected(5);
+    await nextFrame();
+    await nextFrame();
+    expect(scope.stats().draws).toBeGreaterThan(0);
+    expect(host.querySelector('canvas')).not.toBeNull();
+    await page.screenshot({ path: '__screenshots__/scope-30-pistas.png' });
+  });
+
+  it('zoom y desplazamiento dentro del presupuesto de un cuadro (RNF-03)', async () => {
+    const controller = scope as ScopeController;
+    const canvas = host.querySelector('canvas') as HTMLCanvasElement;
+    const durations: number[] = [];
+    const ownCode: number[] = [];
+    const phases = { map: 0, tracks: 0, render: 0 };
+    const intervals: number[] = [];
+    let last = await nextFrame();
+    for (let i = 0; i < 120; i++) {
+      if (i % 2 === 0) {
+        canvas.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: i % 40 < 20 ? -100 : 100, clientX: 300 + i, clientY: 250, bubbles: true, cancelable: true }),
+        );
+      } else {
+        canvas.dispatchEvent(new KeyboardEvent('keydown', { key: i % 4 === 1 ? 'ArrowLeft' : 'ArrowUp', bubbles: true, cancelable: true }));
+      }
+      const now = await nextFrame();
+      intervals.push(now - last);
+      last = now;
+      const stats = controller.stats();
+      durations.push(stats.lastMs);
+      ownCode.push(stats.lastPhasesMs.map + stats.lastPhasesMs.tracks);
+      phases.map += stats.lastPhasesMs.map / 120;
+      phases.tracks += stats.lastPhasesMs.tracks / 120;
+      phases.render += stats.lastPhasesMs.render / 120;
+    }
+    const sorted = [...durations].sort((a, b) => a - b);
+    const p95 = sorted[Math.floor(sorted.length * 0.95)] as number;
+    const median = sorted[Math.floor(sorted.length / 2)] as number;
+    const meanInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    console.info(
+      `RNF-03 · dibujo: mediana ${median.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, máximo ${sorted[sorted.length - 1]?.toFixed(2)} ms; ` +
+        `intervalo medio entre cuadros ${meanInterval.toFixed(1)} ms; en promedio, mapa ${phases.map.toFixed(1)} ms, ` +
+        `pistas ${phases.tracks.toFixed(1)} ms y PixiJS con WebGL ${phases.render.toFixed(1)} ms`,
+    );
+    // A 60 cuadros por segundo hay 16,7 ms entre cuadros. Sin GPU, Firefox rasteriza WebGL en la
+    // CPU y ese tiempo cae en `render`, que en un equipo con gráficos es mucho menor y además varía
+    // con la carga de la máquina: se informa, pero lo que se exige es lo que depende de este código,
+    // en promedio, para que una pausa del recolector de basura no haga fallar la prueba.
+    const ownMean = ownCode.reduce((a, b) => a + b, 0) / ownCode.length;
+    expect(ownMean).toBeLessThan(5);
+  });
+
+  it('los cuatro símbolos se distinguen por la forma', async () => {
+    const controller = scope as ScopeController;
+    const base = frame().tracks[0] as ScopeTrack;
+    const symbols = ['PSR', 'SSR', 'COMBINED', 'COASTING'] as const;
+    controller.setFrame({
+      ...frame(),
+      tracks: symbols.map((symbol, i) => ({
+        ...base,
+        id: i + 1,
+        symbol,
+        x: -1.5 + i,
+        y: (i % 2) * 0.8,
+        vxKt: 120,
+        vyKt: 0,
+        history: [],
+        planId: null,
+        code: symbol === 'PSR' ? null : base.code,
+        modeCFt: symbol === 'PSR' ? null : base.modeCFt,
+      })),
+      plans: [],
+    });
+    controller.setSelected(null);
+    controller.centerOn({ x: 0, y: 0.4 });
+    controller.setRange(5);
+    await nextFrame();
+    await nextFrame();
+    await page.screenshot({ path: '__screenshots__/scope-simbolos.png' });
+  });
+});

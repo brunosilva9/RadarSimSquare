@@ -59,7 +59,9 @@ npm run dev          # http://localhost:5173
 ```
 
 Se entra con la misma cuenta de ATCsimS. La pantalla **Datos** (`#/datos`) muestra lo que el radar
-leyó de la base y lo que le falta.
+leyó de la base y lo que le falta. **Individual** (`#/individual`) es la presentación radar con
+tránsito de demostración; mientras la base no tenga la posición de las antenas, ofrece sensores de
+prueba en el centro del plano.
 
 ## Comandos
 
@@ -69,10 +71,14 @@ npm run typecheck    # TypeScript estricto en todos los paquetes
 npm test             # pruebas
 npm run build        # build de producción en apps/radar/dist
 npm run test:firefox -w @atcsims-radar/session   # prueba de referencia del motor en Firefox
+npm run test:browser -w @atcsims-radar/scope     # dibujo del scope y su tiempo por cuadro
+npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker
 ```
 
-`typecheck`, `test` y `build` son los mismos pasos del workflow de CI. La prueba en Firefox no corre
-en CI: se ejecuta antes de cambiar el motor y necesita una vez `npx playwright install firefox`.
+`typecheck`, `test` y `build` son los mismos pasos del workflow de CI. Las pruebas en Firefox no
+corren en CI: se ejecutan antes de cambiar el motor o el dibujo y necesitan una vez
+`npx playwright install firefox`. La del scope deja una captura en
+`packages/scope/test/__screenshots__/` para revisarla a ojo.
 
 ## Estructura
 
