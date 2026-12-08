@@ -370,9 +370,9 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   REQUISITOS.md §19.3 no se puede aplicar a la voz: el efecto se arma alrededor (clic de squelch y
   soplido en la banda de la radio). El filtro sobre la voz llega con Piper (M-06). Cada aeronave
   tiene voz, tono y velocidad propios, derivados de su indicativo.
-- El idioma de la fraseología y la voz se guardan por usuario en el navegador; el idioma por
-  ejercicio llega con N-08. La fraseología es provisional (D-06) hasta que la valide un
-  controlador del TMA Santiago.
+- El idioma de la fraseología y la voz se guardan por usuario en el navegador, y cada ejercicio
+  fija el suyo al prepararlo (N-08); el controlador lo puede cambiar durante el ejercicio. La
+  fraseología es provisional (D-06) hasta que la valide un controlador del TMA Santiago.
 - RNF-13 pide que la fraseología pase por i18next. Pasa por las plantillas tipadas de `comms`
   (D-08), porque su idioma se elige aparte del de la interfaz (un alumno puede practicar la
   fraseología en inglés con la pantalla en español) y porque `comms` no depende de React. Lo que
@@ -411,8 +411,9 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   FDP en otro color y lo que hay que mirar en ámbar y con recuadro. La leyenda de la pantalla lo
   describe.
 - Sin antenas en la base, la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
-  declarados mientras se usan. Hasta N-08, el tránsito es de demostración: llegadas por las STAR,
-  separadas 5 NM, con una aeronave solo primaria, una sin plan y una con otro código cada diez.
+  declarados mientras se usan. El tránsito de demostración (llegadas por las STAR, separadas 5 NM,
+  con una aeronave solo primaria, una sin plan y una con otro código cada diez) queda como opción
+  de la preparación del ejercicio, para revisar los símbolos.
 
 ### 4.10. Aplicación (`apps/radar`)
 
@@ -428,6 +429,28 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   todas las claves locales del radar llevan el prefijo `radar.`.
 - **Sin conexión** (etapa 2, RNF-07): caché persistente de Firestore para la base y un service
   worker para la aplicación.
+
+**Cómo quedó el modo individual en N-08.** `#/individual` alterna tres pantallas: preparar,
+controlar y cerrar.
+
+- **Preparar** (`ExerciseSetup`). El tránsito sale del generador de `core` con el mismo catálogo que
+  arma ATCsimS (vuelos de muestra, separaciones, aproximaciones y esperas de la base), así que la
+  misma semilla da el mismo tránsito en las dos aplicaciones. Una diferencia deliberada: los
+  procedimientos se filtran por la configuración elegida, para que un vuelo no entre por una STAR
+  de la pista que no está en uso. La vista previa muestra los vuelos que entran, con lo supuesto, y
+  los que no, con el motivo. La demostración sigue como segunda opción.
+- **Ubicar** (`world/exercise.ts`). Una llegada aparece sobre el primer fix de su STAR a su hora y
+  a su nivel de entrada, como en ATCsimS; una salida, en el punto del aeródromo, a su elevación (o,
+  si falta, al nivel más bajo de la tabla de performance, como supuesto declarado), y sube sola a
+  su crucero. Cada vuelo entra al
+  motor como evento `ENTER` en su paso, así que entra igual al repetir. La semilla del motor se
+  deriva de la del generador.
+- **Controlar.** Reloj UTC desde la hora de comienzo; pausa y velocidad ×1, ×2 y ×4, que cambian
+  cuántos pasos se simulan por segundo real y no el paso del motor.
+- **Cerrar.** El motor entrega el registro y la pantalla de cierre ofrece guardarlo (§5.4). Es la
+  única escritura del modo individual; una prueba lo verifica en el código.
+- Los ejercicios que arma el instructor en ATCsimS (enlace, archivo y banco) llegan con N-12,
+  cuando `core` exporte su formato (ATCsimS N-18).
 
 ---
 
@@ -527,7 +550,7 @@ Criterios de aceptación de REQUISITOS.md §10:
 | 8 | Ver y modificar etiquetas | N-05, N-07 | `apps/radar`: nivel, código e IDENT dados por radio se ven en la etiqueta; `scope`: contenido y campos de la etiqueta; manual: arrastre y formato |
 | 9 | Transferencia | M-01 | Etapa 2 |
 | 10 | Safety nets | M-03 | Etapa 2 (en la etapa 1, discrepancia de nivel) |
-| 11 | El instructor genera y modifica escenarios | N-08, N-09 | `session`: eventos del instructor |
+| 11 | El instructor genera y modifica escenarios | N-08, N-12, N-09 | `session`: eventos del instructor |
 | 12 | Registro y repetición | N-08 | `session`: repetir el registro da el mismo estado final que la sesión |
 
 ---
@@ -588,6 +611,7 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
 | A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |
 | A-7 | M-12 | Sectores, áreas restringidas y altitudes mínimas de vigilancia | M-01, M-04 y M-05 |
+| A-8 | N-18 | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
 
 ---
 

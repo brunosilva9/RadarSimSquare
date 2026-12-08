@@ -162,7 +162,8 @@ PixiJS cargado bajo demanda; la sesión corre en un Web Worker y manda solo lo o
 autorizado. Con ella se hizo la parte de pantalla de N-06. Límites de hoy:
 
 - La base no tiene antenas: la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
-  declarados mientras se usan. El tránsito es de demostración, separado 5 NM, hasta N-08.
+  declarados mientras se usan. El tránsito de demostración, separado 5 NM, queda como opción de
+  la preparación para revisar los símbolos; el del generador llegó con N-08.
 - El mapa dibuja los límites del TMA y las pistas cuando ATCsimS cargue el polígono y los umbrales
   (ATCsimS N-05 y N-13).
 
@@ -170,49 +171,6 @@ Criterios: las pruebas de la etiqueta están en verde. RNF-03 medido en Firefox 
 pistas, un mapa de 300 fixes y etiquetas (`npm run test:browser -w @atcsims-radar/scope`): 6 ms de
 mediana por dibujo al hacer zoom y desplazar, sin perder cuadros. Falta medirlo a mano en el
 portátil de 1366×768 y que un controlador verifique el criterio de CU-04.
-
-### N-08 · Modo individual jugable
-
-**Cubre.** CU-15 (piloto automático), CU-16 (básico), CU-17 (registro); §20.4; criterios 11 y 12
-de §10.
-
-**Contexto.** Es el primer entregable completo: un alumno controla un ejercicio en su navegador, sin
-pseudopiloto ni instructor y sin escribir en la base hasta el final (PLAN.md §2 y §3, hito H6).
-
-**Alcance.**
-
-1. Ruta `#/individual`: elegir el tránsito (generado con `generateTraffic`, abierto desde un enlace
-   o importado de `scenarios` si el usuario es instructor) y la semilla.
-2. Conversión de cada `Flight` en plan de vuelo y posición inicial; los vuelos que no se pueden
-   ubicar se listan con el motivo.
-3. Pausa, reanudación y velocidad ×1, ×2 y ×4.
-4. Al cerrar, `radarRuns` con escenario, base usada, semilla, versión del motor, eventos y resumen.
-5. Reproducir el registro desde el inicio, con el mismo estado final (base para M-08).
-6. Bloque de reglas de `radarRuns` (anexo B de PLAN.md) entregado al usuario.
-7. Idioma de la fraseología por ejercicio (REQUISITOS.md §19.1): N-07 dejó solo el del usuario,
-   guardado en el navegador.
-
-**Criterios de aceptación.**
-
-- Un ejercicio de 30 minutos con 12 aeronaves se juega de principio a fin sin escrituras intermedias.
-- Repetir el registro da el mismo estado final que la sesión (criterio 12).
-
-**Depende de.** N-05.
-
-**Avance.** El motor recibe la entrada de cada aeronave como evento `ENTER` en su paso, y una
-salida sube sola hasta su crucero (`targetAltFt`). `apps/radar/src/world/exercise.ts` convierte los
-vuelos del generador y de un escenario en aeronave, plan y paso de entrada: una llegada cruza el
-primer fix de su STAR a su hora y nivel, como en ATCsimS; una salida aparece en el punto del
-aeródromo. Los vuelos que no se pueden ubicar se listan con el motivo y lo supuesto queda
-declarado en cada vuelo. La preparación del ejercicio (`ExerciseSetup`) usa el generador de
-ATCsimS con `sampleFlights`, `separation` y `approaches` leídos de la base, filtra los
-procedimientos por la configuración elegida, muestra los vuelos que entran con sus supuestos y los
-que no con el motivo, y fija el idioma de la fraseología del ejercicio. La sesión corre a ×1, ×2 o
-×4 sin cambiar el paso del motor, con reloj UTC desde la hora de comienzo. Al terminar, el motor
-entrega el registro (`RunLog`), lo repite desde el comienzo y la pantalla de cierre muestra el
-resumen, si repite igual, y permite guardarlo en `radarRuns` o descargarlo (PLAN.md §5.4); el
-bloque de reglas del anexo B ya sigue ese documento. Faltan los escenarios (enlace e importación
-de `scenarios`) y la prueba del criterio de 30 minutos con 12 aeronaves.
 
 ### N-09 · Sesiones multipuesto por eventos
 
@@ -242,7 +200,7 @@ motor; solo viajan eventos (PLAN.md §5).
 
 - D-01 queda confirmada o se revisa según la latencia medida.
 
-**Depende de.** N-08; ATCsimS N-16.
+**Depende de.** ATCsimS N-16; N-12 para importar un ejercicio de ATCsimS.
 
 ### N-10 · Dependencias con avisos de seguridad
 
@@ -266,6 +224,37 @@ servidor. ATCsimS registró el mismo problema en ATCsimS N-17.
 - `npm audit` solo reporta la cadena de `@grpc/grpc-js` que trae `firebase`.
 
 **Depende de.** ATCsimS N-17, para mantener las mismas versiones mayores.
+
+### N-12 · Ejercicios de ATCsimS en el radar
+
+**Cubre.** CU-16 (básico); §18.1 (banco de ejercicios).
+
+**Contexto.** N-08 deja jugar el tránsito del generador de ATCsimS con la misma semilla, pero no
+los ejercicios que arma el instructor: el enlace o el archivo que reparte (`#/exercise?e=…`, con un
+`Scenario` ya calculado) y las recetas del banco `scenarios`, que solo leen los instructores.
+`fromScenario` (`apps/radar/src/world/exercise.ts`) ya convierte los vuelos de un `Scenario` en
+aeronaves del radar con su hora y nivel de entrada. Falta leerlos, y el formato del enlace y la
+receta están en la aplicación de ATCsimS, no en `core`: se pidieron en ATCsimS N-18.
+
+**Alcance.**
+
+1. Origen «Ejercicio de ATCsimS» en la preparación: pegar el enlace o cargar el archivo `.json`,
+   leídos con `decodePayload` y `parsePayload` de `core`.
+2. Si el usuario es instructor (rol de `users/{uid}`), elegir una receta de `scenarios` y calcularla
+   con `buildScenario` y la base cargada. El documento original nunca se modifica.
+3. La configuración, la pista, la hora de comienzo y los vuelos salen del ejercicio; los que no
+   entran se listan con el motivo, como con el generador.
+4. El registro de `radarRuns` guarda de dónde salió el ejercicio: el id de la receta o el
+   `Scenario` del enlace.
+5. Actualizar la versión fija de `@brunosilva9/atcsims-core`.
+
+**Criterios de aceptación.**
+
+- El enlace que abre un alumno en ATCsimS da en el radar el mismo tránsito, con las mismas horas de
+  entrada.
+- Un alumno no ve el banco; un instructor sí, y lo que elige no cambia en ATCsimS.
+
+**Depende de.** ATCsimS N-18.
 
 ---
 
