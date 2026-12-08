@@ -14,3 +14,7 @@ tools/terrain/raw/
 
 # Capturas de las pruebas del dibujo en el navegador: se miran, no se versionan.
 packages/*/test/__screenshots__/
+
+# Registros del emulador de Firestore (npm run test:emulator).
+firestore-debug.log
+firebase-debug.log

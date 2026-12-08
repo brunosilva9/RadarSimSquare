@@ -72,6 +72,7 @@ npm run build
 npm run test:firefox -w @atcsims-radar/session   # una vez antes: npx playwright install firefox
 npm run test:browser -w @atcsims-radar/scope     # dibujo del scope en Firefox
 npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker, en Firefox
+npm run test:emulator -w @atcsims-radar/app      # multipuesto en el emulador de Firestore (firebase-tools y Java)
 ```
 
 Los paquetes internos (`@atcsims-radar/*`) no se compilan: exportan su `src/index.ts`, que Vite
@@ -81,7 +82,8 @@ Antes de dar una tarea por terminada deben pasar `typecheck`, `test` y `build`: 
 pasos del workflow de CI. Un cambio en `sim`, `rdp` o `session` además pasa `test:firefox`: la
 prueba de referencia tiene que dar el mismo resumen en Node y en Firefox. Un cambio en el dibujo
 del scope (`packages/scope/src/render`) o en la sesión de la aplicación (`apps/radar/src/session`)
-pasa su `test:browser`.
+pasa su `test:browser`, y uno en `apps/radar/src/multi` pasa `test:emulator`, que usa un proyecto
+`demo-` y nunca la base real.
 
 ## Base de datos compartida
 

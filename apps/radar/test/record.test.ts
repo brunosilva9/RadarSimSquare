@@ -8,9 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { addEvent, advanceTo, openSession, replay, runLog, runSummary, stateHash, type RunLog } from '@atcsims-radar/session';
 
 import { AIRCRAFT_TYPES, CATEGORY_PERFORMANCE, PERFORMANCE } from '../../../packages/sim/test/fixtures.js';
+import { gunzipJson, gzipJson } from '../src/lib/gzip.js';
 import {
-  gunzipJson,
-  gzipJson,
   runDocument,
   runFile,
   runFileName,

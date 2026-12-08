@@ -3,8 +3,8 @@
  * principio a fin sin escrituras intermedias, y su registro repite igual.
  *
  * El motor corre aquí como en el Web Worker (`openSession`, eventos, `advanceTo`). Que nada se
- * escriba mientras se juega se comprueba en el código: la única escritura en la base de toda la
- * aplicación es la del registro, y la pide el alumno al terminar.
+ * escriba mientras se juega se comprueba en el código: fuera de la multipuesto, la única escritura
+ * en la base es la del registro, y la pide el alumno al terminar.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -84,12 +84,17 @@ describe('ejercicio completo (criterio de N-08)', () => {
     expect(replay(log).matches).toBe(true);
   }, 60_000);
 
-  it('la única escritura en la base es la del registro, al terminar', () => {
+  it('en el modo individual, la única escritura en la base es la del registro, al terminar', () => {
     const root = join(import.meta.dirname, '../src');
     const writers = sourceFiles(root)
       .filter((path) => /\b(addDoc|setDoc|updateDoc|deleteDoc|writeBatch|runTransaction)\b/.test(readFileSync(path, 'utf8')))
-      .map((path) => relative(root, path).replace(/\\/g, '/'));
-    expect(writers).toEqual(['state/runs.ts']);
+      .map((path) => relative(root, path).replace(/\\/g, '/'))
+      .sort();
+    // La multipuesto escribe sus eventos (N-09); el modo individual no la usa.
+    expect(writers).toEqual(['multi/firestore.ts', 'state/runs.ts']);
+    for (const file of ['routes/Individual.tsx', 'session/worker.ts', 'session/client.ts']) {
+      expect(readFileSync(join(root, file), 'utf8')).not.toMatch(/from '\.\.\/multi\//);
+    }
     // Y solo la pantalla de cierre la llama, a través de la ruta.
     const callers = sourceFiles(root)
       .filter((path) => /\bsaveRun\(/.test(readFileSync(path, 'utf8')))

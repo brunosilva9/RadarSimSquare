@@ -461,9 +461,10 @@ controlar y cerrar.
 | Documento | Contenido | Escribe | Cuándo |
 |---|---|---|---|
 | `radarSessions/{id}` | Anfitrión, participantes y su puesto, semilla, `dtMs`, versión del motor, reloj (paso de referencia, hora del servidor de referencia, velocidad, en pausa) | Anfitrión; cada participante solo para sumarse | Al abrir, al sumarse alguien, al pausar o cambiar la velocidad |
-| `radarSessions/{id}/world/base` | Porción de la base usada, comprimida con lz-string | Anfitrión | Al abrir |
-| `radarSessions/{id}/events/{paso-uid-n}` | `paso`, `seq`, `kind`, `payload`, `authorUid`, `role` | Cada participante, solo los suyos | Cada instrucción o acción |
-| `radarSessions/{id}/snapshots/{paso}` | Estado completo comprimido y su hash | Anfitrión | Cada 60 s |
+| `radarSessions/{id}/world/base` | Porción de la base usada y las entradas de la preparación, en gzip como `Bytes` | Anfitrión | Al abrir |
+| `radarSessions/{id}/pings/{uid}` | Hora del servidor, para medir el desfase del reloj | Cada participante, solo el suyo | Al sumarse, tres veces |
+| `radarSessions/{id}/events/{paso-uid-n}` | `step`, `seq`, `kind`, `payload`, `authorUid`, `role` | Cada participante, solo los suyos | Cada instrucción o acción |
+| `radarSessions/{id}/snapshots/{paso}` | Estado completo en gzip como `Bytes`, y su hash | Anfitrión | Cada 60 s |
 | `radarRuns/{id}` | Escenario, base usada, semilla, versión del motor, eventos y resumen calculado | Quien cierra | Al cerrar |
 
 ### 5.2. Presupuesto de escrituras
@@ -507,6 +508,11 @@ sin red: quien los usa publica los eventos y los cambios del reloj y entrega los
 - El desfase con el servidor se toma de la medición con menos demora (error de a lo sumo la mitad
   de esa demora).
 - El modo individual usa el mismo reloj, con la hora del equipo y sin margen.
+- Los documentos y su lectura y escritura están en `apps/radar/src/multi` y se prueban contra el
+  emulador de Firestore (`test:emulator`, proyecto `demo-radarsim`). La base usada y los
+  *snapshots* van en gzip como `Bytes`, igual que el registro de `radarRuns`, en lugar de lz-string.
+  Las entradas de la preparación viajan con la base y no como eventos: no son de nadie y ahorran
+  una escritura por aeronave.
 
 ### 5.4. Repetición
 
@@ -657,7 +663,7 @@ descargar el registro.
       allow create: if isInstructor() && request.resource.data.hostUid == request.auth.uid;
       // El anfitrión cambia el reloj y los participantes; los demás solo pueden sumarse ellos mismos.
       allow update: if request.auth.uid == resource.data.hostUid
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants'])
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt'])
             && request.resource.data.participants.diff(resource.data.participants)
                  .affectedKeys().hasOnly([request.auth.uid])
             && request.resource.data.participants[request.auth.uid] in ['alumno', 'pseudopiloto']
@@ -673,8 +679,15 @@ descargar el registro.
         allow read: if isParticipant(sessionId);
         allow create: if isParticipant(sessionId)
           && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['step', 'seq', 'kind', 'payload', 'authorUid', 'role']);
+          && request.resource.data.role == radarSession(sessionId).participants[request.auth.uid]
+          && request.resource.data.keys().hasOnly(['step', 'seq', 'kind', 'payload', 'authorUid', 'role', 'updatedAt']);
         allow update, delete: if false;
+      }
+      // Cada puesto mide el desfase de su reloj escribiendo la hora del servidor en su documento (§5.3).
+      match /pings/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if request.auth != null && request.auth.uid == uid && isParticipant(sessionId)
+          && request.resource.data.at == request.time;
       }
       match /snapshots/{snapshotId} {
         allow read: if isParticipant(sessionId);

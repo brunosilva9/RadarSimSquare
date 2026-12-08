@@ -73,12 +73,17 @@ npm run build        # build de producción en apps/radar/dist
 npm run test:firefox -w @atcsims-radar/session   # prueba de referencia del motor en Firefox
 npm run test:browser -w @atcsims-radar/scope     # dibujo del scope y su tiempo por cuadro
 npm run test:browser -w @atcsims-radar/app       # sesión en el Web Worker
+npm run test:emulator -w @atcsims-radar/app      # multipuesto contra el emulador de Firestore
 ```
 
 `typecheck`, `test` y `build` son los mismos pasos del workflow de CI. Las pruebas en Firefox no
 corren en CI: se ejecutan antes de cambiar el motor o el dibujo y necesitan una vez
 `npx playwright install firefox`. La del scope deja una captura en
 `packages/scope/test/__screenshots__/` para revisarla a ojo.
+
+`test:emulator` tampoco corre en CI: necesita firebase-tools (`npm install -g firebase-tools`) y
+Java. Levanta el emulador de Firestore con el proyecto `demo-radarsim`, que nunca toca la base
+real.
 
 ## Estructura
 

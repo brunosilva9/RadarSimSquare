@@ -14,6 +14,7 @@ import type { Configuration, GeneratorRequest, UtcMinutes } from '@brunosilva9/a
 import type { Language } from '@atcsims-radar/comms';
 import type { RunLog, RunSummary } from '@atcsims-radar/session';
 
+import { gzipJson } from '../lib/gzip.js';
 import type { ReplayCheck } from '../session/protocol.js';
 import type { ExerciseDefinition, ExerciseSource } from '../world/definition.js';
 
@@ -114,18 +115,6 @@ export function runFileName(file: RunFile, now: Date): string {
   const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
   const seed = file.scenario.kind === 'DEMO' ? 'demo' : file.scenario.request.seed.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'semilla';
   return `radar-${date}-${seed}.json`;
-}
-
-export async function gzipJson(value: unknown): Promise<{ readonly data: Uint8Array; readonly size: number }> {
-  const json = new TextEncoder().encode(JSON.stringify(value));
-  const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
-  return { data: new Uint8Array(await new Response(stream).arrayBuffer()), size: json.byteLength };
-}
-
-export async function gunzipJson<T>(data: Uint8Array): Promise<T> {
-  // La copia tiene su propio ArrayBuffer, como pide Blob (lo que viene de Firestore puede compartirlo).
-  const stream = new Blob([new Uint8Array(data)]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return JSON.parse(await new Response(stream).text()) as T;
 }
 
 export async function runDocument(file: RunFile, uid: string, nowMs: number): Promise<RunDocument> {
