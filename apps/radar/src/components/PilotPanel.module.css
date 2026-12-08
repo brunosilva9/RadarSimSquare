@@ -85,9 +85,11 @@
   font-size: 12px;
 }
 
+/* A la derecha también cuando una instrucción larga los baja a otra línea: siempre en la misma columna. */
 .actions {
   display: flex;
   gap: 4px;
+  margin-left: auto;
 }
 
 .accept,
