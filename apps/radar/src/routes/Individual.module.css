@@ -109,6 +109,25 @@
   background: var(--bg);
 }
 
+/* Confirmar el cierre: una pregunta, no un aviso; con el acento de la acción. */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 6px 14px 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.confirmActions {
+  display: flex;
+  gap: 6px;
+}
+
 /* Dato ausente o supuesto: ámbar, no rojo. No es un fallo de la aplicación. */
 .notice {
   display: flex;

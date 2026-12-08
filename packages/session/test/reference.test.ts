@@ -12,8 +12,18 @@ import { rdpConfig } from '@atcsims-radar/rdp';
 import { describe, expect, it } from 'vitest';
 import { scenarioPlans, SSR_BLOCKS } from '../../fdp/test/harness.js';
 import { farMssr, mssr, psr } from '../../rdp/test/harness.js';
-import { scenario, testBase } from '../../sim/test/fixtures.js';
-import { addEvent, advanceTo, createSession, initialState, stateHash, type SessionEvent, type World } from '../src/index.js';
+import { scenario, scenarioSpecs, testBase } from '../../sim/test/fixtures.js';
+import {
+  addEvent,
+  advanceTo,
+  createSession,
+  ENGINE_VERSION,
+  initialState,
+  openSession,
+  stateHash,
+  type SessionEvent,
+  type World,
+} from '../src/index.js';
 
 const REFERENCE_HASH = '7a756c29';
 
@@ -44,6 +54,22 @@ describe('prueba de referencia', () => {
     advanceTo(session, 2400);
     expect(session.state.rdp.tracks.filter((t) => t.status !== 'TENTATIVE').length).toBeGreaterThanOrEqual(12);
     expect(session.state.fdp.plans.filter((p) => p.trackId !== null).length).toBeGreaterThanOrEqual(10);
+    expect(stateHash(session.state)).toBe(REFERENCE_HASH);
+  });
+
+  it('la versión del motor de los registros lleva este resumen', () => {
+    // Si el resumen cambia, cambia la versión: un registro viejo puede no repetir igual (N-08).
+    expect(ENGINE_VERSION).toBe(`ref-${REFERENCE_HASH}`);
+    const session = openSession({
+      base,
+      sensors: [psr(), mssr(), farMssr()],
+      fdp: world.fdp,
+      seed: 20261208,
+      aircraft: scenarioSpecs(12),
+      plans: scenarioPlans(scenario(base, 12)),
+    });
+    for (const event of EVENTS) addEvent(session, event);
+    advanceTo(session, 2400);
     expect(stateHash(session.state)).toBe(REFERENCE_HASH);
   });
 });

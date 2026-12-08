@@ -302,6 +302,11 @@ export const es = {
     resume: 'Reanudar',
     restart: 'Reiniciar',
     newExercise: 'Nuevo ejercicio',
+    finish: 'Terminar',
+    finishConfirm: '¿Terminar el ejercicio? Lo simulado hasta ahora queda como el ejercicio.',
+    finishYes: 'Sí, terminar',
+    finishNo: 'Seguir',
+    closing: 'Cerrando…',
     speed: 'Velocidad de la simulación',
     speedValue: '×{{speed}}',
     notices: {
@@ -331,6 +336,42 @@ export const es = {
       NO_SSR_CODES: 'No quedan códigos SSR libres en la base (colección ssrBlocks) para el tránsito de demostración.',
       NO_AIRCRAFT_TYPES: 'La base no tiene tipos de aeronave para el tránsito de demostración.',
       engineStopped: 'El motor se detuvo:',
+    },
+  },
+  run: {
+    eyebrow: 'Individual · ejercicio terminado',
+    title: 'Ejercicio terminado',
+    scenario: {
+      GENERATED: 'Configuración {{configuration}}, semilla «{{seed}}», de {{from}} a {{to}} UTC.',
+      DEMO: 'Tránsito de demostración, {{count}} llegadas.',
+    },
+    summaryLabel: 'Resumen del ejercicio',
+    fields: {
+      duration: 'Duración',
+      aircraft: 'Aeronaves',
+      instructions: 'Instrucciones',
+      readbacks: 'Colacionadas',
+      unable: 'No cumplidas',
+      tracksDropped: 'Pistas perdidas',
+    },
+    notYet: 'Las alertas de las redes de seguridad, las pérdidas de separación y las transferencias se sumarán al resumen cuando existan en el simulador.',
+    replayOk: 'El registro se repitió desde el comienzo y llega al mismo estado final (resumen {{hash}}).',
+    replayBad:
+      'El registro no llega al mismo estado al repetirlo (resumen {{hash}}, se esperaba {{expected}}). Es una falla del simulador: guárdelo o descárguelo igual, sirve para encontrarla.',
+    positions:
+      'El registro guarda la base usada, los sensores, la semilla, las aeronaves de partida y cada instrucción con su hora. Las posiciones no se guardan: se recalculan al repetir.',
+    save: 'Guardar en la base',
+    saving: 'Guardando…',
+    saved: 'Guardado en radarRuns con el id {{id}}.',
+    download: 'Descargar registro',
+    repeat: 'Repetir el mismo ejercicio',
+    newExercise: 'Nuevo ejercicio',
+    errors: {
+      TOO_LARGE: 'El registro comprimido pasa del tamaño máximo de un documento de la base. Descárguelo: el archivo tiene lo mismo.',
+      PERMISSION_DENIED:
+        'La base rechazó el registro: todavía no están aplicadas las reglas de radarRuns en la consola de Firebase (anexo B del plan). Mientras tanto, descárguelo.',
+      OFFLINE: 'No hay conexión con la base. Inténtelo de nuevo o descargue el registro.',
+      GENERIC: 'No se pudo guardar el registro. Inténtelo de nuevo o descárguelo.',
     },
   },
   panel: {

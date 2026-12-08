@@ -147,6 +147,12 @@ export function spec(overrides: Partial<AircraftSpec> & Pick<AircraftSpec, 'id'>
  */
 export function scenario(base: SimBase, count: number, seed = 20261208): SimState {
   const state = createSimState(seed);
+  for (const aircraft of scenarioSpecs(count)) addAircraft(base, state, aircraft);
+  return state;
+}
+
+/** Las aeronaves de `scenario`, como especificaciones: lo que guarda el registro de una corrida. */
+export function scenarioSpecs(count: number): AircraftSpec[] {
   const routes: readonly (readonly string[])[] = [
     ['NORTH', 'NORTHEAST', 'EAST'],
     ['EAST', 'SOUTH'],
@@ -155,12 +161,11 @@ export function scenario(base: SimBase, count: number, seed = 20261208): SimStat
     [],
   ];
   const types = ['A320', 'TPRP', 'PSTN', 'UNCL', 'B738'];
+  const specs: AircraftSpec[] = [];
   for (let i = 0; i < count; i++) {
     const angle = (360 / count) * i;
     const radius = 25 + (i % 4) * 5;
-    addAircraft(
-      base,
-      state,
+    specs.push(
       spec({
         id: `AC${String(i).padStart(2, '0')}`,
         icaoType: types[i % types.length] as string,
@@ -175,5 +180,5 @@ export function scenario(base: SimBase, count: number, seed = 20261208): SimStat
       }),
     );
   }
-  return state;
+  return specs;
 }

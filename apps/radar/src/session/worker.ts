@@ -7,10 +7,9 @@
  * se pone al día simulando sin mandar cuadros intermedios.
  */
 
-import { rdpConfig } from '@atcsims-radar/rdp';
 import { buildFrame } from '@atcsims-radar/scope';
-import { addEvent, advanceTo, createSession, initialState, type Session } from '@atcsims-radar/session';
-import { addAircraft, createSimState, DT_S } from '@atcsims-radar/sim';
+import { addEvent, advanceTo, openSession, replay, runLog, runSummary, type Session, type SessionSetup } from '@atcsims-radar/session';
+import { DT_S } from '@atcsims-radar/sim';
 
 import type { FromWorker, Speed, StartMessage, ToWorker } from './protocol.js';
 import { collectReplies, createRadio, transmit, type RadioState } from './radio.js';
@@ -27,6 +26,9 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 
 let session: Session | null = null;
+let setup: SessionSetup | null = null;
+/** Cerrado, el motor ya no avanza ni recibe instrucciones. */
+let closed = false;
 let radio: RadioState = createRadio();
 let paused = false;
 let speed: Speed = 1;
@@ -46,7 +48,7 @@ function sendFrame(): void {
 }
 
 function tick(): void {
-  if (session === null || paused) return;
+  if (session === null || paused || closed) return;
   const target = anchorStep + Math.floor(((performance.now() - anchorMs) / 1000 / DT_S) * speed);
   if (target <= session.state.sim.step) return;
   try {
@@ -74,12 +76,11 @@ function stop(): void {
 
 function start(message: StartMessage): void {
   stop();
-  const world = { base: message.base, rdp: rdpConfig(message.sensors), fdp: message.fdp };
-  const sim = createSimState(message.seed);
-  for (const spec of message.aircraft) addAircraft(world.base, sim, spec);
-  session = createSession(world, initialState(world, sim, message.plans));
+  setup = message.setup;
+  session = openSession(setup);
   for (const entry of message.entries) addEvent(session, entry);
   radio = createRadio();
+  closed = false;
   paused = false;
   speed = 1;
   anchorStep = session.state.sim.step;
@@ -88,10 +89,26 @@ function start(message: StartMessage): void {
   timer = setInterval(tick, TICK_MS);
 }
 
+/**
+ * Termina donde está: lo simulado hasta ahora es el ejercicio. Antes de entregar el registro lo
+ * repite desde el comienzo, como lo hará quien lo abra después.
+ */
+function close(): void {
+  if (session === null || setup === null || closed) return;
+  tick();
+  stop();
+  closed = true;
+  const log = runLog(setup, session);
+  const check = replay(log);
+  post({ type: 'CLOSED', log, summary: runSummary(session), replay: { matches: check.matches, hash: check.hash } });
+}
+
 scope.onmessage = (event) => {
   const message = event.data;
   try {
     if (message.type === 'START') start(message);
+    else if (message.type === 'CLOSE') close();
+    else if (closed) return;
     else if (message.type === 'TRANSMIT') {
       if (session !== null && !transmit(session, radio, message)) post({ type: 'NO_REPLY', transmissionId: message.transmissionId });
     } else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {

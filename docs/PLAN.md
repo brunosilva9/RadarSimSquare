@@ -482,6 +482,23 @@ con una versión anterior del motor puede no reproducirse igual. Por eso el resu
 (alertas, pérdidas de separación, transferencias) se guarda al cerrar, y la repetición avisa cuando
 la versión no coincide.
 
+**Cómo quedó en N-08.** `packages/session/src/run.ts` define el registro (`RunLog`): la preparación
+de la sesión (`SessionSetup`: base del motor, sensores, configuración del FDP, semilla, aeronaves
+iniciales y planes), todos los eventos, el paso del cierre y el resumen del estado final.
+`ENGINE_VERSION` lleva el resumen de la prueba de referencia, que obliga a cambiarla cuando cambia
+el comportamiento del motor. Al terminar, el worker repite el registro desde el comienzo antes de
+entregarlo, y la pantalla de cierre dice si llega al mismo estado.
+
+- **Guardar es una acción del alumno**, con un botón en la pantalla de cierre: un ejercicio de
+  prueba no deja un documento en `radarRuns`. El mismo contenido se puede descargar como JSON.
+- **El documento** lleva en campos lo que sirve para listar (escenario, resumen, versión del motor,
+  resúmenes del estado, quién cerró) y el registro en gzip como `Bytes`: así queda lejos del límite
+  de 1 MiB y la base no indexa cada campo de la base usada.
+- **Posiciones.** Las únicas que contiene el registro son las de partida de cada aeronave (y la de
+  entrada de las que entran después), que son parte del escenario. Las de la corrida no se guardan.
+- **Resumen.** Duración, aeronaves, instrucciones, colaciones, instrucciones no cumplidas y pistas
+  perdidas. Las alertas y las transferencias se suman con M-03 y M-01.
+
 ---
 
 ## 6. Pruebas
@@ -576,8 +593,10 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 
 ## Anexo B · Borrador de reglas para `firestore.rules` de ATCsimS
 
-Borrador para ajustar en N-09 y probar con el emulador antes de publicarlo. Reutiliza `isAdmin()`
-e `isInstructor()`, que ya existen.
+Borrador para ajustar en N-09 y probar con el emulador antes de publicarlo (ATCsimS N-16). Reutiliza
+`isAdmin()` e `isInstructor()`, que ya existen. El bloque de `radarRuns` ya sigue el documento que
+escribe N-08; hasta que se publique, la base rechaza el guardado y la pantalla de cierre ofrece
+descargar el registro.
 
 ```
     function isPseudopilot() {
@@ -630,9 +649,17 @@ e `isInstructor()`, que ya existen.
       }
     }
 
+    // Registro de un ejercicio terminado (N-08, §5.4). Un registro no se corrige: se repite.
     match /radarRuns/{runId} {
-      allow read: if isInstructor() || request.auth.uid in resource.data.studentUids;
-      allow create: if request.auth != null && request.resource.data.closedBy == request.auth.uid;
+      allow read: if isInstructor()
+        || (request.auth != null && request.auth.uid in resource.data.studentUids);
+      allow create: if request.auth != null
+        && request.resource.data.closedBy == request.auth.uid
+        && (request.auth.uid in request.resource.data.studentUids || isInstructor())
+        && request.resource.data.log is bytes
+        && request.resource.data.keys().hasOnly(['schema', 'mode', 'scenario', 'startTime', 'language',
+             'summary', 'replayMatches', 'engineVersion', 'finalStep', 'finalHash', 'closedBy',
+             'studentUids', 'log', 'logBytes', 'createdAt', 'updatedAt']);
       allow update, delete: if false;
     }
 ```

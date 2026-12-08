@@ -298,6 +298,11 @@ export const en: Messages = {
     resume: 'Resume',
     restart: 'Restart',
     newExercise: 'New exercise',
+    finish: 'Finish',
+    finishConfirm: 'Finish the exercise? What has been simulated so far becomes the exercise.',
+    finishYes: 'Yes, finish',
+    finishNo: 'Continue',
+    closing: 'Closing…',
     speed: 'Simulation speed',
     speedValue: '×{{speed}}',
     notices: {
@@ -327,6 +332,42 @@ export const en: Messages = {
       NO_SSR_CODES: 'There are no free SSR codes in the database (ssrBlocks collection) for the demonstration traffic.',
       NO_AIRCRAFT_TYPES: 'The database has no aircraft types for the demonstration traffic.',
       engineStopped: 'The engine stopped:',
+    },
+  },
+  run: {
+    eyebrow: 'Individual · exercise finished',
+    title: 'Exercise finished',
+    scenario: {
+      GENERATED: '{{configuration}} configuration, seed “{{seed}}”, from {{from}} to {{to}} UTC.',
+      DEMO: 'Demonstration traffic, {{count}} arrivals.',
+    },
+    summaryLabel: 'Exercise summary',
+    fields: {
+      duration: 'Duration',
+      aircraft: 'Aircraft',
+      instructions: 'Instructions',
+      readbacks: 'Read back',
+      unable: 'Unable',
+      tracksDropped: 'Tracks dropped',
+    },
+    notYet: 'Safety net alerts, separation losses and transfers will be added to the summary once the simulator has them.',
+    replayOk: 'The log was replayed from the start and reaches the same final state (digest {{hash}}).',
+    replayBad:
+      'The log does not reach the same state when replayed (digest {{hash}}, expected {{expected}}). This is a simulator fault: save or download it anyway, it helps to find it.',
+    positions:
+      'The log keeps the database used, the sensors, the seed, the starting aircraft and every instruction with its time. Positions are not saved: they are recomputed on replay.',
+    save: 'Save to the database',
+    saving: 'Saving…',
+    saved: 'Saved to radarRuns with id {{id}}.',
+    download: 'Download log',
+    repeat: 'Repeat the same exercise',
+    newExercise: 'New exercise',
+    errors: {
+      TOO_LARGE: 'The compressed log exceeds the maximum size of a database document. Download it: the file holds the same.',
+      PERMISSION_DENIED:
+        'The database rejected the log: the radarRuns rules are not applied in the Firebase console yet (appendix B of the plan). Meanwhile, download it.',
+      OFFLINE: 'No connection to the database. Try again or download the log.',
+      GENERIC: 'The log could not be saved. Try again or download it.',
     },
   },
   panel: {

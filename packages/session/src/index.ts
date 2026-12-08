@@ -9,4 +9,5 @@
  * Corre `sim` (N-03), `rdp` (N-04) y `fdp` (N-06); la multipuesto llega en N-09.
  */
 
+export * from './run.js';
 export * from './session.js';

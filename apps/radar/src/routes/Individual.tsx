@@ -5,6 +5,7 @@
  * se controla. La sesión corre en un Web Worker y la pantalla recibe solo lo observado y lo
  * autorizado (PLAN.md §4.9). Las instrucciones salen por la
  * línea de órdenes o por el menú de cada campo de la etiqueta, y el piloto colaciona con voz (N-07).
+ * Al terminar, el motor entrega el registro y la pantalla de cierre ofrece guardarlo (N-08).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,13 +22,17 @@ import { storedPhraseology } from '../comms/preferences.js';
 import { CommsPanel } from '../components/CommsPanel.js';
 import { ExerciseSetup } from '../components/ExerciseSetup.js';
 import { LabelMenu } from '../components/LabelMenu.js';
+import { RunClosing } from '../components/RunClosing.js';
 import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
 import { ScopeView } from '../components/ScopeView.js';
 import { TrackPanel } from '../components/TrackPanel.js';
 import type { NavBase } from '../navdata/types.js';
+import { SaveRunFailure, type ClosedRun } from '../runs/record.js';
 import { startSession, type SessionClient } from '../session/client.js';
 import { SPEEDS, type Speed, type TransmitMessage } from '../session/protocol.js';
+import { useAuthStore } from '../state/auth.js';
 import { useNavdataStore } from '../state/navdata.js';
+import { saveRun } from '../state/runs.js';
 import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
 import { exerciseClock, type ExerciseDefinition } from '../world/definition.js';
 import {
@@ -59,10 +64,32 @@ export function Individual() {
   return <IndividualSession nav={nav} world={outcome.world} />;
 }
 
-/** Preparar y controlar se alternan: «Nuevo ejercicio» vuelve a la preparación con lo último elegido. */
+/**
+ * Preparar, controlar y cerrar se alternan: «Nuevo ejercicio» vuelve a la preparación con lo último
+ * elegido, y «Repetir» vuelve a correr el mismo ejercicio desde el comienzo.
+ */
 function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) {
+  const uid = useAuthStore((s) => s.user?.uid ?? null);
   const [definition, setDefinition] = useState<ExerciseDefinition | null>(null);
   const [previous, setPrevious] = useState<ExerciseDefinition | null>(null);
+  const [closed, setClosed] = useState<ClosedRun | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  if (closed !== null) {
+    return (
+      <RunClosing
+        run={closed}
+        onSave={(file) => (uid === null ? Promise.reject(new SaveRunFailure('GENERIC')) : saveRun(file, uid))}
+        onRepeat={() => {
+          setClosed(null);
+          setAttempt((a) => a + 1);
+        }}
+        onNewExercise={() => {
+          setClosed(null);
+          setDefinition(null);
+        }}
+      />
+    );
+  }
   if (definition === null) {
     return (
       <ExerciseSetup
@@ -77,7 +104,16 @@ function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) 
       />
     );
   }
-  return <IndividualView nav={nav} world={world} definition={definition} onNewExercise={() => setDefinition(null)} />;
+  return (
+    <IndividualView
+      key={attempt}
+      nav={nav}
+      world={world}
+      definition={definition}
+      onNewExercise={() => setDefinition(null)}
+      onClosed={setClosed}
+    />
+  );
 }
 
 /** El menú abierto sobre la etiqueta: de qué pista, en qué pestaña y junto a qué campo. */
@@ -93,9 +129,13 @@ interface IndividualViewProps {
   readonly world: RadarWorld;
   readonly definition: ExerciseDefinition;
   readonly onNewExercise: () => void;
+  readonly onClosed: (run: ClosedRun) => void;
 }
 
-function IndividualView({ nav, world, definition, onNewExercise }: IndividualViewProps) {
+/** Terminar pide confirmación: lo simulado hasta ese momento queda como el ejercicio. */
+type Finishing = 'NO' | 'CONFIRM' | 'CLOSING';
+
+function IndividualView({ nav, world, definition, onNewExercise, onClosed }: IndividualViewProps) {
   const { t } = useTranslation();
   const [useTestSensors, setUseTestSensors] = useState(false);
   const [run, setRun] = useState(0);
@@ -108,6 +148,9 @@ function IndividualView({ nav, world, definition, onNewExercise }: IndividualVie
   const [measureMode, setMeasureMode] = useState(false);
   const [range, setRange] = useState(INITIAL_RANGE_NM);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const [finishing, setFinishing] = useState<Finishing>('NO');
+  const onClosedRef = useRef(onClosed);
+  onClosedRef.current = onClosed;
   const menuCount = useRef(0);
   const controllerRef = useRef<ScopeController | null>(null);
   const clientRef = useRef<SessionClient | null>(null);
@@ -131,19 +174,15 @@ function IndividualView({ nav, world, definition, onNewExercise }: IndividualVie
     setSpeed(1);
     setSelected(null);
     setMenu(null);
+    setFinishing('NO');
     radioRef.current.reset();
     // La fraseología es la del ejercicio; el controlador puede cambiarla después en el panel.
     radioRef.current.setLanguage(definition.language);
     if (sensors.length === 0) return;
     const client = startSession(
       {
-        base: world.base,
-        sensors,
-        fdp: world.fdp,
-        seed: definition.seed,
-        aircraft: definition.aircraft,
+        setup: { base: world.base, sensors, fdp: world.fdp, seed: definition.seed, aircraft: definition.aircraft, plans: definition.plans },
         entries: definition.entries,
-        plans: definition.plans,
       },
       {
         onMessage: (message) => {
@@ -153,7 +192,9 @@ function IndividualView({ nav, world, definition, onNewExercise }: IndividualVie
             setSpeed(message.speed);
           } else if (message.type === 'REPLY') radioRef.current.onReply(message);
           else if (message.type === 'NO_REPLY') radioRef.current.onNoReply(message.transmissionId);
-          else setEngineError(message.message);
+          else if (message.type === 'CLOSED') {
+            onClosedRef.current({ definition, log: message.log, summary: message.summary, replay: message.replay });
+          } else setEngineError(message.message);
         },
       },
     );
@@ -288,8 +329,38 @@ function IndividualView({ nav, world, definition, onNewExercise }: IndividualVie
           <button type="button" className={styles.button} onClick={onNewExercise}>
             {t('individual.newExercise')}
           </button>
+          <button
+            type="button"
+            className={styles.button}
+            disabled={!running || finishing !== 'NO'}
+            onClick={() => setFinishing('CONFIRM')}
+          >
+            {finishing === 'CLOSING' ? t('individual.closing') : t('individual.finish')}
+          </button>
         </div>
       </div>
+
+      {finishing === 'CONFIRM' ? (
+        <div className={styles.confirm} role="group" aria-label={t('individual.finish')}>
+          <span>{t('individual.finishConfirm')}</span>
+          <span className={styles.confirmActions}>
+            <button
+              type="button"
+              className={styles.buttonActive}
+              autoFocus
+              onClick={() => {
+                setFinishing('CLOSING');
+                clientRef.current?.close();
+              }}
+            >
+              {t('individual.finishYes')}
+            </button>
+            <button type="button" className={styles.button} onClick={() => setFinishing('NO')}>
+              {t('individual.finishNo')}
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       <ul className={styles.notices}>
         {notices.map((n) => (

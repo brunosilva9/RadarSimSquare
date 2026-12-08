@@ -5,22 +5,16 @@
  * de las aeronaves (AGENTS.md, tres verdades separadas). Todo es JSON plano, para `postMessage`.
  */
 
-import type { FdpConfig, PlanInput } from '@atcsims-radar/fdp';
-import type { SensorConfig } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
-import type { AircraftSpec, EnterEvent, InstructionProblem, RadarInstruction, SimBase } from '@atcsims-radar/sim';
+import type { RunLog, RunSummary, SessionSetup } from '@atcsims-radar/session';
+import type { EnterEvent, InstructionProblem, RadarInstruction } from '@atcsims-radar/sim';
 
 export interface StartMessage {
   readonly type: 'START';
-  readonly base: SimBase;
-  readonly sensors: readonly SensorConfig[];
-  readonly fdp: FdpConfig;
-  readonly seed: number;
-  /** Las que están desde el comienzo. */
-  readonly aircraft: readonly AircraftSpec[];
+  /** Lo que va al registro tal cual: base, sensores, semilla, aeronaves iniciales y planes. */
+  readonly setup: SessionSetup;
   /** Las que entran después, cada una en su paso (N-08). */
   readonly entries: readonly EnterEvent[];
-  readonly plans: readonly PlanInput[];
 }
 
 /** Cuántos segundos simulados por segundo real (N-08). Cambia cuántos pasos se simulan, no su tamaño. */
@@ -43,7 +37,9 @@ export type ToWorker =
   | StartMessage
   | { readonly type: 'PAUSE'; readonly paused: boolean }
   | { readonly type: 'SPEED'; readonly speed: Speed }
-  | TransmitMessage;
+  | TransmitMessage
+  /** Termina el ejercicio: el motor se detiene y devuelve el registro (N-08). */
+  | { readonly type: 'CLOSE' };
 
 /** Lo que el piloto contestó a una instrucción de la transmisión. */
 export interface PilotAnswer {
@@ -64,4 +60,21 @@ export type FromWorker =
   | ReplyMessage
   /** Ninguna aeronave tiene ese indicativo: nadie contesta. */
   | { readonly type: 'NO_REPLY'; readonly transmissionId: string }
+  | ClosedMessage
   | { readonly type: 'ERROR'; readonly message: string };
+
+/**
+ * El ejercicio terminado. El registro ya se repitió desde el comienzo dentro del worker, para que
+ * quien lo guarda sepa que repite igual (criterio 12).
+ */
+export interface ClosedMessage {
+  readonly type: 'CLOSED';
+  readonly log: RunLog;
+  readonly summary: RunSummary;
+  readonly replay: ReplayCheck;
+}
+
+export interface ReplayCheck {
+  readonly matches: boolean;
+  readonly hash: string;
+}

@@ -208,8 +208,11 @@ declarado en cada vuelo. La preparación del ejercicio (`ExerciseSetup`) usa el 
 ATCsimS con `sampleFlights`, `separation` y `approaches` leídos de la base, filtra los
 procedimientos por la configuración elegida, muestra los vuelos que entran con sus supuestos y los
 que no con el motivo, y fija el idioma de la fraseología del ejercicio. La sesión corre a ×1, ×2 o
-×4 sin cambiar el paso del motor, con reloj UTC desde la hora de comienzo. Faltan el registro en
-`radarRuns`, su reproducción, el bloque de reglas y los escenarios (enlace e importación).
+×4 sin cambiar el paso del motor, con reloj UTC desde la hora de comienzo. Al terminar, el motor
+entrega el registro (`RunLog`), lo repite desde el comienzo y la pantalla de cierre muestra el
+resumen, si repite igual, y permite guardarlo en `radarRuns` o descargarlo (PLAN.md §5.4); el
+bloque de reglas del anexo B ya sigue ese documento. Faltan los escenarios (enlace e importación
+de `scenarios`) y la prueba del criterio de 30 minutos con 12 aeronaves.
 
 ### N-09 · Sesiones multipuesto por eventos
 
