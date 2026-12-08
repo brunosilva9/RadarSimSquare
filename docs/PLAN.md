@@ -498,6 +498,16 @@ acciones del pseudopiloto desaparecen y nada se escribe hasta el registro final.
 - **Versión distinta:** si la versión del motor del puesto no coincide con la de la sesión, el
   puesto no entra y pide recargar.
 
+**Cómo va en N-09.** El reloj y el puesto están en `packages/session` (`clock.ts` y `station.ts`),
+sin red: quien los usa publica los eventos y los cambios del reloj y entrega los que llegan.
+
+- El reloj es un ancla (paso y hora del servidor), la velocidad y la pausa. Un cambio rige un
+  margen después de pedirse, como un evento, así todos los puestos se detienen en el mismo paso;
+  si a un puesto le llega tarde y ya lo pasó, vuelve a ese paso con `rewindTo`.
+- El desfase con el servidor se toma de la medición con menos demora (error de a lo sumo la mitad
+  de esa demora).
+- El modo individual usa el mismo reloj, con la hora del equipo y sin margen.
+
 ### 5.4. Repetición
 
 Reproducir es volver a simular con la base, la semilla y los eventos guardados. Un registro hecho

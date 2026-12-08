@@ -153,14 +153,32 @@ export function addEvent(session: Session, event: SessionEvent): void {
   if (event.step >= session.state.sim.step) return;
 
   const present = session.state.sim.step;
-  let checkpoint = session.checkpoints[0] as Checkpoint;
-  for (const cp of session.checkpoints) if (cp.step <= event.step) checkpoint = cp;
+  rewindTo(session, event.step);
+  advanceTo(session, present);
+}
+
+/**
+ * Deja el estado en `step` aunque ya se haya simulado más allá: vuelve al último estado guardado
+ * anterior y rehace. Lo usan un evento tardío y un reloj común que se detuvo antes de donde iba el
+ * puesto (N-09).
+ */
+export function rewindTo(session: Session, step: number): void {
+  const initial = session.checkpoints[0] as Checkpoint;
+  if (step < initial.step) {
+    throw new Error(`No se puede volver al paso ${step}, anterior al inicio de la sesión (paso ${initial.step}).`);
+  }
+  if (step >= session.state.sim.step) {
+    advanceTo(session, step);
+    return;
+  }
+  let checkpoint = initial;
+  for (const cp of session.checkpoints) if (cp.step <= step) checkpoint = cp;
   session.state = restore(checkpoint.json);
   dropAfter(session.checkpoints, (cp) => cp.step > checkpoint.step);
   dropAfter(session.notices.sim, (n) => n.step >= checkpoint.step);
   dropAfter(session.notices.rdp, (n) => n.step >= checkpoint.step);
   dropAfter(session.notices.fdp, (n) => n.step >= checkpoint.step);
-  advanceTo(session, present);
+  advanceTo(session, step);
 }
 
 /** El estado completo como texto. Restaurarlo da un estado idéntico. */

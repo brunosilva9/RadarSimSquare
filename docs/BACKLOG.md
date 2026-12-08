@@ -202,6 +202,15 @@ motor; solo viajan eventos (PLAN.md §5).
 
 **Depende de.** ATCsimS N-16; N-12 para importar un ejercicio de ATCsimS.
 
+**Avance.** La parte que no necesita Firestore está en `packages/session`: el reloj común
+(`clock.ts`: ancla, velocidad, cambios con margen y desfase con la hora del servidor) y el puesto
+(`station.ts`: entrar con los eventos publicados o desde un *snapshot*, rechazo por versión del
+motor, eventos con margen, rehecho de los tardíos y vuelta atrás cuando una pausa llega tarde).
+Una prueba lo comprueba con tres puestos de relojes desfasados sobre una red simulada, con una
+demora mayor que el margen y un puesto que entra a mitad de sesión. El modo individual usa el mismo
+reloj. Faltan Firestore (`radarSessions` y sus subcolecciones, con el emulador), los puestos de
+instructor y pseudopiloto y la medición de latencia.
+
 ### N-10 · Dependencias con avisos de seguridad
 
 **Cubre.** RNF-14; la decisión de N-01 de usar las mismas versiones mayores que ATCsimS.

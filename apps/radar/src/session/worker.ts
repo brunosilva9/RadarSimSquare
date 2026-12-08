@@ -8,8 +8,20 @@
  */
 
 import { buildFrame } from '@atcsims-radar/scope';
-import { addEvent, advanceTo, openSession, replay, runLog, runSummary, type Session, type SessionSetup } from '@atcsims-radar/session';
-import { DT_S } from '@atcsims-radar/sim';
+import {
+  addEvent,
+  advanceTo,
+  changeClock,
+  clockStep,
+  openSession,
+  replay,
+  runLog,
+  runSummary,
+  startClock,
+  type Session,
+  type SessionClock,
+  type SessionSetup,
+} from '@atcsims-radar/session';
 
 import type { FromWorker, Speed, StartMessage, ToWorker } from './protocol.js';
 import { collectReplies, createRadio, transmit, type RadioState } from './radio.js';
@@ -30,11 +42,11 @@ let setup: SessionSetup | null = null;
 /** Cerrado, el motor ya no avanza ni recibe instrucciones. */
 let closed = false;
 let radio: RadioState = createRadio();
-let paused = false;
-let speed: Speed = 1;
-/** Paso y hora real a partir de los cuales se cuenta el avance. Se rehacen al pausar, al reanudar y al cambiar la velocidad. */
-let anchorStep = 0;
-let anchorMs = 0;
+/**
+ * El mismo reloj de la multipuesto (`session/clock`), con la hora de este equipo y sin margen:
+ * en un solo puesto no hay a quién esperar.
+ */
+let clock: SessionClock = startClock(0, 0);
 let timer: ReturnType<typeof setInterval> | null = null;
 
 function post(message: FromWorker): void {
@@ -44,12 +56,12 @@ function post(message: FromWorker): void {
 function sendFrame(): void {
   if (session === null) return;
   const frame = buildFrame(session.world, session.state, session.state.sim.step);
-  post({ type: 'FRAME', frame, paused, speed });
+  post({ type: 'FRAME', frame, paused: clock.paused, speed: clock.speed as Speed });
 }
 
 function tick(): void {
-  if (session === null || paused || closed) return;
-  const target = anchorStep + Math.floor(((performance.now() - anchorMs) / 1000 / DT_S) * speed);
+  if (session === null || closed) return;
+  const target = clockStep(clock, performance.now());
   if (target <= session.state.sim.step) return;
   try {
     advanceTo(session, target);
@@ -62,10 +74,12 @@ function tick(): void {
   sendFrame();
 }
 
-function reanchor(): void {
+/** Pausa, reanuda o cambia la velocidad desde ahora: lo simulado hasta este momento queda. */
+function retime(change: { readonly paused?: boolean; readonly speed?: Speed }): void {
   if (session === null) return;
-  anchorStep = session.state.sim.step;
-  anchorMs = performance.now();
+  tick();
+  clock = changeClock(clock, performance.now(), change, 0);
+  tick();
   sendFrame();
 }
 
@@ -81,10 +95,7 @@ function start(message: StartMessage): void {
   for (const entry of message.entries) addEvent(session, entry);
   radio = createRadio();
   closed = false;
-  paused = false;
-  speed = 1;
-  anchorStep = session.state.sim.step;
-  anchorMs = performance.now();
+  clock = startClock(session.state.sim.step, performance.now());
   sendFrame();
   timer = setInterval(tick, TICK_MS);
 }
@@ -111,15 +122,8 @@ scope.onmessage = (event) => {
     else if (closed) return;
     else if (message.type === 'TRANSMIT') {
       if (session !== null && !transmit(session, radio, message)) post({ type: 'NO_REPLY', transmissionId: message.transmissionId });
-    } else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {
-      paused = message.paused;
-      reanchor();
-    } else if (message.type === 'SPEED' && session !== null && message.speed !== speed) {
-      // Lo simulado hasta ahora queda; desde aquí se cuenta con la velocidad nueva.
-      tick();
-      speed = message.speed;
-      reanchor();
-    }
+    } else if (message.type === 'PAUSE' && message.paused !== clock.paused) retime({ paused: message.paused });
+    else if (message.type === 'SPEED' && message.speed !== clock.speed) retime({ speed: message.speed });
   } catch (err) {
     stop();
     post({ type: 'ERROR', message: err instanceof Error ? err.message : String(err) });

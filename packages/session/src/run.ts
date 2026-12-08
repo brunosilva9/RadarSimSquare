@@ -16,6 +16,7 @@ import {
   advanceTo,
   createSession,
   initialState,
+  restore,
   stateHash,
   type Checkpoint,
   type Session,
@@ -42,11 +43,20 @@ export interface SessionSetup {
   readonly plans: readonly PlanInput[];
 }
 
+export function worldOf(setup: SessionSetup): World {
+  return { base: setup.base, rdp: rdpConfig(setup.sensors), fdp: setup.fdp };
+}
+
 export function openSession(setup: SessionSetup, options: SessionOptions = {}): Session {
-  const world: World = { base: setup.base, rdp: rdpConfig(setup.sensors), fdp: setup.fdp };
+  const world = worldOf(setup);
   const sim = createSimState(setup.seed);
   for (const spec of setup.aircraft) addAircraft(world.base, sim, spec);
   return createSession(world, initialState(world, sim, setup.plans), options);
+}
+
+/** Abre la sesión desde un *snapshot*: así entra un puesto que llega tarde (PLAN.md §5.3). */
+export function resumeSession(setup: SessionSetup, snapshotJson: string, options: SessionOptions = {}): Session {
+  return createSession(worldOf(setup), restore(snapshotJson), options);
 }
 
 /** El registro de una corrida, listo para guardar como JSON. */
