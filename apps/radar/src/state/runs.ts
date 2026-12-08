@@ -3,8 +3,8 @@
  * individual: nada se escribe mientras se juega (PLAN.md §5.2), y esta la pide el alumno al
  * terminar, con un botón.
  *
- * Las reglas de `radarRuns` viven en el repo de ATCsimS (anexo B de PLAN.md); hasta que se
- * apliquen en la consola, la base rechaza la escritura y la pantalla lo dice.
+ * Las reglas de `radarRuns` viven en el `firestore.rules` de ATCsimS (anexo B de PLAN.md); hasta
+ * que se apliquen en la consola, la base rechaza la escritura y la pantalla lo dice.
  */
 
 import { addDoc, Bytes, collection } from 'firebase/firestore';

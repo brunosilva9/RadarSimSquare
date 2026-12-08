@@ -473,7 +473,7 @@ export const en: Messages = {
     errors: {
       TOO_LARGE: 'The compressed log exceeds the maximum size of a database document. Download it: the file holds the same.',
       PERMISSION_DENIED:
-        'The database rejected the log: the radarRuns rules are not applied in the Firebase console yet (appendix B of the plan). Meanwhile, download it.',
+        'The database rejected the log: the radarRuns rules are not applied in the Firebase console yet (ATCsimS firestore.rules). Meanwhile, download it.',
       OFFLINE: 'No connection to the database. Try again or download the log.',
       GENERIC: 'The log could not be saved. Try again or download it.',
     },

@@ -86,8 +86,10 @@ corren en CI: se ejecutan antes de cambiar el motor o el dibujo y necesitan una 
 
 `test:emulator` tampoco corre en CI: necesita firebase-tools (`npm install -g firebase-tools`),
 Java y Firefox. Levanta el emulador de Firestore con el proyecto `demo-radarsim`, que nunca toca la
-base real, y corre dos pruebas: la de los documentos en Node y la de los puestos completos (cada uno
-con su Web Worker) en Firefox.
+base real, y corre dos pruebas: la de los documentos y las reglas en Node, y la de los puestos
+completos (cada uno con su Web Worker) en Firefox. Las reglas son las del `firestore.rules` de
+ATCsimS, que la prueba descarga de su rama `main`; para probar un cambio antes de subirlo,
+`ATCSIMS_RULES=<ruta al archivo local>`.
 
 ## Estructura
 

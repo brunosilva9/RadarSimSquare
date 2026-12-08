@@ -187,8 +187,8 @@ motor; solo viajan eventos (PLAN.md §5).
    importar un ejercicio de ATCsimS; *snapshot* cada 60 s.
 3. Puesto de pseudopiloto: lista de aeronaves, ejecutar o no ejecutar instrucciones, cambiar código.
 4. Rechazo de un puesto con otra versión del motor.
-5. Bloque completo de reglas (anexo B de PLAN.md) y rol `pseudopiloto` ajustados para ATCsimS
-   N-16, probados con el emulador de Firestore.
+5. Bloque completo de reglas y rol `pseudopiloto` ajustados para ATCsimS N-16, probados con el
+   emulador de Firestore.
 
 **Criterios de aceptación.**
 
@@ -210,19 +210,19 @@ Una prueba lo comprueba con tres puestos de relojes desfasados sobre una red sim
 demora mayor que el margen y un puesto que entra a mitad de sesión. El modo individual usa el mismo
 reloj. La lectura y escritura de `radarSessions` (sesión, base usada, eventos, reloj, desfase y
 *snapshots*) está en `apps/radar/src/multi` y se prueba contra el emulador de Firestore con tres
-clientes y uno que entra tarde; el anexo B se ajustó a esos documentos. El motor tiene el modo
+clientes y uno que entra tarde; las reglas se ajustaron a esos documentos. El motor tiene el modo
 con pseudopiloto: la instrucción espera su respuesta (`PILOT_ANSWER`) y el pseudopiloto puede
 actuar por su cuenta (`PILOT_ACTION`, `PILOT_SQUAWK`); el registro guarda el modo. El motor de
 cada puesto corre en un Web Worker (`stationWorker.ts`), probado en Firefox con un controlador y un
 pseudopiloto unidos por un relevo con demora. Están las pantallas `#/instructor`,
 `#/controlador?s=` y `#/pseudopiloto?s=`, y `test:emulator` las prueba de punta a punta en Firefox:
 cuatro puestos con su worker y su cliente de Firestore, uno que entra tarde con el *snapshot*, y al
-pausar los cuatro muestran el mismo cuadro. El anexo B (punto 5) está probado contra el emulador
-con las escrituras reales de la aplicación (`rules.emulator.test.ts`); se ajustó para que un
-instructor pueda sumarse como pseudopiloto. El registro de una sesión se guarda en modo `MULTI` y lo
+pausar los cuatro muestran el mismo cuadro. Las reglas (punto 5) están en el `firestore.rules` de
+ATCsimS, y `rules.emulator.test.ts` carga ese archivo y lo prueba con las escrituras reales de la
+aplicación; se ajustaron para que un instructor pueda sumarse como pseudopiloto. El registro de una sesión se guarda en modo `MULTI` y lo
 leen sus controladores. El panel del instructor mide los dos criterios: el porcentaje de eventos
 que llegó en menos de 1 s y las escrituras de la sesión. Falta correr la sesión de 30 minutos con
-tres navegadores y anotar esas cifras, que necesita las reglas publicadas (ATCsimS N-16).
+tres navegadores y anotar esas cifras, que necesita pegar en la consola el `firestore.rules` de ATCsimS (N-16).
 
 ### N-10 · Dependencias con avisos de seguridad
 

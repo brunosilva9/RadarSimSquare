@@ -477,7 +477,7 @@ export const es = {
     errors: {
       TOO_LARGE: 'El registro comprimido pasa del tamaño máximo de un documento de la base. Descárguelo: el archivo tiene lo mismo.',
       PERMISSION_DENIED:
-        'La base rechazó el registro: todavía no están aplicadas las reglas de radarRuns en la consola de Firebase (anexo B del plan). Mientras tanto, descárguelo.',
+        'La base rechazó el registro: todavía no están aplicadas las reglas de radarRuns en la consola de Firebase (firestore.rules de ATCsimS). Mientras tanto, descárguelo.',
       OFFLINE: 'No hay conexión con la base. Inténtelo de nuevo o descargue el registro.',
       GENERIC: 'No se pudo guardar el registro. Inténtelo de nuevo o descárguelo.',
     },

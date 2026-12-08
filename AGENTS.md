@@ -95,7 +95,8 @@ La base es la misma de ATCsimS y la usa gente real. Detalle en la skill `base-co
 - Las colecciones propias del radar llevan prefijo `radar` (`radarScenarios`, `radarSessions`,
   `radarRuns`).
 - **`firestore.rules` vive solo en el repo de ATCsimS.** Una colección nueva del radar se declara
-  allá; aquí no se crea un archivo de reglas.
+  allá; aquí no se crea un archivo de reglas. `rules.emulator.test.ts` carga ese archivo (de `main`,
+  o el local con `ATCSIMS_RULES`) y lo prueba con las escrituras reales del radar.
 - Leer Firestore para diagnosticar está permitido. **Escribir en Firestore de producción requiere
   confirmación previa**, también para corregir datos o probar.
 - Toda escritura sella `updatedAt` (epoch ms), como en ATCsimS.

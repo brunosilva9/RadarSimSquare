@@ -943,7 +943,7 @@ vocabulario se estabilice, la parte compartida se propone para `core`.
 
 | Colección | Hoy | Cambio para el radar |
 |---|---|---|
-| `users/{uid}` | `{ role: 'admin' \| 'instructor' }`, asignado a mano; cada usuario lee solo su documento. En las reglas, `isInstructor()` también acepta `admin` | Agregar `pseudopiloto`. El alumno sigue siendo «cualquier usuario con sesión». Las reglas de Firestore se actualizan en ATCsimS (ATCsimS N-16, con el borrador del anexo B de [PLAN.md](PLAN.md)). |
+| `users/{uid}` | `{ role: 'admin' \| 'instructor' }`, asignado a mano; cada usuario lee solo su documento. En las reglas, `isInstructor()` también acepta `admin` | Agregar `pseudopiloto`. El alumno sigue siendo «cualquier usuario con sesión». Las reglas de Firestore están en el `firestore.rules` de ATCsimS (ATCsimS N-16, anexo B de [PLAN.md](PLAN.md)). |
 
 Los dos sitios se publican en el mismo origen (`brunosilva9.github.io`), así que comparten la sesión
 de Firebase Auth: quien entra a uno queda dentro del otro. Por la misma razón, toda clave que el

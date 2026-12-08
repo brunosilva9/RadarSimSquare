@@ -51,8 +51,9 @@ La tabla completa de entidades, y qué le falta a cada una para el radar, está 
 2. Tipo en este repo (si es solo del radar) o en `core` (si ATCsimS también lo va a leer).
 3. Redactar para el usuario el bloque de reglas que hay que agregar en `firestore.rules` de
    ATCsimS, siguiendo las funciones que ya existen ahí (`isAdmin()`, `isInstructor()`), y el ítem
-   de backlog de ATCsimS que lo acompaña. Recordar que las reglas se publican a mano en Consola
-   Firebase › Firestore › Reglas.
+   de backlog de ATCsimS que lo acompaña. Probarlo con `apps/radar/test/rules.emulator.test.ts`
+   apuntando `ATCSIMS_RULES` al `firestore.rules` local de ATCsimS. Recordar que las reglas se
+   publican a mano en Consola Firebase › Firestore › Reglas.
 4. Documentarla en `docs/REQUISITOS.md` §17.5.
 
 Si la colección es de navegación (por ejemplo, polígonos de sectores o altitudes mínimas), su

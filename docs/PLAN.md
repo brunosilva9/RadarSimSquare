@@ -649,7 +649,7 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-1 | N-03 (dos filas) | Corregir la longitud de TOY y el tipo y alcance de EL449 | N-05 |
 | A-2 | N-13 | Coordenadas y elevación de las antenas, SCEL y sus umbrales; variación magnética; los 18 fixes SUR sin posición; `rpn` → `rpm` | N-04 (sin antenas no hay blancos) |
 | A-3 | N-14 | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
-| A-4 | N-16 | Rol `pseudopiloto` y reglas de las colecciones `radar*` (borrador en el anexo B) | N-08 y N-09 |
+| A-4 | N-16 | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
 | A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |
 | A-7 | M-12 | Sectores, áreas restringidas y altitudes mínimas de vigilancia | M-01, M-04 y M-05 |
@@ -657,84 +657,13 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 
 ---
 
-## Anexo B · Borrador de reglas para `firestore.rules` de ATCsimS
+## Anexo B · Reglas de Firestore
 
-Borrador para publicar con ATCsimS N-16. Reutiliza `isAdmin()` e `isInstructor()`, que ya existen.
-`apps/radar/test/rules.emulator.test.ts` lo lee de aquí y lo prueba contra el emulador con las
-escrituras reales de la aplicación (`test:emulator`): un cambio en este bloque se prueba ahí antes
-de pasarlo a ATCsimS. El bloque de `radarRuns` ya sigue el documento que
-escribe N-08; hasta que se publique, la base rechaza el guardado y la pantalla de cierre ofrece
-descargar el registro.
-
-```
-    function isPseudopilot() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'pseudopiloto';
-    }
-    function radarSession(sessionId) {
-      return get(/databases/$(database)/documents/radarSessions/$(sessionId)).data;
-    }
-    function isParticipant(sessionId) {
-      return request.auth != null && request.auth.uid in radarSession(sessionId).participants;
-    }
-    function isHost(sessionId) {
-      return request.auth != null && request.auth.uid == radarSession(sessionId).hostUid;
-    }
-
-    match /radarScenarios/{doc} { allow read, write: if isInstructor(); }
-    match /radarSafetyNetProfiles/{doc} { allow read, write: if isInstructor(); }
-
-    match /radarSessions/{sessionId} {
-      // Se entra con el enlace: quien conoce el id puede leer el documento, nadie puede listarlas.
-      allow get: if request.auth != null;
-      allow list: if isInstructor();
-      allow create: if isInstructor() && request.resource.data.hostUid == request.auth.uid;
-      // El anfitrión cambia el reloj y los participantes; los demás solo pueden sumarse ellos mismos.
-      allow update: if request.auth.uid == resource.data.hostUid
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'updatedAt'])
-            && request.resource.data.participants.diff(resource.data.participants)
-                 .affectedKeys().hasOnly([request.auth.uid])
-            && request.resource.data.participants[request.auth.uid] in ['alumno', 'pseudopiloto']
-            && (request.resource.data.participants[request.auth.uid] == 'alumno' || isPseudopilot() || isInstructor()));
-      allow delete: if false;
-
-      match /world/{doc} {
-        allow read: if isParticipant(sessionId);
-        allow create: if isHost(sessionId);
-        allow update, delete: if false;
-      }
-      match /events/{eventId} {
-        allow read: if isParticipant(sessionId);
-        allow create: if isParticipant(sessionId)
-          && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.role == radarSession(sessionId).participants[request.auth.uid]
-          && request.resource.data.keys().hasOnly(['step', 'seq', 'kind', 'payload', 'authorUid', 'role', 'updatedAt']);
-        allow update, delete: if false;
-      }
-      // Cada puesto mide el desfase de su reloj escribiendo la hora del servidor en su documento (§5.3).
-      match /pings/{uid} {
-        allow read: if request.auth != null && request.auth.uid == uid;
-        allow write: if request.auth != null && request.auth.uid == uid && isParticipant(sessionId)
-          && request.resource.data.at == request.time;
-      }
-      match /snapshots/{snapshotId} {
-        allow read: if isParticipant(sessionId);
-        allow create: if isHost(sessionId);
-        allow update, delete: if false;
-      }
-    }
-
-    // Registro de un ejercicio terminado (N-08, §5.4). Un registro no se corrige: se repite.
-    match /radarRuns/{runId} {
-      allow read: if isInstructor()
-        || (request.auth != null && request.auth.uid in resource.data.studentUids);
-      allow create: if request.auth != null
-        && request.resource.data.closedBy == request.auth.uid
-        && (request.auth.uid in request.resource.data.studentUids || isInstructor())
-        && request.resource.data.log is bytes
-        && request.resource.data.keys().hasOnly(['schema', 'mode', 'scenario', 'startTime', 'language',
-             'summary', 'replayMatches', 'engineVersion', 'finalStep', 'finalHash', 'closedBy',
-             'studentUids', 'log', 'logBytes', 'createdAt', 'updatedAt']);
-      allow update, delete: if false;
-    }
-```
+El radar comparte proyecto con ATCsimS, y un proyecto tiene un solo conjunto de reglas: las del
+radar están en el [`firestore.rules` de ATCsimS](https://github.com/brunosilva9/ATCsimS/blob/main/firestore.rules),
+junto a las suyas (ATCsimS N-16), y aquí no hay copia. `apps/radar/test/rules.emulator.test.ts`
+carga ese archivo entero desde la rama `main` de ATCsimS y lo prueba contra el emulador con las
+escrituras reales de la aplicación (`test:emulator`), además de comprobar que las reglas propias de
+ATCsimS siguen igual. Un cambio se prueba antes de subirlo apuntando `ATCSIMS_RULES` al archivo
+local. Hasta que se publique en la consola, la base rechaza las sesiones y el guardado del
+registro, y la pantalla de cierre ofrece descargarlo.

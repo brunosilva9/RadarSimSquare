@@ -1,16 +1,16 @@
 /**
- * Las reglas de la multipuesto y de `radarRuns` (N-09, anexo B de PLAN.md) contra el emulador de
- * Firestore, con las escrituras reales de la aplicación. Corre con `npm run test:emulator`, en el
- * proyecto `demo-radarsim`: nunca toca la base real.
+ * Las reglas de Firestore contra el emulador, con las escrituras reales de la aplicación: la
+ * multipuesto (N-09) y `radarRuns` (N-08). Corre con `npm run test:emulator`, en el proyecto
+ * `demo-radarsim`: nunca toca la base real.
  *
- * Las reglas viven en el repo de ATCsimS (su N-16): aquí no hay archivo de reglas. La prueba lee el
- * borrador del anexo B y lo envuelve con las dos funciones de ATCsimS que reutiliza, con su mismo
- * contrato (el rol de `users/{uid}`), para cargarlo en el emulador. Al terminar deja las reglas
- * abiertas, como las encuentran las otras pruebas del emulador.
+ * El radar comparte proyecto con ATCsimS, y un proyecto tiene un solo conjunto de reglas: el
+ * `firestore.rules` de ATCsimS (su N-16). Aquí no hay copia: la prueba carga ese archivo entero,
+ * el mismo que se pega en la consola, desde la rama `main` de ATCsimS. Para probar un cambio antes
+ * de subirlo, `ATCSIMS_RULES` apunta al archivo local. Al terminar deja las reglas abiertas, como
+ * las encuentran las otras pruebas del emulador.
  */
 
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
@@ -60,26 +60,15 @@ service cloud.firestore {
   }
 }`;
 
-/** El borrador del anexo B, con `isAdmin()` e `isInstructor()` como las define ATCsimS. */
-function draftRules(): string {
-  const plan = readFileSync(join(import.meta.dirname, '../../../docs/PLAN.md'), 'utf8').replace(/\r\n/g, '\n');
-  const annex = plan.slice(plan.indexOf('## Anexo B'));
-  const block = /```\n([\s\S]*?)\n```/.exec(annex)?.[1];
-  if (block === undefined) throw new Error('No se encontró el bloque de reglas del anexo B');
-  return `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-    function isInstructor() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['instructor', 'admin'];
-    }
-${block}
-  }
-}`;
+const ATCSIMS_RULES_URL = 'https://raw.githubusercontent.com/brunosilva9/ATCsimS/main/firestore.rules';
+
+/** El `firestore.rules` de ATCsimS: el de `ATCSIMS_RULES` si se indica, o el de su rama `main`. */
+async function atcsimsRules(): Promise<string> {
+  const local = process.env['ATCSIMS_RULES'];
+  if (local !== undefined && local !== '') return readFileSync(local, 'utf8');
+  const response = await fetch(ATCSIMS_RULES_URL);
+  if (!response.ok) throw new Error(`No se pudo leer firestore.rules de ATCsimS: ${response.status}`);
+  return response.text();
 }
 
 async function setRules(content: string): Promise<void> {
@@ -104,7 +93,7 @@ function client(uid: string | null): Firestore {
 
 const denied = (pending: Promise<unknown>) => expect(pending).rejects.toMatchObject({ code: 'permission-denied' });
 
-/** Los roles de `users/{uid}` en ATCsimS, más el de pseudopiloto que agrega su N-16. */
+/** Los roles de `users/{uid}` en ATCsimS, con el de pseudopiloto que agrega su N-16. */
 const USERS = {
   'uid-ins': 'instructor',
   'uid-ins2': 'instructor',
@@ -133,7 +122,9 @@ beforeAll(async () => {
   await setRules(OPEN_RULES);
   const seeder = client(null);
   for (const [uid, role] of Object.entries(USERS)) await setDoc(doc(seeder, 'users', uid), { role });
-  await setRules(draftRules());
+  await setDoc(doc(seeder, 'fixes', 'TEST'), { id: 'TEST' });
+  await setDoc(doc(seeder, 'scenarios', 'TEST'), { name: 'TEST' });
+  await setRules(await atcsimsRules());
   for (const uid of Object.keys(USERS) as (keyof typeof USERS)[]) db[uid] = client(uid);
   db.anon = client(null);
 });
@@ -153,7 +144,7 @@ const instruction = (author: string, seq: number): SessionEvent => ({
   instruction: { kind: 'HEADING', headingDeg: 270, turn: null },
 });
 
-describe('reglas de la multipuesto (anexo B)', () => {
+describe('reglas de la multipuesto', () => {
   it('abre la sesión un instructor, como anfitrión; un alumno no', async () => {
     sessionId = await createRadarSession(db['uid-ins'], 'uid-ins', worldPayload(setup, definition), openingClock(Date.now()), ENGINE_VERSION, Date.now());
     expect(sessionId).not.toBe('');
@@ -229,7 +220,7 @@ describe('reglas de la multipuesto (anexo B)', () => {
   });
 });
 
-describe('reglas de radarRuns (anexo B)', () => {
+describe('reglas de radarRuns', () => {
   const log = { engineVersion: ENGINE_VERSION, setup: {}, events: [], finalStep: 480, finalHash: 'abcd1234' } as unknown as RunLog;
   const summary = { durationS: 120, aircraft: 4, instructions: 1, readbacks: 1, unable: 0, tracksDropped: 0 };
   const closed = { definition, log, summary, replay: { matches: true, hash: 'abcd1234' } };
@@ -250,5 +241,26 @@ describe('reglas de radarRuns (anexo B)', () => {
     expect((await getDoc(doc(db['uid-ctl'], RUNS_COLLECTION, ref.id))).get('mode')).toBe('INDIVIDUAL');
     await denied(save(db['uid-ctl'], 'uid-ctl', runFile({ ...closed, students: ['uid-ctl2'] })));
     await denied(save(db['uid-ctl'], 'uid-ctl2', runFile(closed)));
+  });
+});
+
+describe('las reglas propias de ATCsimS siguen igual', () => {
+  it('la base de navegación la lee cualquier cuenta y no la edita un pseudopiloto', async () => {
+    expect((await getDoc(doc(db['uid-pil'], 'fixes', 'TEST'))).exists()).toBe(true);
+    await denied(setDoc(doc(db['uid-pil'], 'fixes', 'TEST'), { id: 'TEST' }));
+    await denied(setDoc(doc(db['uid-ins'], 'fixes', 'TEST'), { id: 'TEST' }));
+    await denied(getDoc(doc(db.anon, 'fixes', 'TEST')));
+  });
+
+  it('el banco de ATCsimS es de los instructores; el pseudopiloto no lo ve', async () => {
+    expect((await getDoc(doc(db['uid-ins'], 'scenarios', 'TEST'))).exists()).toBe(true);
+    await denied(getDoc(doc(db['uid-pil'], 'scenarios', 'TEST')));
+    await denied(getDoc(doc(db['uid-ctl'], 'scenarios', 'TEST')));
+  });
+
+  it('cada uno lee solo su rol, y nadie lo cambia desde la app', async () => {
+    expect((await getDoc(doc(db['uid-pil'], 'users', 'uid-pil'))).get('role')).toBe('pseudopiloto');
+    await denied(getDoc(doc(db['uid-pil'], 'users', 'uid-ins')));
+    await denied(setDoc(doc(db['uid-pil'], 'users', 'uid-pil'), { role: 'instructor' }));
   });
 });
