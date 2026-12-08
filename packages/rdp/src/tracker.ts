@@ -48,7 +48,7 @@ export interface Track {
   code: string | null;
   /** Nivel reportado: el último modo C. */
   modeCFt: number | null;
-  /** Últimos modos C, uno por barrido, para la tendencia vertical. */
+  /** Modos C de los últimos `verticalTrendWindowS` segundos, uno por barrido, para la tendencia vertical. */
   modeC: ModeCSample[];
   modeSAddress: string | null;
   flightId: string | null;
@@ -346,7 +346,9 @@ function takeIdentity(track: Track, plot: Plot): void {
   const last = track.modeC[track.modeC.length - 1];
   if (last !== undefined && plot.time - last.time < TRACKER.sameScanS) return;
   track.modeC.push({ ft: plot.modeCFt, time: plot.time });
-  if (track.modeC.length > 3) track.modeC.shift();
+  // Se conserva la muestra justo anterior a la ventana, para que la ventana quede cubierta entera.
+  const from = plot.time - TRACKER.verticalTrendWindowS;
+  while (track.modeC.length > 2 && (track.modeC[1] as ModeCSample).time <= from) track.modeC.shift();
 }
 
 function setHit(track: Track, sensorId: string, time: number): void {

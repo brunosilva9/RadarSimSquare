@@ -295,12 +295,23 @@ detección, ruido y seguimiento están en `packages/rdp/src/provisional.ts` (RNF
   `ssrBlocks`.
 - **Estados:** pendiente → activo (correlacionado) → transferido → finalizado (CU-07).
 - **Autorizaciones:** nivel autorizado, rumbo, velocidad, directo y procedimiento, cada una con su
-  historial, que es lo que pide CU-07 al hablar de «registrar los cambios».
-- **Correlación** automática por FlightID de modo S o por código modo A único; manual cuando no la
-  hay. Pistas sin plan y planes sin pista quedan listados (CU-08). Un código duplicado no se
-  correlaciona solo.
-- **Discrepancia de nivel:** el modo C se aparta del nivel autorizado más allá de una tolerancia. En
-  la etapa 1 resalta la etiqueta; la alerta configurable es de la etapa 2 (M-03).
+  historial, que es lo que pide CU-07 al hablar de «registrar los cambios». Se registran en el paso
+  en que el controlador da la instrucción, no cuando el piloto la ejecuta. El plan y la aeronave
+  comparten identificador porque nacen del mismo vuelo del ejercicio.
+- **Correlación** automática por FlightID de modo S o por código modo A que tengan una sola pista y
+  un solo plan; manual cuando no la hay. Pistas sin plan y planes sin pista quedan listados (CU-08).
+  Un código duplicado no se correlaciona solo, y una pista con el FlightID de otro vuelo tampoco,
+  aunque traiga el código del plan. Desasociar a mano apaga la correlación automática de ese plan
+  hasta una nueva correlación manual. Si la pista se da de baja, el plan sigue activo y vuelve a
+  correlacionarse cuando aparece otra.
+- **Código:** el código asignado cambia con la instrucción del controlador; el de la pista, cuando
+  el piloto lo pone. Mientras difieren, la pista y el plan muestran la diferencia (EO-04). El
+  pseudopiloto también puede cambiar el código por su cuenta (`PILOT_SQUAWK`).
+- **Discrepancia de nivel:** el modo C se aparta del nivel autorizado en más de 300 ft (PANS-ATM,
+  fuera de RVSM; a confirmar). Se distingue la aeronave que se quedó en otro nivel de la que se aleja
+  del autorizado; la que va hacia él no avisa, y tampoco en los 30 s siguientes a la autorización.
+  La tendencia sale del modo C en una ventana de 20 s. En la etapa 1 resalta la etiqueta; la alerta
+  configurable es de la etapa 2 (M-03).
 
 ### 4.8. Comunicaciones (`comms`)
 

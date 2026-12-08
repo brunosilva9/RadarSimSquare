@@ -68,8 +68,13 @@ export const TRACKER = {
   verticalGateFt: 500,
   /** Régimen vertical máximo que se supone, para la ventana vertical: 6000 ft/min. */
   maxVerticalFtPerS: 100,
-  /** Régimen de modo C desde el que la pista se marca en ascenso o descenso, en ft/min. */
-  verticalTrendFpm: 300,
+  /**
+   * Régimen de modo C desde el que la pista se marca en ascenso o descenso, en ft/min, medido en
+   * una ventana de `verticalTrendWindowS`. El modo C va de 100 en 100 ft: en 20 s, un cambio de una
+   * sola unidad ya son 300 ft/min, y una aeronave nivelada no cambia ninguna.
+   */
+  verticalTrendFpm: 200,
+  verticalTrendWindowS: 20,
   /**
    * Dos plots más cerca que esto en el tiempo son del mismo barrido (el PSR y el SSR de un mismo
    * sitio, o dos sensores que pasaron casi a la vez): actualizan la posición pero no cuentan como

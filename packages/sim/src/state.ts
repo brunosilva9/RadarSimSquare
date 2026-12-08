@@ -48,8 +48,21 @@ export interface InstructionEvent {
   readonly instruction: RadarInstruction;
 }
 
+/**
+ * Acción del pseudopiloto sin instrucción: cambia el código del transpondedor por su cuenta
+ * (N-06). El FDP no se entera hasta que el radar muestra el código nuevo.
+ */
+export interface PilotSquawkEvent {
+  readonly kind: 'PILOT_SQUAWK';
+  readonly step: number;
+  readonly author: string;
+  readonly seq: number;
+  readonly aircraftId: string;
+  readonly code: string;
+}
+
 /** Eventos que entiende el motor. Crece con el pseudopiloto y el instructor (N-08, N-09). */
-export type SimEvent = InstructionEvent;
+export type SimEvent = InstructionEvent | PilotSquawkEvent;
 
 /** Lo que todo evento de la sesión lleva para ordenarse, sea de `sim`, de `rdp` o de `fdp`. */
 export interface EventKey {
@@ -82,10 +95,14 @@ export function stepSim(
       notices?.push({
         step,
         aircraftId: event.aircraftId,
-        instructionId: event.instructionId,
+        instructionId: event.kind === 'INSTRUCTION' ? event.instructionId : null,
         kind: 'UNKNOWN_AIRCRAFT',
         problem: null,
       });
+      continue;
+    }
+    if (event.kind === 'PILOT_SQUAWK') {
+      if (/^[0-7]{4}$/.test(event.code)) ac.transponder.code = event.code;
       continue;
     }
     receiveInstruction(base, ac, step, event.instructionId, event.instruction);

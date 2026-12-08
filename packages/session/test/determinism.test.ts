@@ -4,9 +4,11 @@
  * Si una falla, no se ajusta la prueba: se busca la fuente de no determinismo.
  */
 
+import type { FdpEvent } from '@atcsims-radar/fdp';
 import { rdpConfig, type RdpEvent } from '@atcsims-radar/rdp';
 import { addAircraft, type InstructionEvent, type RadarInstruction, type SimNotice } from '@atcsims-radar/sim';
 import { describe, expect, it } from 'vitest';
+import { scenarioPlans, SSR_BLOCKS } from '../../fdp/test/harness.js';
 import { farMssr, mssr, psr } from '../../rdp/test/harness.js';
 import { scenario, spec, testBase } from '../../sim/test/fixtures.js';
 import {
@@ -28,10 +30,15 @@ import {
 
 const base = testBase({ qnhHpa: 1009 });
 /** Tres sensores con ruido, pérdidas y ecos falsos: PSR y MSSR en un sitio y otro MSSR a 12 rpm. */
-const world: World = { base, rdp: rdpConfig([psr(), mssr(), farMssr()]) };
+const world: World = {
+  base,
+  rdp: rdpConfig([psr(), mssr(), farMssr()]),
+  fdp: { qnhHpa: base.qnhHpa, ssrBlocks: SSR_BLOCKS },
+};
 
 function start(count: number): SessionState {
-  return initialState(world, scenario(base, count));
+  const sim = scenario(base, count);
+  return initialState(world, sim, scenarioPlans(sim));
 }
 
 function instruction(step: number, aircraftId: string, seq: number, value: RadarInstruction, author = 'ctl'): InstructionEvent {
@@ -57,7 +64,16 @@ function script(): SessionEvent[] {
     sensor(1200, 'psr-test', false, 10),
     { kind: 'DISSOCIATE', step: 1300, author: 'ctl', seq: 11, trackId: 2 },
     sensor(1600, 'psr-test', true, 12),
+    plan(1400, 13, { kind: 'PLAN_STATUS', planId: 'AC01', status: 'TRANSFERRED' }),
+    plan(1500, 14, { kind: 'DECORRELATE', planId: 'AC03' }),
+    { kind: 'PILOT_SQUAWK', step: 1700, author: 'pil', seq: 15, aircraftId: 'AC05', code: '7000' },
   ];
+}
+
+type WithoutKey<T> = T extends unknown ? Omit<T, 'step' | 'author' | 'seq'> : never;
+
+function plan(step: number, seq: number, event: WithoutKey<FdpEvent>): FdpEvent {
+  return { ...event, step, author: 'ctl', seq } as FdpEvent;
 }
 
 function sensor(step: number, sensorId: string, enabled: boolean, seq: number): RdpEvent {
@@ -81,7 +97,7 @@ describe('determinismo', () => {
     expect(canonicalJson(a.state)).toBe(canonicalJson(b.state));
     expect(stateHash(a.state)).toBe(stateHash(b.state));
     expect(a.notices).toEqual(b.notices);
-    expect(a.rdpNotices).toEqual(b.rdpNotices);
+    expect(a.state.fdp.plans.filter((p) => p.trackId !== null).length).toBeGreaterThanOrEqual(9);
     expect(a.state.rdp.tracks.length).toBeGreaterThanOrEqual(12);
     // Que el guion haya tenido efecto: sin él, el estado sería otro.
     const silent = createSession(world, start(12));
@@ -118,7 +134,6 @@ describe('determinismo', () => {
     advanceTo(late, TEN_MINUTES);
     expect(canonicalJson(late.state)).toBe(canonicalJson(onTime.state));
     expect(late.notices).toEqual(onTime.notices);
-    expect(late.rdpNotices).toEqual(onTime.rdpNotices);
   });
 
   it('evento tardío más viejo que la ventana: rehace desde el estado inicial', () => {
@@ -137,7 +152,7 @@ describe('determinismo', () => {
       const session = createSession(world, initialState(world, initial));
       for (const ev of script()) addEvent(session, ev);
       advanceTo(session, TEN_MINUTES);
-      return session.notices.filter((n) => n.aircraftId !== 'AB00');
+      return session.notices.sim.filter((n) => n.aircraftId !== 'AB00');
     };
     const without = delaysOf(false);
     expect(without.length).toBeGreaterThan(0);

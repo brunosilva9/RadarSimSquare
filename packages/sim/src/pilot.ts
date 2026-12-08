@@ -40,7 +40,8 @@ export type NoticeKind =
 export interface SimNotice {
   readonly step: number;
   readonly aircraftId: string;
-  readonly instructionId: string;
+  /** Null cuando el aviso no viene de una instrucción, como un evento del pseudopiloto. */
+  readonly instructionId: string | null;
   readonly kind: NoticeKind;
   readonly problem: InstructionProblem | null;
 }

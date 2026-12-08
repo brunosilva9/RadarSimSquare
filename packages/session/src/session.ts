@@ -1,5 +1,6 @@
 /**
- * Sesión: avanzar pasos, aplicar eventos en su paso, *snapshots* y rehecho, sobre `sim` y `rdp`.
+ * Sesión: avanzar pasos, aplicar eventos en su paso, *snapshots* y rehecho, sobre `sim`, `rdp` y
+ * `fdp`.
  *
  * Cada puesto corre su copia del motor. Un evento lleva el paso en que se aplica; si llega cuando
  * ese paso ya se simuló, el puesto vuelve al último estado guardado anterior y rehace hasta el
@@ -7,56 +8,78 @@
  * comprueba la prueba de evento tardío.
  */
 
+import { createFdpState, stepFdp, type FdpConfig, type FdpEvent, type FdpNotice, type FdpState, type PlanInput } from '@atcsims-radar/fdp';
 import { createRdpState, stepRdp, type RdpConfig, type RdpEvent, type RdpNotice, type RdpState } from '@atcsims-radar/rdp';
 import {
   compareEvents,
   fnv1a32,
   stepSim,
   stepsFor,
+  type InstructionEvent,
   type SimBase,
   type SimEvent,
   type SimNotice,
   type SimState,
 } from '@atcsims-radar/sim';
 
-/** Lo fijo de la sesión: base de navegación y sensores. */
+/** Lo fijo de la sesión: base de navegación, sensores y configuración del FDP. */
 export interface World {
   readonly base: SimBase;
   readonly rdp: RdpConfig;
+  readonly fdp: FdpConfig;
 }
 
 /** Todo lo que cambia, como JSON: un *snapshot* es este objeto serializado. */
 export interface SessionState {
   sim: SimState;
   rdp: RdpState;
+  fdp: FdpState;
 }
 
-export type SessionEvent = SimEvent | RdpEvent;
+export type SessionEvent = SimEvent | RdpEvent | FdpEvent;
 
-export function initialState(world: World, sim: SimState): SessionState {
-  return { sim, rdp: createRdpState(world.rdp, sim) };
+/** Avisos de cada capa. En un rehecho se descartan los posteriores al punto de vuelta. */
+export interface Notices {
+  readonly sim: SimNotice[];
+  readonly rdp: RdpNotice[];
+  readonly fdp: FdpNotice[];
+}
+
+export function initialState(world: World, sim: SimState, plans: readonly PlanInput[] = []): SessionState {
+  return { sim, rdp: createRdpState(world.rdp, sim), fdp: createFdpState(world.fdp, plans) };
 }
 
 /**
  * Un paso completo, en el orden de PLAN.md §4.2: eventos, piloto y dinámica en `sim`; sensores y
- * tracker en `rdp`. Cada capa recibe solo sus eventos.
+ * tracker en `rdp`; planes y correlación en `fdp`. Cada capa recibe solo sus eventos; la
+ * instrucción del controlador va al piloto (`sim`) y queda como autorización en el plan (`fdp`).
  */
-export function stepWorld(
-  world: World,
-  state: SessionState,
-  events: readonly SessionEvent[],
-  simNotices: SimNotice[] | null = null,
-  rdpNotices: RdpNotice[] | null = null,
-): void {
+export function stepWorld(world: World, state: SessionState, events: readonly SessionEvent[], notices: Notices | null = null): void {
   const step = state.sim.step;
   const simEvents: SimEvent[] = [];
   const rdpEvents: RdpEvent[] = [];
+  const fdpEvents: (FdpEvent | InstructionEvent)[] = [];
   for (const event of events) {
-    if (event.kind === 'INSTRUCTION') simEvents.push(event);
-    else rdpEvents.push(event);
+    switch (event.kind) {
+      case 'INSTRUCTION':
+        simEvents.push(event);
+        fdpEvents.push(event);
+        break;
+      case 'PILOT_SQUAWK':
+        simEvents.push(event);
+        break;
+      case 'SENSOR':
+      case 'ASSOCIATE':
+      case 'DISSOCIATE':
+        rdpEvents.push(event);
+        break;
+      default:
+        fdpEvents.push(event);
+    }
   }
-  stepSim(world.base, state.sim, simEvents, simNotices);
-  stepRdp(world.rdp, state.rdp, state.sim, step, rdpEvents, rdpNotices);
+  stepSim(world.base, state.sim, simEvents, notices?.sim ?? null);
+  stepRdp(world.rdp, state.rdp, state.sim, step, rdpEvents, notices?.rdp ?? null);
+  stepFdp(world.fdp, state.fdp, state.rdp, step, fdpEvents, notices?.fdp ?? null);
 }
 
 export interface Checkpoint {
@@ -72,10 +95,8 @@ export interface Session {
   readonly events: SessionEvent[];
   /** El primero es siempre el estado inicial; el resto, una ventana de los más recientes. */
   readonly checkpoints: Checkpoint[];
-  /** Avisos del piloto. En un rehecho se descartan los posteriores al punto de vuelta y se vuelven a producir. */
-  readonly notices: SimNotice[];
-  /** Avisos de la vigilancia, con la misma regla. */
-  readonly rdpNotices: RdpNotice[];
+  /** Avisos de las tres capas. En un rehecho se descartan los posteriores al punto de vuelta y se vuelven a producir. */
+  readonly notices: Notices;
   readonly checkpointEverySteps: number;
   readonly maxCheckpoints: number;
 }
@@ -94,8 +115,7 @@ export function createSession(world: World, initial: SessionState, options: Sess
     state,
     events: [],
     checkpoints: [{ step: state.sim.step, json: snapshot(state) }],
-    notices: [],
-    rdpNotices: [],
+    notices: { sim: [], rdp: [], fdp: [] },
     checkpointEverySteps: options.checkpointEverySteps ?? stepsFor(4),
     maxCheckpoints: options.maxCheckpoints ?? 30,
   };
@@ -109,7 +129,7 @@ export function advanceTo(session: Session, targetStep: number): void {
     if (step % session.checkpointEverySteps === 0) saveCheckpoint(session);
     const start = index;
     while (index < session.events.length && (session.events[index] as SessionEvent).step === step) index++;
-    stepWorld(session.world, session.state, session.events.slice(start, index), session.notices, session.rdpNotices);
+    stepWorld(session.world, session.state, session.events.slice(start, index), session.notices);
   }
 }
 
@@ -136,8 +156,9 @@ export function addEvent(session: Session, event: SessionEvent): void {
   for (const cp of session.checkpoints) if (cp.step <= event.step) checkpoint = cp;
   session.state = restore(checkpoint.json);
   dropAfter(session.checkpoints, (cp) => cp.step > checkpoint.step);
-  dropAfter(session.notices, (n) => n.step >= checkpoint.step);
-  dropAfter(session.rdpNotices, (n) => n.step >= checkpoint.step);
+  dropAfter(session.notices.sim, (n) => n.step >= checkpoint.step);
+  dropAfter(session.notices.rdp, (n) => n.step >= checkpoint.step);
+  dropAfter(session.notices.fdp, (n) => n.step >= checkpoint.step);
   advanceTo(session, present);
 }
 

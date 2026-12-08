@@ -175,6 +175,13 @@ antenas (N-02). Sin ellas, los sensores no se crean y la pantalla lo dice (`sens
 
 - Criterios 4 y 7 de REQUISITOS.md §10 automatizados.
 
+**Depende de.** N-05, para la lista de planes y el detalle desde la etiqueta (punto 4).
+
+**Avance.** Hecho el motor: puntos 1, 2, 3, 5 y 6, y la parte de datos del punto 4
+(`correlationSummary`). `fdp` corre en la sesión después de `rdp`, con su estado en el mismo
+*snapshot*. Los criterios 4 y 7 de §10 son pruebas de `fdp` en verde. Falta la parte de pantalla
+del punto 4, que se hace con N-05.
+
 ### N-07 · Instrucciones desde la etiqueta y comunicaciones con voz
 
 **Cubre.** CU-09, CU-10, CU-14 (texto y colación por voz); §19 nivel 1; RNF-13.

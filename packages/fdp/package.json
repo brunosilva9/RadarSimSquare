@@ -9,9 +9,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@atcsims-radar/rdp": "0.1.0"
+    "@atcsims-radar/rdp": "0.1.0",
+    "@atcsims-radar/sim": "0.1.0",
+    "@brunosilva9/atcsims-core": "0.1.0"
   }
 }
