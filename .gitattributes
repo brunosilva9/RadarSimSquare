@@ -1,0 +1,13 @@
+# Finales de línea deterministas, como en ATCsimS: LF en el repositorio, sin importar el sistema de
+# quien hace el commit. Las pruebas de hash de referencia leen archivos de datos versionados, y un
+# CRLF los cambiaría.
+* text=auto eol=lf
+
+# Binarios: que git no los toque.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ogg binary
+*.mp3 binary
+*.onnx binary
