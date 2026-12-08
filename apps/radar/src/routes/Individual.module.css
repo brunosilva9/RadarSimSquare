@@ -128,9 +128,17 @@
   min-height: 0;
 }
 
-.scope {
+/* El scope arriba y las comunicaciones debajo, a todo el ancho del scope. */
+.scopeColumn {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scope {
+  flex: 1;
+  min-height: 0;
   position: relative;
 }
 

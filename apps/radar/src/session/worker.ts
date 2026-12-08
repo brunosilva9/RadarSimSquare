@@ -13,6 +13,7 @@ import { advanceTo, createSession, initialState, type Session } from '@atcsims-r
 import { addAircraft, createSimState, DT_S } from '@atcsims-radar/sim';
 
 import type { FromWorker, StartMessage, ToWorker } from './protocol.js';
+import { collectReplies, createRadio, transmit, type RadioState } from './radio.js';
 
 /** Cada cuánto se simula y se manda un cuadro, en ms reales. Un barrido dura 4 s o 5 s. */
 const TICK_MS = 250;
@@ -26,6 +27,7 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 
 let session: Session | null = null;
+let radio: RadioState = createRadio();
 let paused = false;
 /** Paso y hora real a partir de los cuales se cuenta el avance. Se rehacen al pausar y al reanudar. */
 let anchorStep = 0;
@@ -53,6 +55,7 @@ function tick(): void {
     post({ type: 'ERROR', message: err instanceof Error ? err.message : String(err) });
     return;
   }
+  for (const reply of collectReplies(session, radio)) post(reply);
   sendFrame();
 }
 
@@ -67,6 +70,7 @@ function start(message: StartMessage): void {
   const sim = createSimState(message.seed);
   for (const spec of message.aircraft) addAircraft(world.base, sim, spec);
   session = createSession(world, initialState(world, sim, message.plans));
+  radio = createRadio();
   paused = false;
   anchorStep = session.state.sim.step;
   anchorMs = performance.now();
@@ -78,7 +82,9 @@ scope.onmessage = (event) => {
   const message = event.data;
   try {
     if (message.type === 'START') start(message);
-    else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {
+    else if (message.type === 'TRANSMIT') {
+      if (session !== null && !transmit(session, radio, message)) post({ type: 'NO_REPLY', transmissionId: message.transmissionId });
+    } else if (message.type === 'PAUSE' && session !== null && message.paused !== paused) {
       paused = message.paused;
       anchorStep = session.state.sim.step;
       anchorMs = performance.now();

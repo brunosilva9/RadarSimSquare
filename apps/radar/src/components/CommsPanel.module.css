@@ -1,0 +1,223 @@
+/* Bajo el scope, a todo el ancho: la línea de órdenes queda donde mira el controlador. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.title {
+  margin: 0;
+  margin-right: auto;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.inline select {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 2px 6px;
+}
+
+.link {
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.inline select:focus-visible,
+.inline input:focus-visible,
+.link:focus-visible,
+.input:focus-visible,
+.send:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.body {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+}
+
+/* Cinco líneas a la vista; lo anterior queda con desplazamiento. */
+.log {
+  flex: 1;
+  min-width: 0;
+  height: 7.5em;
+  margin: 0;
+  padding: 4px 8px;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.CONTROLLER,
+.PILOT,
+.SYSTEM {
+  display: grid;
+  grid-template-columns: auto 6.5em 1fr;
+  gap: 8px;
+}
+
+.time {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.who {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.text {
+  font-family: var(--font-data);
+}
+
+.PILOT .text {
+  color: var(--accent);
+}
+
+.SYSTEM .text {
+  font-family: var(--font-ui);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.help {
+  width: 340px;
+  flex-shrink: 0;
+  max-height: 7.5em;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.helpLead,
+.helpNote {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+}
+
+.commands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 0 0 4px;
+}
+
+.command {
+  display: flex;
+  gap: 6px;
+}
+
+.command dt {
+  min-width: 5.5em;
+  font-family: var(--font-data);
+}
+
+.command dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prompt {
+  min-width: 7ch;
+  font-family: var(--font-data);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-family: var(--font-data);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--warn);
+}
+
+.send {
+  padding: 5px 12px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* Una orden mal escrita no es un fallo de la aplicación: ámbar, como los datos dudosos. */
+.problems {
+  margin: 0;
+  padding: 4px 10px;
+  list-style: none;
+  font-size: 12px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-soft);
+}
+
+/* En un portátil de 1366 px la ayuda se angosta para no tapar el registro. */
+@media (max-width: 1400px) {
+  .help {
+    width: 280px;
+  }
+
+  .commands {
+    grid-template-columns: 1fr;
+  }
+}

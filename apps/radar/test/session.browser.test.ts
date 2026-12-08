@@ -1,12 +1,16 @@
 /**
  * La sesión en su Web Worker, en Firefox (`npm run test:browser -w @atcsims-radar/app`): el mundo
  * armado con la base, el tránsito de demostración y los sensores de prueba llegan como cuadros
- * del scope, con los tres símbolos de CU-04, y la pausa detiene el reloj. Corre en tiempo real.
+ * del scope, con los tres símbolos de CU-04, y la pausa detiene el reloj. Una instrucción de rumbo
+ * llega al piloto con ese indicativo, que la colaciona; a un indicativo que no existe no contesta
+ * nadie (N-07). Corre en tiempo real.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import type { ScopeFrame } from '@atcsims-radar/scope';
+
+import type { ReplyMessage } from '../src/session/protocol.js';
 
 import { AIRCRAFT_TYPES, CATEGORY_PERFORMANCE, PERFORMANCE } from '../../../packages/sim/test/fixtures.js';
 import { startSession } from '../src/session/client.js';
@@ -36,11 +40,15 @@ describe('sesión en el Web Worker', () => {
 
     let latest: { frame: ScopeFrame; paused: boolean } | null = null;
     let error: string | null = null;
+    const replies: ReplyMessage[] = [];
+    const silent: string[] = [];
     const client = startSession(
       { base: world.base, sensors: testSensors(), fdp: world.fdp, seed: DEMO_SEED, aircraft: traffic.aircraft, plans: traffic.plans },
       {
         onMessage: (message) => {
           if (message.type === 'FRAME') latest = { frame: message.frame, paused: message.paused };
+          else if (message.type === 'REPLY') replies.push(message);
+          else if (message.type === 'NO_REPLY') silent.push(message.transmissionId);
           else error = message.message;
         },
       },
@@ -58,6 +66,17 @@ describe('sesión en el Web Worker', () => {
       expect(frame?.plans.length).toBe(traffic.plans.length);
       expect(frame?.tracksWithoutPlan.length).toBeGreaterThan(0);
 
+      const callsign = traffic.plans[0]?.callsign ?? '';
+      client.transmit({ transmissionId: 'tx1', callsign, instructions: [{ kind: 'HEADING', headingDeg: 270, turn: 'LEFT' }, { kind: 'DIRECT', fix: 'NINGUNO' }] });
+      client.transmit({ transmissionId: 'tx2', callsign: 'XXX999', instructions: [{ kind: 'IDENT' }] });
+      // La colación llega tras la demora del piloto, unos segundos.
+      const replyDeadline = performance.now() + 15_000;
+      while (performance.now() < replyDeadline && replies.length === 0) await wait(250);
+      expect(replies.map((r) => [r.transmissionId, r.answers])).toEqual([
+        ['tx1', [{ accepted: true, problem: null }, { accepted: false, problem: 'UNKNOWN_FIX' }]],
+      ]);
+      expect(silent).toEqual(['tx2']);
+
       client.setPaused(true);
       await wait(500);
       const pausedStep = (latest as { frame: ScopeFrame; paused: boolean } | null)?.frame.step;
@@ -67,5 +86,5 @@ describe('sesión en el Web Worker', () => {
     } finally {
       client.stop();
     }
-  }, 30_000);
+  }, 50_000);
 });

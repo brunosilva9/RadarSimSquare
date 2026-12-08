@@ -8,7 +8,7 @@
 import type { FdpConfig, PlanInput } from '@atcsims-radar/fdp';
 import type { SensorConfig } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
-import type { AircraftSpec, SimBase } from '@atcsims-radar/sim';
+import type { AircraftSpec, InstructionProblem, RadarInstruction, SimBase } from '@atcsims-radar/sim';
 
 export interface StartMessage {
   readonly type: 'START';
@@ -20,8 +20,37 @@ export interface StartMessage {
   readonly plans: readonly PlanInput[];
 }
 
-export type ToWorker = StartMessage | { readonly type: 'PAUSE'; readonly paused: boolean };
+/**
+ * Una transmisión del controlador (N-07): el indicativo que dijo y lo que ordenó, con el rumbo ya
+ * en verdadero. La recibe el piloto que tenga ese indicativo: la radio es parte del mundo
+ * simulado, no de la pantalla, que no conoce los identificadores del simulador.
+ */
+export interface TransmitMessage {
+  readonly type: 'TRANSMIT';
+  readonly transmissionId: string;
+  readonly callsign: string;
+  readonly instructions: readonly RadarInstruction[];
+}
+
+export type ToWorker = StartMessage | { readonly type: 'PAUSE'; readonly paused: boolean } | TransmitMessage;
+
+/** Lo que el piloto contestó a una instrucción de la transmisión. */
+export interface PilotAnswer {
+  readonly accepted: boolean;
+  readonly problem: InstructionProblem | null;
+}
+
+/** La colación, cuando el piloto contestó todas las instrucciones de la transmisión, en su orden. */
+export interface ReplyMessage {
+  readonly type: 'REPLY';
+  readonly transmissionId: string;
+  readonly step: number;
+  readonly answers: readonly PilotAnswer[];
+}
 
 export type FromWorker =
   | { readonly type: 'FRAME'; readonly frame: ScopeFrame; readonly paused: boolean }
+  | ReplyMessage
+  /** Ninguna aeronave tiene ese indicativo: nadie contesta. */
+  | { readonly type: 'NO_REPLY'; readonly transmissionId: string }
   | { readonly type: 'ERROR'; readonly message: string };

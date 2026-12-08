@@ -3,7 +3,8 @@
  *
  * Por ahora corre un tránsito de demostración para revisar la presentación con el ATC; N-08 trae
  * la elección del tránsito, la velocidad y el registro. La sesión corre en un Web Worker y la
- * pantalla recibe solo lo observado y lo autorizado (PLAN.md §4.9).
+ * pantalla recibe solo lo observado y lo autorizado (PLAN.md §4.9). Las instrucciones salen por la
+ * línea de órdenes y el piloto colaciona con voz (N-07).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,11 +14,15 @@ import { Link } from 'react-router-dom';
 import { DEFAULT_SCOPE_OPTIONS, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
 import type { ScopeController } from '@atcsims-radar/scope/render';
 
+import { callsignOfTrack } from '../comms/controller.js';
+import { useRadio } from '../comms/useRadio.js';
+import { CommsPanel } from '../components/CommsPanel.js';
 import { ScopeLegend, ScopeSettings } from '../components/ScopeSettings.js';
 import { ScopeView } from '../components/ScopeView.js';
 import { TrackPanel } from '../components/TrackPanel.js';
 import type { NavBase } from '../navdata/types.js';
-import { startSession } from '../session/client.js';
+import { startSession, type SessionClient } from '../session/client.js';
+import type { TransmitMessage } from '../session/protocol.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
 import { DEMO_COUNTS, DEMO_SEED, demoTraffic } from '../world/demoTraffic.js';
@@ -69,7 +74,13 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
   const [measureMode, setMeasureMode] = useState(false);
   const [range, setRange] = useState(INITIAL_RANGE_NM);
   const controllerRef = useRef<ScopeController | null>(null);
-  const pauseRef = useRef<((paused: boolean) => void) | null>(null);
+  const clientRef = useRef<SessionClient | null>(null);
+  const commandRef = useRef<HTMLInputElement | null>(null);
+  const send = useCallback((message: Omit<TransmitMessage, 'type'>) => clientRef.current?.transmit(message), []);
+  const radio = useRadio({ nav, frame, selected, variationDeg: world.variationDeg, send: frame === null ? null : send });
+  // El worker contesta desde un efecto: siempre con los manejadores del último render.
+  const radioRef = useRef(radio);
+  radioRef.current = radio;
 
   const baseHasSensors = world.sensors.length > 0;
   const sensors = useMemo(
@@ -83,6 +94,7 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
     setEngineError(null);
     setPaused(false);
     setSelected(null);
+    radioRef.current.reset();
     if (sensors.length === 0 || demo.traffic === null) return;
     const client = startSession(
       { base: world.base, sensors, fdp: world.fdp, seed: DEMO_SEED, aircraft: demo.traffic.aircraft, plans: demo.traffic.plans },
@@ -91,16 +103,24 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
           if (message.type === 'FRAME') {
             setFrame(message.frame);
             setPaused(message.paused);
-          } else setEngineError(message.message);
+          } else if (message.type === 'REPLY') radioRef.current.onReply(message);
+          else if (message.type === 'NO_REPLY') radioRef.current.onNoReply(message.transmissionId);
+          else setEngineError(message.message);
         },
       },
     );
-    pauseRef.current = client.setPaused;
+    clientRef.current = client;
     return () => {
       client.stop();
-      pauseRef.current = null;
+      clientRef.current = null;
     };
   }, [world, sensors, demo, run]);
+
+  // Elegir una aeronave deja la línea de órdenes lista para escribirle.
+  const onSelect = useCallback((id: number | null) => {
+    setSelected(id);
+    if (id !== null) commandRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // El alcance se muestra redondeado: no hace falta volver a pintar el panel en cada cuadro de un zoom.
   const onRangeChange = useCallback((next: number) => setRange((r) => (Math.round(r) === Math.round(next) ? r : next)), []);
@@ -170,7 +190,7 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
           </button>
         </div>
         <div className={styles.toolGroup}>
-          <button type="button" className={styles.button} disabled={!running} onClick={() => pauseRef.current?.(!paused)}>
+          <button type="button" className={styles.button} disabled={!running} onClick={() => clientRef.current?.setPaused(!paused)}>
             {paused ? t('individual.resume') : t('individual.pause')}
           </button>
           <label className={styles.inline}>
@@ -206,7 +226,8 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
       </ul>
 
       <div className={styles.work}>
-        <div className={styles.scope}>
+        <div className={styles.scopeColumn}>
+          <div className={styles.scope}>
           <ScopeView
             frame={frame}
             videoMap={world.videoMap}
@@ -215,9 +236,21 @@ function IndividualView({ nav, world }: { nav: NavBase; world: RadarWorld }) {
             variationDeg={world.variationDeg}
             measureMode={measureMode}
             initialRangeNm={INITIAL_RANGE_NM}
-            onSelect={setSelected}
+            onSelect={onSelect}
             onRangeChange={onRangeChange}
             controllerRef={controllerRef}
+          />
+          </div>
+          <CommsPanel
+            entries={radio.entries}
+            target={selected === null ? null : callsignOfTrack(frame, selected)}
+            language={radio.language}
+            onLanguageChange={radio.setLanguage}
+            voiceOn={radio.voiceOn}
+            voiceAvailable={radio.voiceAvailable}
+            onVoiceChange={radio.setVoiceOn}
+            onSubmit={radio.submit}
+            inputRef={commandRef}
           />
         </div>
         <aside className={styles.panel} aria-label={t('individual.panel')}>
