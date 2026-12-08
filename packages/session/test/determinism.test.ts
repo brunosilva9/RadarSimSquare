@@ -1,0 +1,154 @@
+/**
+ * Pruebas obligatorias del motor determinista (skill `motor-determinista`): reproducibilidad,
+ * snapshot, evento tardío e independencia de flujos, y el rendimiento del rehecho (RNF-02).
+ * Si una falla, no se ajusta la prueba: se busca la fuente de no determinismo.
+ */
+
+import { addAircraft, stepSim, type InstructionEvent, type RadarInstruction, type SimNotice } from '@atcsims-radar/sim';
+import { describe, expect, it } from 'vitest';
+import { scenario, spec, testBase } from '../../sim/test/fixtures.js';
+import {
+  addEvent,
+  advanceBy,
+  advanceTo,
+  canonicalJson,
+  createSession,
+  restore,
+  snapshot,
+  stateHash,
+  type Session,
+} from '../src/index.js';
+
+const base = testBase({ qnhHpa: 1009 });
+
+function instruction(step: number, aircraftId: string, seq: number, value: RadarInstruction, author = 'ctl'): InstructionEvent {
+  return { kind: 'INSTRUCTION', step, author, seq, aircraftId, instructionId: `${author}-${seq}`, instruction: value };
+}
+
+/** Un guion de instrucciones repartidas en los primeros 5 minutos, a varias aeronaves. */
+function script(): InstructionEvent[] {
+  return [
+    instruction(40, 'AC00', 1, { kind: 'HEADING', headingDeg: 135, turn: 'LEFT' }),
+    instruction(40, 'AC03', 2, { kind: 'LEVEL_CHANGE', altitudeFt: 5000, reference: 'ALT' }),
+    instruction(120, 'AC05', 3, { kind: 'SPEED_RESTRICTION', iasKt: 210 }),
+    instruction(120, 'AC01', 1, { kind: 'DIRECT', fix: 'WEST' }, 'ins'),
+    instruction(400, 'AC07', 4, { kind: 'TURN_BY', degrees: 40, turn: 'RIGHT' }),
+    instruction(401, 'AC09', 5, { kind: 'LEVEL_CHANGE', altitudeFt: 15000, reference: 'FL' }),
+    instruction(700, 'AC00', 6, { kind: 'RESUME_OWN_NAVIGATION' }),
+    instruction(700, 'AC02', 7, { kind: 'SQUAWK', code: '6543' }),
+    instruction(900, 'AC11', 8, { kind: 'SPEED_RESTRICTION', iasKt: null }),
+    instruction(1100, 'AC04', 9, { kind: 'IDENT' }),
+  ];
+}
+
+function sessionWithScript(count = 12): Session {
+  const session = createSession(base, scenario(base, count));
+  for (const ev of script()) addEvent(session, ev);
+  return session;
+}
+
+const TEN_MINUTES = 2400;
+
+describe('determinismo', () => {
+  it('reproducibilidad: el mismo escenario, semilla y eventos dan el mismo estado', () => {
+    const a = sessionWithScript();
+    const b = sessionWithScript();
+    advanceTo(a, TEN_MINUTES);
+    advanceTo(b, TEN_MINUTES);
+    expect(canonicalJson(a.state)).toBe(canonicalJson(b.state));
+    expect(stateHash(a.state)).toBe(stateHash(b.state));
+    expect(a.notices).toEqual(b.notices);
+    // Que el guion haya tenido efecto: sin él, el estado sería otro.
+    const silent = createSession(base, scenario(base, 12));
+    advanceTo(silent, TEN_MINUTES);
+    expect(stateHash(silent.state)).not.toBe(stateHash(a.state));
+  });
+
+  it('snapshot: N pasos de corrido igual a K, serializar, restaurar y N − K', () => {
+    const straight = sessionWithScript();
+    advanceTo(straight, TEN_MINUTES);
+
+    for (const k of [1, 403, 1199]) {
+      const first = sessionWithScript();
+      advanceTo(first, k);
+      const resumed = createSession(base, restore(snapshot(first.state)));
+      for (const ev of script()) if (ev.step >= k) addEvent(resumed, ev);
+      advanceTo(resumed, TEN_MINUTES);
+      expect(canonicalJson(resumed.state)).toBe(canonicalJson(straight.state));
+    }
+  });
+
+  it('evento tardío: recibirlo después de su paso y rehacer da lo mismo que a tiempo', () => {
+    const onTime = sessionWithScript();
+    const late = createSession(base, scenario(base, 12));
+    const events = script();
+    for (const ev of events.slice(0, 6)) addEvent(late, ev);
+    advanceTo(late, 760);
+    // Los eventos de los pasos 700 llegan 60 pasos tarde; los demás, a tiempo.
+    for (const ev of events.slice(6)) addEvent(late, ev);
+    // Un evento repetido no cambia nada.
+    addEvent(late, events[6] as InstructionEvent);
+
+    advanceTo(onTime, TEN_MINUTES);
+    advanceTo(late, TEN_MINUTES);
+    expect(canonicalJson(late.state)).toBe(canonicalJson(onTime.state));
+    expect(late.notices).toEqual(onTime.notices);
+  });
+
+  it('evento tardío más viejo que la ventana: rehace desde el estado inicial', () => {
+    const onTime = sessionWithScript();
+    const late = createSession(base, scenario(base, 12), { maxCheckpoints: 3 });
+    advanceTo(late, 1500);
+    for (const ev of script()) addEvent(late, ev);
+    advanceTo(onTime, 1500);
+    expect(canonicalJson(late.state)).toBe(canonicalJson(onTime.state));
+  });
+
+  it('independencia de flujos: agregar una aeronave no cambia las demoras de las demás', () => {
+    const delaysOf = (withExtra: boolean): SimNotice[] => {
+      const initial = scenario(base, 6);
+      if (withExtra) addAircraft(base, initial, spec({ id: 'AB00', position: { x: 5, y: 5 } }));
+      const session = createSession(base, initial);
+      for (const ev of script()) addEvent(session, ev);
+      advanceTo(session, TEN_MINUTES);
+      return session.notices.filter((n) => n.aircraftId !== 'AB00');
+    };
+    const without = delaysOf(false);
+    expect(without.length).toBeGreaterThan(0);
+    expect(delaysOf(true)).toEqual(without);
+  });
+
+  it('el estado restaurado sigue siendo JSON puro: sin undefined ni NaN', () => {
+    const session = sessionWithScript();
+    advanceTo(session, TEN_MINUTES);
+    const json = snapshot(session.state);
+    expect(json).not.toContain('null,null,null');
+    expect(canonicalJson(restore(json))).toBe(canonicalJson(session.state));
+    expect(json).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('rechaza un evento anterior al inicio de la sesión', () => {
+    const session = sessionWithScript();
+    advanceTo(session, 100);
+    const resumed = createSession(base, restore(snapshot(session.state)));
+    expect(() => addEvent(resumed, instruction(50, 'AC00', 99, { kind: 'IDENT' }))).toThrow();
+  });
+});
+
+describe('rendimiento (RNF-02)', () => {
+  it('rehacer 60 s con 30 aeronaves toma menos de 50 ms', () => {
+    const session = createSession(base, scenario(base, 30));
+    advanceBy(session, 400);
+    const json = snapshot(session.state);
+    const timings: number[] = [];
+    // Se toma el mejor de varias corridas: la primera incluye la compilación del JIT y el equipo
+    // de CI puede tener ruido; lo que se mide es lo que cuesta el motor.
+    for (let run = 0; run < 7; run++) {
+      const state = restore(json);
+      const start = Date.now();
+      for (let i = 0; i < 240; i++) stepSim(base, state, []);
+      timings.push(Date.now() - start);
+    }
+    expect(Math.min(...timings)).toBeLessThan(50);
+  });
+});

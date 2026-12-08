@@ -1,4 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // Las pruebas que leen archivos usan Node; se revisan con tsconfig.node.json para que los tipos
+  // de Node no lleguen al motor.
+  "exclude": ["test/**/*.node.test.ts"]
 }

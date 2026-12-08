@@ -1,0 +1,63 @@
+/**
+ * Instrucciones del controlador al piloto (D-02: tipo propio del radar en la etapa 1).
+ *
+ * `Instruction` de `core` está pensada para tiempo discreto (minutos UTC, `VECTOR` como millas de
+ * más); el radar necesita rumbos y el paso de simulación (REQUISITOS.md §17.3). Donde el
+ * significado coincide se usa el mismo nombre de `core` (`LEVEL_CHANGE`, `SPEED_RESTRICTION`,
+ * `DIRECT`), para que la conversión al subconjunto común sea directa cuando ATCsimS lea una
+ * corrida (M-08). La aproximación, la SID, la STAR y la espera llegan en la etapa 2 (M-02).
+ */
+
+export type TurnDirection = 'LEFT' | 'RIGHT';
+
+/** Referencia de un nivel: nivel de vuelo (altitud de presión) o altitud con el QNH del ejercicio. */
+export type LevelReference = 'FL' | 'ALT';
+
+export type RadarInstruction =
+  /** Rumbo verdadero. La interfaz convierte el magnético con la variación de SCEL. */
+  | { readonly kind: 'HEADING'; readonly headingDeg: number; readonly turn: TurnDirection | null }
+  /** Virar N grados desde el rumbo que tenga al ejecutar. */
+  | { readonly kind: 'TURN_BY'; readonly degrees: number; readonly turn: TurnDirection }
+  /** Nivel en pies: FL090 es `{ altitudeFt: 9000, reference: 'FL' }`. */
+  | { readonly kind: 'LEVEL_CHANGE'; readonly altitudeFt: number; readonly reference: LevelReference }
+  /** IAS asignada (D-07). null = reanudar la velocidad normal. */
+  | { readonly kind: 'SPEED_RESTRICTION'; readonly iasKt: number | null }
+  | { readonly kind: 'DIRECT'; readonly fix: string }
+  /** Retomar la ruta en el siguiente fix no sobrevolado. */
+  | { readonly kind: 'RESUME_OWN_NAVIGATION' }
+  | { readonly kind: 'SQUAWK'; readonly code: string }
+  | { readonly kind: 'IDENT' };
+
+export type InstructionKind = RadarInstruction['kind'];
+
+/** Por qué una instrucción no se puede ejecutar. El piloto la colaciona como «imposible». */
+export type InstructionProblem =
+  | 'INVALID_VALUE'
+  | 'UNKNOWN_FIX'
+  | 'NO_ROUTE_TO_RESUME';
+
+const SQUAWK = /^[0-7]{4}$/;
+
+/** Validación de forma, sin mirar el estado. Lo que depende del estado lo revisa el piloto. */
+export function validateInstruction(instruction: RadarInstruction): InstructionProblem | null {
+  switch (instruction.kind) {
+    case 'HEADING':
+      return isFiniteBetween(instruction.headingDeg, 0, 360) ? null : 'INVALID_VALUE';
+    case 'TURN_BY':
+      return isFiniteBetween(instruction.degrees, 1, 359) ? null : 'INVALID_VALUE';
+    case 'LEVEL_CHANGE':
+      return isFiniteBetween(instruction.altitudeFt, 0, 60000) ? null : 'INVALID_VALUE';
+    case 'SPEED_RESTRICTION':
+      return instruction.iasKt === null || isFiniteBetween(instruction.iasKt, 60, 400) ? null : 'INVALID_VALUE';
+    case 'SQUAWK':
+      return SQUAWK.test(instruction.code) ? null : 'INVALID_VALUE';
+    case 'DIRECT':
+    case 'RESUME_OWN_NAVIGATION':
+    case 'IDENT':
+      return null;
+  }
+}
+
+function isFiniteBetween(value: number, min: number, max: number): boolean {
+  return Number.isFinite(value) && value >= min && value <= max;
+}

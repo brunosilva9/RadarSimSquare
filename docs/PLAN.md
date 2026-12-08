@@ -165,24 +165,35 @@ tamaño del paso.
 
 ### 4.5. Modelo de vuelo y piloto (`sim`)
 
-**Estado de una aeronave** (serializable, sin clases):
+**Estado de una aeronave** (serializable, sin clases). La definición vigente está en
+`packages/sim/src/aircraft.ts`; en resumen:
 
 ```ts
 interface AircraftState {
   readonly id: string;                 // id del Flight o generado
   readonly callsign: string;
   readonly icaoType: string;
+  readonly category: AircraftCategory;  // jet si el tipo no existe o no tiene categoría (declarado)
+  readonly table: TableKey;            // tabla de performance que usa
+  readonly speedCapKt: number | null;  // tope de aircraftSpeedCap
   x: number; y: number;                // NM en el plano local
-  pressureAltFt: number;               // altitud de presión (ISA)
-  headingTrue: number;                 // grados
+  pressureAltFt: number;               // nivel real: altitud de presión (ISA)
+  headingDeg: number;                  // rumbo verdadero
   tasKt: number;                       // = GS mientras no haya viento
   verticalFpm: number;
-  targets: Targets;                    // rumbo y sentido de viraje, nivel, velocidad, directo, ruta
+  lateral: LateralTarget;              // rumbo y sentido de viraje, directo o ruta
+  readonly route: readonly string[];   // fixes con coordenadas, en orden
+  routeIndex: number;
+  targetAltFt: number;                 // nivel seleccionado por el piloto, no el autorizado
+  speed: SpeedTarget;                  // perfil o IAS asignada
   transponder: Transponder;            // modo A, C activado, dirección y FlightID de modo S, IDENT hasta el paso n
-  pilot: PilotState;                   // instrucciones pendientes con su paso de ejecución
-  assumptions: readonly string[];      // supuestos declarados (dato faltante, valor provisional)
+  pilot: PilotState;                   // flujo PRNG propio e instrucciones pendientes
+  assumptions: Assumption[];           // supuestos declarados, con código y detalle
 }
 ```
+
+El nivel autorizado vive en `fdp` (N-06) y el reportado sale del modo C en `rdp` (N-04): `sim` solo
+conoce el nivel real y el que el piloto seleccionó.
 
 **Viraje.** Régimen igual al menor entre 3°/s y el de 25° de alabeo, el criterio de PANS-OPS
 (Doc 8168): `ROT = min(3, 1091 · tan 25° / TAS)` °/s. Una aeronave a 250 kt TAS vira a unos 2,0°/s
@@ -285,9 +296,11 @@ tracker.
 ### 4.8. Comunicaciones (`comms`)
 
 - **`RadarInstruction`** (D-02), definida en `sim` porque es el piloto quien la ejecuta; `comms`
-  la produce y la dice. Tipos: `HEADING` (rumbo y sentido), `TURN_BY` (grados y sentido), `LEVEL`
-  (nivel o altitud), `SPEED` (IAS, mantener o sin restricción), `DIRECT` (fix), `SQUAWK`, `IDENT`,
-  `CONTACT` (frecuencia). En la etapa 2 se suman las de procedimientos y aproximación.
+  la produce y la dice. Usa los nombres de `InstructionKind` de `core` donde coinciden. Tipos desde
+  N-03: `HEADING` (rumbo y sentido), `TURN_BY` (grados y sentido), `LEVEL_CHANGE` (nivel o
+  altitud), `SPEED_RESTRICTION` (IAS o sin restricción), `DIRECT` (fix), `RESUME_OWN_NAVIGATION`
+  (volver a la ruta), `SQUAWK` e `IDENT`. N-07 suma `CONTACT` (frecuencia); en la etapa 2 se suman
+  las de procedimientos y aproximación.
 - **Entrada:** clic en la etiqueta con menús, y una línea de órdenes compacta (indicativo y órdenes
   abreviadas) con ayuda en pantalla. La sintaxis se define en N-07; sirve de referencia la de
   openScope (MIT), adaptada al español.
@@ -433,7 +446,7 @@ antes de cada ítem:
 | Antes de | Decisión |
 |---|---|
 | N-01 | D-04: nombre visible del producto (el repositorio ya es `RadarSimSquare`) |
-| N-03 | D-02 (tipo de instrucción) y D-07 (velocidad asignada) |
+| N-03 | D-02 (tipo de instrucción) y D-07 (velocidad asignada): adoptadas en N-03 con la recomendación de REQUISITOS.md §23, revisables |
 | N-05 | D-09 (símbolos y etiqueta de referencia) y D-05 (fondo) |
 | N-07 | D-06 (fraseología de referencia) y D-08 (dónde viven las plantillas) |
 | N-09 | D-01 (confirmar eventos por Firestore con la latencia medida) |
@@ -442,7 +455,8 @@ antes de cada ítem:
 
 ## 9. Próximos pasos
 
-1. **Usuario:** revisar este plan y REQUISITOS.md v0.4; decidir D-02, D-04 y D-07.
+1. **Usuario:** revisar este plan y REQUISITOS.md v0.4; decidir D-04 y confirmar o cambiar D-02 y
+   D-07, que N-03 adoptó con la recomendación.
 2. **Usuario y ATC:** cargar en ATCsimS las coordenadas y elevación de las antenas y de SCEL
    (ATCsimS N-13), que son el primer bloqueo.
 3. **Agente:** N-01, que no depende de ningún dato.

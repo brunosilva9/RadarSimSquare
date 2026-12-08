@@ -90,8 +90,9 @@ Packages, pasan `typecheck`, 21 pruebas y `build` en el repositorio. Los 6 secre
 corrida sobre Firestore el 2026-12-08, da 3 antenas sin posición, SCEL sin coordenadas, 54 fixes
 sin coordenadas (uno es el punto de altitud 4000FT; en los procedimientos SUR, 18 de 51), DEP,
 TEGEB2 y TOY como coordenadas imposibles, 4 pistas sin umbral, sin variación magnética, sin
-polígono del TMA y 36 operadores sin designador. Falta: la primera corrida de CI y entrar con un
-usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
+polígono del TMA y 36 operadores sin designador. La primera corrida de CI pasó (typecheck, test,
+build y publicación en Pages) instalando los paquetes con el token del workflow. Falta entrar con
+un usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
 
 ### N-02 · Datos de vigilancia en ATCsimS
 
@@ -117,48 +118,6 @@ longitud igual a su latitud.
 - Los fixes de las SID y STAR de la configuración SUR tienen posición en Firestore.
 
 **Depende de.** ATCsimS N-03, N-13, N-14 y N-15.
-
-### N-03 · Motor de vuelo determinista
-
-**Cubre.** CU-09, CU-10 (rumbo, nivel, velocidad, directo), CU-13, CU-15 (piloto automático); §12-D,
-§20.1, §20.3; RNF-01, RNF-02, RNF-11.
-
-**Contexto.** ATCsimS calcula horas de paso por punto; el radar necesita aeronaves que se muevan de
-forma continua y respondan con inercia. El motor debe ser determinista entre puestos y entre
-navegadores para el multipuesto y la repetición (skill `motor-determinista`, PLAN.md §4.2–§4.5).
-
-**Alcance.**
-
-1. `packages/sim`: paso fijo de 0,25 s, estado serializable, PRNG con flujos por clave.
-2. `sim/detmath` (trigonometría con operaciones básicas) y prueba que impide usar las funciones
-   trascendentes de `Math`, `Math.random` y el reloj del equipo en `sim`, `rdp`, `fdp` y `session`.
-3. Plano local azimutal equidistante centrado en SCEL (o en el promedio de los fixes del TMA,
-   declarado, mientras falte SCEL).
-4. Aeronave con posición, rumbo, velocidad y altitud de presión; viraje al menor entre 3°/s y 25° de
-   alabeo; ascenso y descenso con el régimen de su categoría; nivelación progresiva; aceleración
-   provisional.
-5. Velocidad: perfil de `core` con tope de la aeronave; velocidad asignada según D-07.
-6. Navegación: mantener rumbo, directo a un fix y ruta fix a fix con los fixes que tienen
-   coordenadas; los demás se saltan y se declaran.
-7. Piloto automático: colación y ejecución con demoras del PRNG; nivel autorizado, reportado y real
-   separados.
-8. `packages/session` mínimo: avanzar N pasos, aplicar eventos con paso, *snapshot* y restauración.
-
-**Criterios de aceptación.**
-
-- Pruebas de reproducibilidad, *snapshot*, evento tardío e independencia de flujos en verde.
-- A 250 kt TAS, un viraje de 90° tarda 44 ± 1 s; a 150 kt TAS, 30 ± 1 s.
-- Con descenso de FL100 a FL060, la aeronave llega con el régimen de su categoría y no se pasa del
-  nivel.
-- Criterios 5 y 6 de REQUISITOS.md §10 automatizados.
-- Rehacer 60 s con 30 aeronaves toma menos de 50 ms (RNF-02).
-
-**Decisiones pendientes.**
-
-- D-02: tipo de instrucción (recomendación: propio del radar en la etapa 1).
-- D-07: cómo se interpreta una velocidad asignada.
-
-**Depende de.** N-01.
 
 ### N-04 · Sensores PSR y SSR, seguimiento y asociación
 
@@ -187,7 +146,7 @@ plots independientes y el RDP mantiene pistas (§12-A, §13; PLAN.md §4.6).
 - Con 15 rpm, cada pista se actualiza cada 4 s; con 12 rpm, cada 5 s.
 - La prueba de referencia da el mismo hash en Node y en Firefox.
 
-**Depende de.** N-03. Para ver blancos en la aplicación: coordenadas de antenas (N-02); las
+**Depende de.** Para ver blancos en la aplicación: coordenadas de antenas (N-02); las
 pruebas usan sensores de prueba que solo existen en ellas.
 
 ### N-05 · Presentación radar básica
@@ -275,7 +234,7 @@ pruebas usan sensores de prueba que solo existen en ellas.
 - D-06: fraseología de referencia y quién la valida.
 - D-08: dónde viven las plantillas (recomendación: en el repo durante la etapa 1).
 
-**Depende de.** N-03, N-05.
+**Depende de.** N-05.
 
 ### N-08 · Modo individual jugable
 

@@ -13,6 +13,10 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
+    // Sin esto, TypeScript suma solo cada @types instalado, y @types/node llega como dependencia
+    // transitiva: el motor podría usar process o setTimeout sin error. Quien necesite tipos de un
+    // entorno los pide en su tsconfig (la app, vite/client; las pruebas en Node, node).
+    "types": [],
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   }

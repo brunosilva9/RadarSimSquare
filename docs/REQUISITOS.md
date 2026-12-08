@@ -1210,12 +1210,12 @@ trabajo dos veces.
 | ID | Decisión | Recomendación |
 |---|---|---|
 | D-01 | Arquitectura multipuesto: eventos por Firestore, RTDB o servidor Node | Simulación determinista con eventos por Firestore (§20.3) |
-| D-02 | Ampliar `InstructionKind` en `core` o tipo propio del radar | Tipo propio en la etapa 1, con conversión al subconjunto de `core`; la parte común se propone a `core` cuando se estabilice (§17.3). Cambia la recomendación de la versión 0.3 |
+| D-02 | Ampliar `InstructionKind` en `core` o tipo propio del radar | Tipo propio en la etapa 1, con conversión al subconjunto de `core`; la parte común se propone a `core` cuando se estabilice (§17.3). Cambia la recomendación de la versión 0.3. **Adoptada en N-03, revisable:** `RadarInstruction` en `sim`, con los nombres de `core` donde coinciden (`LEVEL_CHANGE`, `SPEED_RESTRICTION`, `DIRECT`); la conversión se escribe cuando algo la use |
 | D-03 | Espacios aéreos y altitudes mínimas: ¿en ATCsimS o en el radar? | En ATCsimS, editables en `/admin`: espacios aéreos en la colección `airspaces` de ATCsimS N-05, ampliando su `type` (§17.5) |
 | D-04 | Nombre del repositorio y del producto | Repositorio: `RadarSimSquare` (ya creado). Paquetes internos: `@atcsims-radar/*`. Nombre visible del producto: pendiente |
 | D-05 | Fondo con MapLibre o solo mapa de video | Solo mapa de video en etapa 1; MapLibre opcional |
 | D-06 | Fraseología española de referencia (DGAC) y quién la valida | Validar con un controlador del TMA Santiago |
-| D-07 | Cómo se interpreta una velocidad asignada | La tabla de performance de ATCsimS trae IAS y GS por nivel sin una atmósfera coherente (FL190: IAS 280 kt, GS 330 kt). Se recomienda convertir la IAS asignada con la razón GS/IAS de la tabla en ese nivel: reproduce los números de ATCsimS y no inventa una atmósfera. Alternativa: atmósfera ISA, más realista pero con números distintos de ATCsimS |
+| D-07 | Cómo se interpreta una velocidad asignada | La tabla de performance de ATCsimS trae IAS y GS por nivel sin una atmósfera coherente (FL190: IAS 280 kt, GS 330 kt). Se recomienda convertir la IAS asignada con la razón GS/IAS de la tabla en ese nivel: reproduce los números de ATCsimS y no inventa una atmósfera. Alternativa: atmósfera ISA, más realista pero con números distintos de ATCsimS. **Adoptada en N-03, revisable:** razón GS/IAS de la tabla; sin IAS en la tabla (turbohélice y pistón), la asignada se toma como GS y se declara |
 | D-08 | Dónde viven las plantillas de fraseología | En `packages/comms`, versionadas, durante la etapa 1; colección `radarPhraseology` solo si el ATC necesita editarlas sin publicar (§17.5) |
 | D-09 | Símbolos y formato de etiqueta de referencia | Los del sistema que usa hoy la dependencia, descritos por el ATC; mientras tanto, formas genéricas distinguibles sin color (skill `interfaz-radar`) |
 
