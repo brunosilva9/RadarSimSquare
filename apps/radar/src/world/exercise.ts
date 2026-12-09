@@ -149,7 +149,9 @@ function routeOf(nav: NavBase, flight: ExerciseFlight): { route: readonly string
   if (flight.procedureIdent === null) return { problem: 'NO_ROUTE', detail: null };
   const procedure = nav.procedures.find((p) => p.ident === flight.procedureIdent);
   if (procedure === undefined) return { problem: 'UNKNOWN_PROCEDURE', detail: flight.procedureIdent };
-  const route = [...procedure.legs].sort((a, b) => a.seq - b.seq).map((l) => l.fix);
+  // En el orden guardado, como calcula ATCsimS: 12 procedimientos de Firestore tienen un tramo
+  // sin `seq`, y ordenar por él ponía ese tramo (el fix de salida) primero (ATCsimS N-03).
+  const route = procedure.legs.map((l) => l.fix);
   return route.length > 0 ? { route } : { problem: 'NO_ROUTE', detail: flight.procedureIdent };
 }
 

@@ -167,6 +167,17 @@ describe('ubicar los vuelos', () => {
     expect(placed[0]?.spec.pressureAltFt).toBeGreaterThan(1400);
   });
 
+  it('la ruta sigue el orden guardado de los tramos, aunque uno no tenga secuencia, como en ATCsimS', () => {
+    // Como DONTI5B en Firestore: el último tramo sin `seq`.
+    const alfa = n.procedures.find((p) => p.ident === 'ALFA1A');
+    if (alfa === undefined) throw new Error('sin ALFA1A');
+    const last = alfa.legs.length - 1;
+    const withoutSeq: Procedure = { ...alfa, ident: 'ALFA1B', legs: alfa.legs.map((l, i) => (i === last ? { ...l, seq: null as unknown as number } : l)) };
+    const withNullSeq = nav({ procedures: [...n.procedures, withoutSeq] });
+    const { placed } = placeFlights(withNullSeq, worldOf(withNullSeq), [flight({ id: 'A', procedureIdent: 'ALFA1B' })], START);
+    expect(placed[0]?.plan.route).toEqual(['ALFA', 'BRAVO', 'CHARLY']);
+  });
+
   it('lo que no se puede ubicar queda listado con el motivo', () => {
     const withoutScelPosition = nav({ aerodromes: [{ icao: 'SCEL', name: 'Santiago' }], fixes: [...nav().fixes, fix('ORIGEN', 'WAYPOINT', -33.4, -70.8)] });
     const { placed, unplaced } = placeFlights(
