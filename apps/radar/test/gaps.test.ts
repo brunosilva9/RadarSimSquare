@@ -70,6 +70,13 @@ describe('findGaps', () => {
     ]);
   });
 
+  it('un punto DME ya definido pero sin posición dice que falta guardarlo de nuevo (ATCsimS N-13)', () => {
+    const definido = { ...fix('D25AMB', 'DME_FIX', null, null), dmeNavaid: 'AMB', dmeRadialDeg: 178, dmeDistanceNm: 25 };
+    const fixes = base().fixes.map((f) => (f.ident === 'D25AMB' ? definido : f));
+    const record = gap(base({ fixes }), 'fixes').records.find((r) => r.id === 'D25AMB');
+    expect(record).toEqual({ id: 'D25AMB', reason: 'dmeNotPlaced', configurations: ['SUR'] });
+  });
+
   it('no cuenta el punto de altitud como faltante, aunque lo liste', () => {
     const g = gap(base(), 'fixes');
     expect(g.records).toHaveLength(5);

@@ -116,7 +116,8 @@ export const en: Messages = {
     reasons: {
       noPosition: 'no coordinates',
       noElevation: 'no elevation',
-      dmeWithoutDefinition: 'DME fix: navaid, radial and distance missing',
+      dmeWithoutDefinition: 'DME fix: navaid, radial and distance missing; ATCsimS computes the position from them',
+      dmeNotPlaced: 'DME fix without position: save it again in ATCsimS once its navaid has coordinates and declination',
       altitudePoint: 'altitude point: needs no position',
       noType: 'no type',
       positiveLatitude: 'positive latitude ({{lat}}, {{lon}})',

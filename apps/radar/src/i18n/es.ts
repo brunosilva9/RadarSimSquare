@@ -120,7 +120,8 @@ export const es = {
     reasons: {
       noPosition: 'sin coordenadas',
       noElevation: 'sin elevación',
-      dmeWithoutDefinition: 'punto DME: falta radioayuda, radial y distancia',
+      dmeWithoutDefinition: 'punto DME: falta radioayuda, radial y distancia; ATCsimS calcula la posición con ellos',
+      dmeNotPlaced: 'punto DME sin posición: guárdalo de nuevo en ATCsimS cuando su radioayuda tenga coordenadas y declinación',
       altitudePoint: 'punto de altitud: no necesita posición',
       noType: 'sin tipo',
       positiveLatitude: 'latitud positiva ({{lat}}, {{lon}})',

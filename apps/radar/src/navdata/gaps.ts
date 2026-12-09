@@ -9,7 +9,7 @@
  * se cuentan cada vez.
  */
 
-import type { Configuration, Fix } from '@brunosilva9/atcsims-core';
+import { dmeDefinitionOf, type Configuration, type Fix } from '@brunosilva9/atcsims-core';
 
 import type { LatLon, NavBase } from './types.js';
 
@@ -27,6 +27,7 @@ export type GapReason =
   | 'noPosition'
   | 'noElevation'
   | 'dmeWithoutDefinition'
+  | 'dmeNotPlaced'
   | 'altitudePoint'
   | 'noType'
   | 'positiveLatitude'
@@ -135,7 +136,9 @@ function fixReason(fix: Fix): GapReason {
   const type: string | undefined = fix.type;
   if (!type) return 'noType';
   if (type === 'ALTITUDE_POINT') return 'altitudePoint';
-  if (type === 'DME_FIX') return 'dmeWithoutDefinition';
+  // Con radioayuda, radial y distancia, el /admin de ATCsimS calcula la posición al guardar
+  // (ATCsimS N-13); si no la tiene, a la radioayuda le faltaba la coordenada o la declinación.
+  if (type === 'DME_FIX') return dmeDefinitionOf(fix) === null ? 'dmeWithoutDefinition' : 'dmeNotPlaced';
   return 'noPosition';
 }
 
