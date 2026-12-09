@@ -1,4 +1,4 @@
-# ATCsimS Radar (nombre provisional)
+# RadarSimSquare
 
 Simulador de control de tránsito aéreo con vigilancia radar primaria y secundaria (PSR/SSR) para el
 **TMA Santiago (SCEL)**. Herramienta de instrucción: **no apta para uso operacional ni para la

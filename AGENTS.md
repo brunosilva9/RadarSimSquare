@@ -5,7 +5,7 @@ repositorio. Para personas, el punto de entrada es [README.md](README.md).
 
 ## El proyecto
 
-ATCsimS Radar (nombre provisional) es un simulador de control de tránsito aéreo con vigilancia
+RadarSimSquare es un simulador de control de tránsito aéreo con vigilancia
 radar primaria y secundaria (PSR/SSR) para el TMA Santiago (SCEL), con fines exclusivamente
 formativos. Reproduce una posición radar de aproximación: presentación radar, pistas, etiquetas,
 planes de vuelo (RDP/FDP), safety nets y puestos de controlador, pseudopiloto e instructor. La

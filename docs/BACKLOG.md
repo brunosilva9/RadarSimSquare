@@ -63,13 +63,10 @@ los paquetes publicados. No depende de ningún dato faltante.
   antena y las coordenadas imposibles (DEP, TEGEB2 y TOY mientras no se corrijan).
 - Ningún archivo versionado contiene tokens ni credenciales.
 
-**Decisiones pendientes.**
-
-- D-04: nombre visible del producto. El repositorio es `RadarSimSquare` y los paquetes internos,
-  `@atcsims-radar/*`.
-
 **Decisiones tomadas.**
 
+- D-04: el producto se llama igual que el repositorio, `RadarSimSquare` (decisión del usuario del
+  2026-12-08). Los paquetes internos siguen siendo `@atcsims-radar/*`.
 - Se usan las versiones mayores de ATCsimS aunque haya otras más nuevas (TypeScript 5, Vite 6,
   Vitest 3, firebase 11): las dos aplicaciones comparten la sesión de Auth en el mismo origen y se
   actualizan juntas. Textos con i18next 27 y react-i18next 18.

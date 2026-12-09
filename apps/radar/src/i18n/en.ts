@@ -3,9 +3,9 @@ import type { Messages } from './es.js';
 /** Interface texts in English. The keys are those of `es.ts`, enforced by `Messages`. */
 export const en: Messages = {
   app: {
-    name: 'ATCsimS Radar',
+    name: 'RadarSimSquare',
     tagline: 'Radar simulator — Santiago TMA',
-    documentTitle: 'ATCsimS Radar — Santiago TMA',
+    documentTitle: 'RadarSimSquare — Santiago TMA',
     logoAlt: 'ATC Chile',
   },
   notice: {

@@ -2,7 +2,7 @@
 
 ## Simulador de Control de Tránsito Aéreo con vigilancia radar primaria y secundaria (PSR/SSR)
 
-**Proyecto:** Simulador radar ATC para formación y entrenamiento (nombre provisional: *ATCsimS Radar*)\
+**Proyecto:** Simulador radar ATC para formación y entrenamiento (*RadarSimSquare*)\
 **Proyecto hermano:** [ATCsimS](https://github.com/brunosilva9/ATCsimS) — simulador didáctico de fichas de progreso y horas de paso\
 **Escenario principal:** Área de Control Terminal de Santiago (TMA Santiago), Chile — SCEL\
 **Plataforma objetivo:** Aplicación web accesible desde computadores personales\
@@ -722,12 +722,12 @@ con contexto, alcance, criterios de aceptación y decisiones pendientes).
 
 ## 15.1. Qué es cada proyecto
 
-| | ATCsimS | ATCsimS Radar (este documento) |
+| | ATCsimS | RadarSimSquare (este documento) |
 |---|---|---|
 | Qué simula | El ejercicio de papel: fichas de progreso, horas de paso, conflictos por punto | La posición radar APP: pantalla PSR/SSR, pistas, etiquetas, vectores |
 | Tiempo | Discreto: horas de paso calculadas por fix (ETO) | Continuo: el avión se mueve cada fracción de segundo |
 | Quién trabaja | Alumno solo, instructor corrige después | Controlador, pseudopiloto e instructor a la vez, en vivo |
-| Repositorio | `brunosilva9/ATCsimS` | Repositorio aparte (nombre por definir) |
+| Repositorio | `brunosilva9/ATCsimS` | `brunosilva9/RadarSimSquare` |
 
 ## 15.2. Directrices del proyecto hermano
 
@@ -1216,7 +1216,7 @@ trabajo dos veces.
 | D-01 | Arquitectura multipuesto: eventos por Firestore, RTDB o servidor Node | Simulación determinista con eventos por Firestore (§20.3) |
 | D-02 | Ampliar `InstructionKind` en `core` o tipo propio del radar | Tipo propio en la etapa 1, con conversión al subconjunto de `core`; la parte común se propone a `core` cuando se estabilice (§17.3). Cambia la recomendación de la versión 0.3. **Adoptada en N-03, revisable:** `RadarInstruction` en `sim`, con los nombres de `core` donde coinciden (`LEVEL_CHANGE`, `SPEED_RESTRICTION`, `DIRECT`); la conversión se escribe cuando algo la use |
 | D-03 | Espacios aéreos y altitudes mínimas: ¿en ATCsimS o en el radar? | En ATCsimS, editables en `/admin`: espacios aéreos en la colección `airspaces` de ATCsimS N-05, ampliando su `type` (§17.5) |
-| D-04 | Nombre del repositorio y del producto | Repositorio: `RadarSimSquare` (ya creado). Paquetes internos: `@atcsims-radar/*`. Nombre visible del producto: pendiente |
+| D-04 | Nombre del repositorio y del producto | **Decidida:** el producto se llama igual que el repositorio, `RadarSimSquare`. Paquetes internos: `@atcsims-radar/*` |
 | D-05 | Fondo con MapLibre o solo mapa de video | Solo mapa de video en etapa 1; MapLibre opcional. **Adoptada en N-05, revisable:** solo mapa de video |
 | D-06 | Fraseología española de referencia (DGAC) y quién la valida | Validar con un controlador del TMA Santiago. **Adoptada en N-07, revisable:** la de OACI Doc 4444 y 9432 en español e inglés, marcada como provisional en `packages/comms` hasta que la valide un controlador del TMA Santiago |
 | D-07 | Cómo se interpreta una velocidad asignada | La tabla de performance de ATCsimS trae IAS y GS por nivel sin una atmósfera coherente (FL190: IAS 280 kt, GS 330 kt). Se recomienda convertir la IAS asignada con la razón GS/IAS de la tabla en ese nivel: reproduce los números de ATCsimS y no inventa una atmósfera. Alternativa: atmósfera ISA, más realista pero con números distintos de ATCsimS. **Adoptada en N-03, revisable:** razón GS/IAS de la tabla; sin IAS en la tabla (turbohélice y pistón), la asignada se toma como GS y se declara |

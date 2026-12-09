@@ -7,9 +7,9 @@
  */
 export const es = {
   app: {
-    name: 'ATCsimS Radar',
+    name: 'RadarSimSquare',
     tagline: 'Simulador radar — TMA Santiago',
-    documentTitle: 'ATCsimS Radar — TMA Santiago',
+    documentTitle: 'RadarSimSquare — TMA Santiago',
     logoAlt: 'ATC Chile',
   },
   notice: {

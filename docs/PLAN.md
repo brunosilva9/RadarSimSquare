@@ -623,7 +623,7 @@ antes de cada ítem:
 
 | Antes de | Decisión |
 |---|---|
-| N-01 | D-04: nombre visible del producto (el repositorio ya es `RadarSimSquare`) |
+| N-01 | D-04: nombre visible del producto. **Decidida:** `RadarSimSquare`, igual que el repositorio |
 | N-03 | D-02 (tipo de instrucción) y D-07 (velocidad asignada): adoptadas en N-03 con la recomendación de REQUISITOS.md §23, revisables |
 | N-05 | D-09 (símbolos y etiqueta de referencia) y D-05 (fondo): adoptadas en N-05 de forma provisional, revisables |
 | N-07 | D-06 (fraseología de referencia) y D-08 (dónde viven las plantillas): adoptadas en N-07 de forma provisional, revisables |
@@ -633,11 +633,17 @@ antes de cada ítem:
 
 ## 9. Próximos pasos
 
-1. **Usuario:** revisar este plan y REQUISITOS.md v0.4; decidir D-04 y confirmar o cambiar D-02 y
-   D-07, que N-03 adoptó con la recomendación.
-2. **Usuario y ATC:** cargar en ATCsimS las coordenadas y elevación de las antenas y de SCEL
-   (ATCsimS N-13), que son el primer bloqueo.
-3. **Agente:** N-01, que no depende de ningún dato.
+Al 2026-12-08 el código de los hitos H1 a H7 está hecho; N-01, N-05 y N-09 solo esperan su
+verificación manual. Lo que queda:
+
+1. **Usuario y ATC:** cargar en ATCsimS las coordenadas y elevación de las antenas, SCEL y sus
+   umbrales, la variación magnética y los fixes SUR (ATCsimS N-13). Es el bloqueo de H0: sin
+   antenas no hay blancos de Santiago.
+2. **Usuario:** revisar «Datos» con una cuenta de ATCsimS (N-01), medir N-05 en el portátil de
+   1366×768 con un controlador y correr la sesión de 30 minutos con tres navegadores (N-09), que
+   confirma D-01.
+3. **Agente:** los campos de N-13 en `/admin` de ATCsimS, para que los datos se puedan cargar, y
+   después N-14 y la versión de `core` que retira los tipos locales del radar (N-02).
 
 ---
 
