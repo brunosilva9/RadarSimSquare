@@ -225,11 +225,12 @@ export const en: Messages = {
   setup: {
     eyebrow: 'Individual',
     title: 'Set up the exercise',
-    lead: 'Choose the traffic and the phraseology. The generator is the one in ATCsimS: the same seed gives the same traffic in both applications.',
+    lead: 'Choose the traffic and the phraseology. The generator and the exercises are the ones in ATCsimS: the same seed or the same link gives the same traffic in both applications.',
     source: 'Traffic',
-    sources: { GENERATED: 'Generated', DEMO: 'Demonstration' },
+    sources: { GENERATED: 'Generated', ATCSIMS: 'ATCsimS exercise', DEMO: 'Demonstration' },
     sourceHints: {
       GENERATED: 'SCEL arrivals and departures with the sample flights and procedures of the database, each at its time.',
+      ATCSIMS: 'The one the instructor builds in ATCsimS: the link or file they hand out, or a recipe from the bank. Each flight enters at its time.',
       DEMO: 'Arrivals already airborne from the start, with deliberate cases to review the symbols and the label.',
     },
     configuration: 'Configuration',
@@ -283,9 +284,32 @@ export const en: Messages = {
       CLIMBS_TO_REQUESTED_LEVEL: 'climbs to its cruise level on its own',
       HEADING_TO_CENTER: 'after its only fix with coordinates, keeps a heading to the center',
     },
+    atcsims: {
+      link: 'Exercise link',
+      linkPlaceholder: 'https://…/#/exercise?e=…',
+      readLink: 'Read the link',
+      noLink: 'Paste the link ATCsimS shares, or load the .json file.',
+      file: 'ATCsimS .json file',
+      readError: 'The exercise could not be read:',
+      fileError: 'The browser could not open the file. Choose it again.',
+      bank: 'Exercise bank',
+      bankChoose: 'Choose an exercise',
+      bankLoading: 'Loading the bank…',
+      bankEmpty: 'The ATCsimS bank has no exercises.',
+      bankHint: 'It is computed with the loaded database; the exercise does not change in ATCsimS.',
+      bankErrors: {
+        PERMISSION_DENIED: 'The database does not let this account read the bank: it needs the instructor role in ATCsimS.',
+        GENERIC: 'The bank could not be read. Check the connection and reload the page.',
+      },
+      origins: { LINK: 'link', FILE: 'file', BANK: 'bank' },
+      summary:
+        '“{{name}}” ({{origin}}) · {{configuration}} configuration, runway {{runway}} · start {{start}} UTC · flights entering: {{placed}} of {{total}}',
+      rejectedTitle: 'Flights ATCsimS could not compute ({{count}})',
+      notes: 'ATCsimS assumed when computing the estimates:',
+    },
   },
   individual: {
-    eyebrow: { GENERATED: 'Individual · generated exercise', DEMO: 'Individual · demonstration' },
+    eyebrow: { GENERATED: 'Individual · generated exercise', ATCSIMS: 'Individual · ATCsimS exercise', DEMO: 'Individual · demonstration' },
     toolbar: 'Position controls',
     panel: 'Tracks, plans and display',
     range: 'Display range',
@@ -319,6 +343,8 @@ export const en: Messages = {
       demo: 'Demonstration traffic: {{count}} arrivals along the STARs, with deliberate cases (primary only, no plan and a code other than the assigned one). Assumed QNH {{qnh}} hPa.',
       generated:
         'Generated exercise: {{configuration}} configuration, seed “{{seed}}”; flights entering at their times: {{placed}}. Assumed QNH {{qnh}} hPa.',
+      atcsims:
+        'ATCsimS exercise “{{name}}”: {{configuration}} configuration, runway {{runway}}; flights entering at their times: {{placed}}. Assumed QNH {{qnh}} hPa.',
       unplaced_one: '{{count}} exercise flight did not enter the radar because the database lacks data.',
       unplaced_other: '{{count}} exercise flights did not enter the radar because the database lacks data.',
       assumptions_one: '{{count}} flight entered with assumptions (the exercise setup lists them).',
@@ -352,7 +378,7 @@ export const en: Messages = {
       NO_WORLD: 'The session has no saved exercise: the instructor has to open it again.',
       NO_CLOCK: 'The clock could not be measured against the server. Check the connection and reload the page.',
       PERMISSION_DENIED:
-        'The database does not allow joining the session: the radarSessions rules are not published yet (ATCsimS N-16) or the account has no permission.',
+        'The database does not allow joining the session: the account has no permission, or the published rules are not the ones in the ATCsimS firestore.rules.',
       OFFLINE: 'No connection to the database. Check the network and reload the page.',
       GENERIC: 'Could not join the session. Reload the page; if it persists, tell the instructor.',
     },
@@ -361,7 +387,7 @@ export const en: Messages = {
       NO_WORLD: 'The session exercise could not be saved. Try again.',
       NO_CLOCK: 'The clock could not be measured against the server. Check the connection and try again.',
       PERMISSION_DENIED:
-        'The database does not allow opening the session: the radarSessions rules are not published yet (ATCsimS N-16) or the account does not have the instructor role.',
+        'The database does not allow opening the session: the account does not have the instructor role in ATCsimS, or the published rules are not the ones in the ATCsimS firestore.rules.',
       OFFLINE: 'No connection to the database. Check the network and try again.',
       GENERIC: 'The session could not be opened. Try again.',
     },
@@ -447,6 +473,7 @@ export const en: Messages = {
     title: 'Exercise finished',
     scenario: {
       GENERATED: '{{configuration}} configuration, seed “{{seed}}”, from {{from}} to {{to}} UTC.',
+      ATCSIMS: 'ATCsimS exercise “{{name}}” ({{origin}}), {{configuration}} configuration, from {{from}} to {{to}} UTC.',
       DEMO: 'Demonstration traffic, {{count}} arrivals.',
     },
     summaryLabel: 'Exercise summary',

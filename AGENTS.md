@@ -35,7 +35,7 @@ arquitectura y los requisitos no funcionales. El diseño técnico y el orden de 
 
 | Paquete | Qué se usa |
 |---|---|
-| `@brunosilva9/atcsims-core` | Tipos del dominio, performance por nivel y categoría, nivel de transición por QNH, mínimas radar provisionales, generador de tránsito. **No** se usan `eto`, `conflicts` ni `exam`: son del ejercicio de fichas. Su `distanceNm` sirve para mostrar, no dentro del motor (no es determinista entre navegadores). |
+| `@brunosilva9/atcsims-core` | Tipos del dominio, performance por nivel y categoría, nivel de transición por QNH, mínimas radar provisionales, generador de tránsito, formato del enlace y del archivo del ejercicio y receta del banco (`decodePayload`, `parsePayload`, `buildScenario`). **No** se usan directamente `eto`, `conflicts` ni `exam`: son del ejercicio de fichas (`buildScenario` calcula con `eto` las horas de entrada, igual que ATCsimS). Su `distanceNm` sirve para mostrar, no dentro del motor (no es determinista entre navegadores). |
 | `@brunosilva9/atcsims-navdata` | Saneamiento y búsquedas sobre la base; su copia de `data/*.json` solo para pruebas y como respaldo sin conexión. En ejecución, la base se lee de Firestore. |
 
 - Se instalan desde GitHub Packages con el `.npmrc` del repo y la variable `NODE_AUTH_TOKEN`

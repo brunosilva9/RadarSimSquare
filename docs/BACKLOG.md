@@ -42,7 +42,7 @@ los paquetes publicados. No depende de ningún dato faltante.
    con las versiones de ATCsimS (TypeScript ^5.7, Vite ^6, React 19, React Router 7, zustand ^5,
    Vitest ^3, firebase ^11) y Node 24.
 2. `tsconfig.base.json` igual al de ATCsimS; scripts `dev`, `typecheck`, `test`, `build`.
-3. Dependencias fijas `@brunosilva9/atcsims-core@0.1.0` y `@brunosilva9/atcsims-navdata@0.1.0`
+3. Dependencias fijas de `@brunosilva9/atcsims-core` y `@brunosilva9/atcsims-navdata` (hoy 0.2.0)
    desde GitHub Packages (`.npmrc` ya incluido).
 4. Login con Firebase Auth (misma config que ATCsimS, `HashRouter`, `base: './'`) y lectura de la
    base de navegación desde Firestore.
@@ -200,7 +200,7 @@ motor; solo viajan eventos (PLAN.md §5).
 
 - D-01 queda confirmada o se revisa según la latencia medida.
 
-**Depende de.** ATCsimS N-16; N-12 para importar un ejercicio de ATCsimS.
+**Depende de.** ATCsimS N-16, cerrado: las reglas están publicadas.
 
 **Avance.** La parte que no necesita Firestore está en `packages/session`: el reloj común
 (`clock.ts`: ancla, velocidad, cambios con margen y desfase con la hora del servidor) y el puesto
@@ -222,40 +222,8 @@ ATCsimS, y `rules.emulator.test.ts` carga ese archivo y lo prueba con las escrit
 aplicación; se ajustaron para que un instructor pueda sumarse como pseudopiloto. El registro de una sesión se guarda en modo `MULTI` y lo
 leen sus controladores. El panel del instructor mide los dos criterios: el porcentaje de eventos
 que llegó en menos de 1 s y las escrituras de la sesión. Falta correr la sesión de 30 minutos con
-tres navegadores y anotar esas cifras, que necesita pegar en la consola el `firestore.rules` de ATCsimS (N-16).
-
-### N-12 · Ejercicios de ATCsimS en el radar
-
-**Cubre.** CU-16 (básico); §18.1 (banco de ejercicios).
-
-**Contexto.** N-08 deja jugar el tránsito del generador de ATCsimS con la misma semilla, pero no
-los ejercicios que arma el instructor: el enlace o el archivo que reparte (`#/exercise?e=…`, con un
-`Scenario` ya calculado) y las recetas del banco `scenarios`, que solo leen los instructores.
-`fromScenario` (`apps/radar/src/world/exercise.ts`) ya convierte los vuelos de un `Scenario` en
-aeronaves del radar con su hora y nivel de entrada. Falta leerlos, y el formato del enlace y la
-receta estaban en la aplicación de ATCsimS; ATCsimS N-18 los pasó a `core` 0.2.0 (`Payload`,
-`decodePayload`, `parsePayload`, `ScenarioDraft`, `BuildContext` y `buildScenario`).
-
-**Alcance.**
-
-1. Origen «Ejercicio de ATCsimS» en la preparación: pegar el enlace o cargar el archivo `.json`,
-   leídos con `decodePayload` y `parsePayload` de `core`.
-2. Si el usuario es instructor (rol de `users/{uid}`), elegir una receta de `scenarios` y calcularla
-   con `buildScenario` y la base cargada. El documento original nunca se modifica.
-3. La configuración, la pista, la hora de comienzo y los vuelos salen del ejercicio; los que no
-   entran se listan con el motivo, como con el generador.
-4. El registro de `radarRuns` guarda de dónde salió el ejercicio: el id de la receta o el
-   `Scenario` del enlace.
-5. Actualizar la versión fija de `@brunosilva9/atcsims-core`.
-
-**Criterios de aceptación.**
-
-- El enlace que abre un alumno en ATCsimS da en el radar el mismo tránsito, con las mismas horas de
-  entrada.
-- Un alumno no ve el banco; un instructor sí, y lo que elige no cambia en ATCsimS.
-
-**Depende de.** Que se publique `@brunosilva9/atcsims-core` 0.2.0: ATCsimS N-18 está cerrado y el
-tag `packages-v0.2.0` está listo, falta empujarlo.
+tres navegadores y anotar esas cifras. La preparación del instructor ya importa un ejercicio de
+ATCsimS (enlace, archivo o receta del banco).
 
 ---
 

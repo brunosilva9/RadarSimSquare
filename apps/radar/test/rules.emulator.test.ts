@@ -46,10 +46,15 @@ import {
   updateClock,
   writeSnapshot,
 } from '../src/multi/firestore.js';
+import { encodePayload, PAYLOAD_VERSION } from '@brunosilva9/atcsims-core';
+
+import { readRecipeBank } from '../src/lib/bank.js';
 import { openingClock } from '../src/multi/open.js';
 import { loadNavBase } from '../src/navdata/load.js';
 import { RUNS_COLLECTION, runDocument, runFile } from '../src/runs/record.js';
-import { demoDefinition } from '../src/world/definition.js';
+import { buildRecipe, readLink } from '../src/world/atcsims.js';
+import { demoDefinition, type ExerciseDefinition } from '../src/world/definition.js';
+import { exerciseBase, RECIPE } from './fixtures.js';
 
 const EMULATOR = process.env['FIRESTORE_EMULATOR_HOST'] ?? '127.0.0.1:8089';
 const PROJECT = 'demo-radarsim';
@@ -247,6 +252,19 @@ describe('reglas de radarRuns', () => {
     await denied(save(db['uid-ctl'], 'uid-ctl', runFile({ ...closed, students: ['uid-ctl2'] })));
     await denied(save(db['uid-ctl'], 'uid-ctl2', runFile(closed)));
   });
+
+  it('el de un ejercicio de ATCsimS guarda el Scenario del enlace tal como llegó (N-12)', async () => {
+    const { scenario } = buildRecipe(exerciseBase(), RECIPE);
+    const read = readLink(`https://x.io/#/exercise?e=${encodePayload({ version: PAYLOAD_VERSION, scenario, instructions: [] })}`);
+    if (!read.ok) throw new Error(read.message);
+    const atcsims: ExerciseDefinition = {
+      ...definition,
+      source: { kind: 'ATCSIMS', origin: { kind: 'LINK', scenario: read.payload.scenario }, name: RECIPE.name, configuration: 'SUR', runway: '17L' },
+    };
+    const ref = await save(db['uid-ctl'], 'uid-ctl', runFile({ ...closed, definition: atcsims }));
+    const stored = (await getDoc(doc(db['uid-ctl'], RUNS_COLLECTION, ref.id))).get('scenario') as { origin: { scenario: { flights: unknown[] } } };
+    expect(stored.origin.scenario).toEqual(read.payload.scenario);
+  });
 });
 
 describe('la base de navegación del radar', () => {
@@ -316,6 +334,15 @@ describe('las reglas propias de ATCsimS siguen igual', () => {
     expect((await getDoc(doc(db['uid-ins'], 'scenarios', 'TEST'))).exists()).toBe(true);
     await denied(getDoc(doc(db['uid-pil'], 'scenarios', 'TEST')));
     await denied(getDoc(doc(db['uid-ctl'], 'scenarios', 'TEST')));
+  });
+
+  it('la preparación del radar muestra el banco solo a instructor y admin, según su rol (N-12)', async () => {
+    for (const uid of ['uid-ins', 'uid-adm'] as const) {
+      expect(await readRecipeBank(db[uid], uid)).toMatchObject({ status: 'READY', recipes: [{ name: 'TEST' }] });
+    }
+    expect(await readRecipeBank(db['uid-ctl'], 'uid-ctl')).toEqual({ status: 'NONE' });
+    expect(await readRecipeBank(db['uid-pil'], 'uid-pil')).toEqual({ status: 'NONE' });
+    expect(await readRecipeBank(db['uid-out'], 'uid-out')).toEqual({ status: 'NONE' });
   });
 
   it('cada uno lee solo su rol, y nadie lo cambia desde la app', async () => {

@@ -4,7 +4,7 @@
  * en el registro de la corrida.
  */
 
-import type { Configuration, GeneratorRequest, GeneratorResult, UtcMinutes } from '@brunosilva9/atcsims-core';
+import type { Configuration, GeneratorRequest, GeneratorResult, Scenario, UtcMinutes } from '@brunosilva9/atcsims-core';
 
 import type { Language } from '@atcsims-radar/comms';
 import type { PlanInput } from '@atcsims-radar/fdp';
@@ -12,6 +12,15 @@ import { fnv1a32, type AircraftSpec, type EnterEvent } from '@atcsims-radar/sim'
 
 import { DEMO_SEED, type DemoTraffic } from './demoTraffic.js';
 import { entryEvents, type ExerciseTraffic } from './exercise.js';
+
+/**
+ * De dónde salió un ejercicio de ATCsimS (N-12). Del enlace y del archivo se guarda el `Scenario`
+ * tal como llegó, porque no está en ninguna otra parte; de una receta del banco basta su id y la
+ * fecha de su último guardado, para saber si cambió después.
+ */
+export type AtcsimsOrigin =
+  | { readonly kind: 'LINK' | 'FILE'; readonly scenario: Scenario }
+  | { readonly kind: 'BANK'; readonly recipeId: string; readonly updatedAt: number | null };
 
 export type ExerciseSource =
   | {
@@ -21,6 +30,13 @@ export type ExerciseSource =
       /** Con la semilla que de verdad se usó: repetirla da el mismo tránsito. */
       readonly request: GeneratorRequest;
       readonly result: GeneratorResult;
+    }
+  | {
+      readonly kind: 'ATCSIMS';
+      readonly origin: AtcsimsOrigin;
+      readonly name: string;
+      readonly configuration: Configuration;
+      readonly runway: string;
     }
   | { readonly kind: 'DEMO'; readonly count: number };
 
@@ -61,6 +77,22 @@ export function generatedDefinition(
     source: { kind: 'GENERATED', configuration, runway, request: { ...request, seed: result.seed }, result },
     startTime: request.startTime,
     seed: engineSeed(result.seed),
+    aircraft: [],
+    entries: entryEvents(traffic),
+    plans: traffic.placed.map((p) => p.plan),
+    traffic,
+    language,
+  };
+}
+
+/** Un ejercicio de ATCsimS: la configuración, la pista y la hora de comienzo son las suyas. */
+export function atcsimsDefinition(origin: AtcsimsOrigin, scenario: Scenario, traffic: ExerciseTraffic, language: Language): ExerciseDefinition {
+  // La semilla sale del ejercicio: repetirlo repite también el ruido de los sensores.
+  const id = origin.kind === 'BANK' ? origin.recipeId : scenario.id;
+  return {
+    source: { kind: 'ATCSIMS', origin, name: scenario.name, configuration: scenario.configuration, runway: scenario.runwayInUse },
+    startTime: scenario.startTime,
+    seed: engineSeed(`atcsims:${id}`),
     aircraft: [],
     entries: entryEvents(traffic),
     plans: traffic.placed.map((p) => p.plan),

@@ -1,43 +1,25 @@
 /**
- * La preparación del ejercicio en Firefox (N-08): generar muestra qué vuelos entran y cuáles no,
- * con el motivo; comenzar entrega el ejercicio con la semilla usada y la fraseología elegida.
+ * La preparación del ejercicio en Firefox (N-08, N-12): generar muestra qué vuelos entran y cuáles
+ * no, con el motivo; comenzar entrega el ejercicio con la semilla usada y la fraseología elegida.
+ * Un ejercicio de ATCsimS se lee del enlace o se elige del banco, que solo ve el instructor.
  */
 
 import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Procedure } from '@brunosilva9/atcsims-core';
+import { encodePayload, PAYLOAD_VERSION } from '@brunosilva9/atcsims-core';
 
-import { AIRCRAFT_TYPES, CATEGORY_PERFORMANCE, PERFORMANCE } from '../../../packages/sim/test/fixtures.js';
 import { ExerciseSetup } from '../src/components/ExerciseSetup.js';
 import { i18n } from '../src/i18n/index.js';
+import type { BankState } from '../src/lib/bank.js';
+import { buildRecipe } from '../src/world/atcsims.js';
 import { buildWorld } from '../src/world/build.js';
 import type { ExerciseDefinition } from '../src/world/definition.js';
-import { base, fix } from './fixtures.js';
-
-function procedureWith(ident: string, type: 'STAR' | 'SID', fixes: readonly string[]): Procedure {
-  const n = fixes.length;
-  return {
-    ident,
-    type,
-    runway: '17L',
-    configuration: 'SUR',
-    requiresSivigats: false,
-    entryFix: type === 'STAR' ? (fixes[0] ?? null) : null,
-    exitFix: fixes[n - 1] ?? '',
-    totalDistNm: (n - 1) * 15,
-    legs: fixes.map((f, i) => ({ seq: i + 1, fix: f, distToEndNm: (n - 1 - i) * 15, legDistNm: i === 0 ? null : 15 })),
-  };
-}
+import { exerciseBase, RECIPE } from './fixtures.js';
 
 // SCEL sin coordenadas, como en Firestore hoy: las salidas no se pueden ubicar y la pantalla lo dice.
-const nav = base({
-  fixes: [fix('ALFA', 'WAYPOINT', -33.0, -70.3), fix('BRAVO', 'WAYPOINT', -33.2, -70.6), fix('CHARLY', 'WAYPOINT', -33.35, -70.75)],
-  procedures: [procedureWith('ALFA1A', 'STAR', ['ALFA', 'BRAVO', 'CHARLY']), procedureWith('CHARLY1', 'SID', ['CHARLY', 'ALFA'])],
-  performance: PERFORMANCE,
-  categoryPerformance: CATEGORY_PERFORMANCE,
-  aircraftTypes: AIRCRAFT_TYPES,
+const nav = exerciseBase({
   ssrBlocks: [{ base: '5110', series: '51', codes: ['5110', '5111', '5112', '5113'] }],
   sampleFlights: [
     { callsign: 'LAN100', operator: 'LAN', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', ssr: '' },
@@ -59,15 +41,30 @@ afterEach(async () => {
 
 const button = (label: string) => [...(host?.querySelectorAll('button') ?? [])].find((b) => b.textContent === label) ?? null;
 
+/** Monta la preparación y devuelve lo que se comenzó. */
+function mount(bank: BankState): ExerciseDefinition[] {
+  const world = buildWorld(nav).world;
+  if (world === null) throw new Error('sin mundo');
+  const started: ExerciseDefinition[] = [];
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<ExerciseSetup nav={nav} world={world} previous={null} defaultLanguage="es" bank={bank} onStart={(d) => started.push(d)} />);
+  return started;
+}
+
+async function chooseAtcsims(): Promise<void> {
+  const radio = await vi.waitFor(() => {
+    const input = host?.querySelector<HTMLInputElement>('input[type="radio"][value="ATCSIMS"]');
+    if (input === null || input === undefined) throw new Error('sin la fuente de ATCsimS');
+    return input;
+  });
+  await userEvent.click(radio);
+}
+
 describe('preparación del ejercicio', () => {
   it('genera, muestra lo que entra y lo que no, y comienza con la semilla usada', async () => {
-    const world = buildWorld(nav).world;
-    if (world === null) throw new Error('sin mundo');
-    const started: ExerciseDefinition[] = [];
-    host = document.createElement('div');
-    document.body.append(host);
-    root = createRoot(host);
-    root.render(<ExerciseSetup nav={nav} world={world} previous={null} defaultLanguage="es" onStart={(d) => started.push(d)} />);
+    const started = mount({ status: 'NONE' });
 
     const seed = await vi.waitFor(() => {
       const input = host?.querySelector<HTMLInputElement>(`input[placeholder="${i18n.t('setup.seedPlaceholder')}"]`);
@@ -95,5 +92,60 @@ describe('preparación del ejercicio', () => {
     expect(definition?.source).toMatchObject({ kind: 'GENERATED', configuration: 'SUR', request: { seed: 'n08-ui' } });
     expect(definition?.entries.map((e) => e.spec.callsign).sort()).toEqual(['LAN100', 'SKU200']);
     expect(definition?.language).toBe('es');
+  });
+
+  it('un instructor elige una receta del banco: se calcula con la base y se ve lo que ATCsimS rechazó', async () => {
+    const recipe = structuredClone(RECIPE);
+    const started = mount({ status: 'READY', recipes: [recipe] });
+    await chooseAtcsims();
+    const select = await vi.waitFor(() => {
+      const found = host?.querySelector('select');
+      if (found === null || found === undefined) throw new Error('sin banco');
+      return found;
+    });
+    await userEvent.selectOptions(select, RECIPE.id);
+    await vi.waitFor(() => expect(host?.querySelector('table')).not.toBeNull());
+    const text = host?.textContent ?? '';
+    expect(text).toContain('LAN100');
+    expect(text).toContain('SKU200');
+    expect(text).toContain(i18n.t('setup.atcsims.rejectedTitle', { count: 1 }));
+    expect(text).toContain('LAN999 (NOEXISTE1A)');
+
+    await userEvent.click(button(i18n.t('setup.begin')) as HTMLButtonElement);
+    await vi.waitFor(() => expect(started).toHaveLength(1));
+    expect(started[0]?.source).toMatchObject({
+      kind: 'ATCSIMS',
+      origin: { kind: 'BANK', recipeId: RECIPE.id, updatedAt: RECIPE.updatedAt },
+      configuration: 'SUR',
+      runway: '17L',
+    });
+    expect(started[0]?.entries.map((e) => e.spec.callsign)).toEqual(['LAN100', 'SKU200']);
+    // La receta no se toca: lo calculado es una copia.
+    expect(recipe).toEqual(RECIPE);
+  });
+
+  it('un alumno no ve el banco, pero abre el enlace que le dieron', async () => {
+    const started = mount({ status: 'NONE' });
+    await chooseAtcsims();
+    expect(host?.textContent).not.toContain(i18n.t('setup.atcsims.bank'));
+    expect(host?.querySelector('select option[value="' + RECIPE.id + '"]')).toBeNull();
+
+    const input = host?.querySelector<HTMLInputElement>(`input[placeholder="${i18n.t('setup.atcsims.linkPlaceholder')}"]`);
+    if (input === null || input === undefined) throw new Error('sin campo del enlace');
+    await userEvent.fill(input, 'https://ejemplo.github.io/ATCsimS/#/exercise?e=basura');
+    await userEvent.click(button(i18n.t('setup.atcsims.readLink')) as HTMLButtonElement);
+    await vi.waitFor(() => expect(host?.querySelector('[role="alert"]')?.textContent).toContain(i18n.t('setup.atcsims.readError')));
+
+    const { scenario } = buildRecipe(nav, RECIPE);
+    const link = `https://ejemplo.github.io/ATCsimS/#/exercise?e=${encodePayload({ version: PAYLOAD_VERSION, scenario, instructions: [] })}`;
+    await userEvent.fill(input, link);
+    await userEvent.click(button(i18n.t('setup.atcsims.readLink')) as HTMLButtonElement);
+    await vi.waitFor(() => expect(host?.querySelector('table')).not.toBeNull());
+    expect(host?.querySelector('[role="alert"]')).toBeNull();
+
+    await userEvent.click(button(i18n.t('setup.begin')) as HTMLButtonElement);
+    await vi.waitFor(() => expect(started).toHaveLength(1));
+    expect(started[0]?.source).toMatchObject({ kind: 'ATCSIMS', origin: { kind: 'LINK', scenario: { id: RECIPE.id } }, name: RECIPE.name });
+    expect(started[0]?.startTime).toBe(scenario.startTime);
   });
 });

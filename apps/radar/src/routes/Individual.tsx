@@ -24,6 +24,7 @@ import { SaveRunFailure, type ClosedRun } from '../runs/record.js';
 import { startSession, type SessionClient } from '../session/client.js';
 import { SPEEDS, type Speed, type TransmitMessage } from '../session/protocol.js';
 import { useAuthStore } from '../state/auth.js';
+import { useRecipeBank } from '../state/bank.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { saveRun } from '../state/runs.js';
 import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
@@ -60,6 +61,7 @@ export function Individual() {
  */
 function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) {
   const uid = useAuthStore((s) => s.user?.uid ?? null);
+  const bank = useRecipeBank(uid);
   const [definition, setDefinition] = useState<ExerciseDefinition | null>(null);
   const [previous, setPrevious] = useState<ExerciseDefinition | null>(null);
   const [closed, setClosed] = useState<ClosedRun | null>(null);
@@ -87,6 +89,7 @@ function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) 
         world={world}
         previous={previous}
         defaultLanguage={storedPhraseology()}
+        bank={bank}
         onStart={(d) => {
           setPrevious(d);
           setDefinition(d);
@@ -211,15 +214,24 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
   const source = definition.source;
   if (source.kind === 'DEMO') notices.push({ key: 'demo', text: t('individual.notices.demo', { count: source.count, qnh: DEFAULT_QNH_HPA }) });
   else {
-    notices.push({
-      key: 'generated',
-      text: t('individual.notices.generated', {
-        configuration: source.configuration,
-        seed: source.request.seed,
-        placed: definition.traffic?.placed.length ?? 0,
-        qnh: DEFAULT_QNH_HPA,
-      }),
-    });
+    const placed = definition.traffic?.placed.length ?? 0;
+    notices.push(
+      source.kind === 'GENERATED'
+        ? {
+            key: 'generated',
+            text: t('individual.notices.generated', { configuration: source.configuration, seed: source.request.seed, placed, qnh: DEFAULT_QNH_HPA }),
+          }
+        : {
+            key: 'atcsims',
+            text: t('individual.notices.atcsims', {
+              name: source.name,
+              configuration: source.configuration,
+              runway: source.runway,
+              placed,
+              qnh: DEFAULT_QNH_HPA,
+            }),
+          },
+    );
     const unplaced = definition.traffic?.unplaced.length ?? 0;
     if (unplaced > 0) notices.push({ key: 'unplaced', text: t('individual.notices.unplaced', { count: unplaced }) });
     const assumed = definition.traffic?.placed.filter((p) => p.assumptions.length > 0).length ?? 0;

@@ -2,7 +2,7 @@
  * La base de navegación tal como la usa el radar.
  *
  * Los tipos que existen en `@brunosilva9/atcsims-core` se importan de ahí. Los de este archivo son
- * locales porque `core` 0.1.0 todavía no los tiene: hoy solo existen en `apps/web` de ATCsimS.
+ * locales porque `core` 0.2.0 todavía no los tiene: hoy solo existen en `apps/web` de ATCsimS.
  * Se borran cuando ATCsimS publique la versión de `core` con N-14 (skill `base-compartida`).
  *
  * Los campos marcados «propuesto» no existen todavía en Firestore. Son los nombres que el radar

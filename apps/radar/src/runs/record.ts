@@ -16,20 +16,30 @@ import type { RunLog, RunSummary } from '@atcsims-radar/session';
 
 import { gzipJson } from '../lib/gzip.js';
 import type { ReplayCheck } from '../session/protocol.js';
-import type { ExerciseDefinition, ExerciseSource } from '../world/definition.js';
+import type { AtcsimsOrigin, ExerciseDefinition, ExerciseSource } from '../world/definition.js';
 
 export const RUNS_COLLECTION = 'radarRuns';
 export const RUN_SCHEMA = 1;
 /** Firestore admite hasta 1 MiB por documento: el registro comprimido deja margen para el resto. */
 export const MAX_LOG_BYTES = 900_000;
 
-/** De dónde salió el tránsito. Del generador basta la petición: con su semilla da el mismo tránsito. */
+/**
+ * De dónde salió el tránsito. Del generador basta la petición: con su semilla da el mismo tránsito.
+ * De ATCsimS (N-12), el id de la receta o el `Scenario` del enlace o del archivo.
+ */
 export type RunScenario =
   | {
       readonly kind: 'GENERATED';
       readonly configuration: Configuration;
       readonly runway: string | null;
       readonly request: GeneratorRequest;
+    }
+  | {
+      readonly kind: 'ATCSIMS';
+      readonly origin: AtcsimsOrigin;
+      readonly name: string;
+      readonly configuration: Configuration;
+      readonly runway: string;
     }
   | { readonly kind: 'DEMO'; readonly count: number };
 
@@ -99,6 +109,10 @@ export function saveRunErrorOf(err: unknown): SaveRunError {
 
 export function runScenario(source: ExerciseSource): RunScenario {
   if (source.kind === 'DEMO') return { kind: 'DEMO', count: source.count };
+  if (source.kind === 'ATCSIMS') {
+    const { origin, name, configuration, runway } = source;
+    return { kind: 'ATCSIMS', origin, name, configuration, runway };
+  }
   return { kind: 'GENERATED', configuration: source.configuration, runway: source.runway, request: source.request };
 }
 
@@ -116,12 +130,19 @@ export function runFile(run: ClosedRun): RunFile {
   };
 }
 
+/** El nombre corto del ejercicio en el archivo: la semilla, la receta o el escenario de ATCsimS. */
+function scenarioTag(scenario: RunScenario): string {
+  if (scenario.kind === 'DEMO') return 'demo';
+  const text =
+    scenario.kind === 'GENERATED' ? scenario.request.seed : scenario.origin.kind === 'BANK' ? scenario.origin.recipeId : scenario.origin.scenario.id;
+  return text.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || (scenario.kind === 'GENERATED' ? 'semilla' : 'atcsims');
+}
+
 /** `radar-AAAAMMDD-HHMM-semilla.json`, con la hora local de quien descarga. */
 export function runFileName(file: RunFile, now: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  const seed = file.scenario.kind === 'DEMO' ? 'demo' : file.scenario.request.seed.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'semilla';
-  return `radar-${date}-${seed}.json`;
+  return `radar-${date}-${scenarioTag(file.scenario)}.json`;
 }
 
 export async function runDocument(file: RunFile, uid: string, nowMs: number): Promise<RunDocument> {

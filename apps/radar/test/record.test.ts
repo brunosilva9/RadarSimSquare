@@ -5,6 +5,8 @@
 
 import { describe, expect, it } from 'vitest';
 
+import type { Scenario } from '@brunosilva9/atcsims-core';
+
 import { addEvent, advanceTo, openSession, replay, runLog, runSummary, stateHash, type RunLog } from '@atcsims-radar/session';
 
 import { AIRCRAFT_TYPES, CATEGORY_PERFORMANCE, PERFORMANCE } from '../../../packages/sim/test/fixtures.js';
@@ -69,6 +71,20 @@ describe('registro del ejercicio', () => {
     expect(runScenario({ kind: 'DEMO', count: 12 })).toEqual({ kind: 'DEMO', count: 12 });
   });
 
+  it('de ATCsimS se guarda el id de la receta, o el Scenario del enlace o del archivo (N-12)', () => {
+    const fromBank: ExerciseSource = {
+      kind: 'ATCSIMS',
+      origin: { kind: 'BANK', recipeId: 'ej-1', updatedAt: 1_765_195_200_000 },
+      name: 'Secuencia',
+      configuration: 'SUR',
+      runway: '17L',
+    };
+    expect(runScenario(fromBank)).toEqual(fromBank);
+    const scenario = { id: 'ej-1', name: 'Secuencia', flights: [] } as unknown as Scenario;
+    const fromLink: ExerciseSource = { ...fromBank, origin: { kind: 'LINK', scenario } };
+    expect(runScenario(fromLink)).toEqual({ ...fromBank, origin: { kind: 'LINK', scenario } });
+  });
+
   it('el archivo descargado, leído de vuelta, repite la corrida hasta el mismo estado', () => {
     const run = closedRun();
     expect(run.replay.matches).toBe(true);
@@ -125,6 +141,10 @@ describe('registro del ejercicio', () => {
     expect(runFileName(file, new Date(2026, 11, 8, 9, 5))).toBe('radar-20261208-0905-demo.json');
     const generated = { ...file, scenario: { kind: 'GENERATED', configuration: 'SUR', runway: null, request: { seed: 'mi semilla/1' } } } as unknown as typeof file;
     expect(runFileName(generated, new Date(2026, 0, 2, 23, 59))).toBe('radar-20260102-2359-mi_semilla_1.json');
+    const bank = { ...file, scenario: { kind: 'ATCSIMS', origin: { kind: 'BANK', recipeId: 'ej-2026 1208' } } } as unknown as typeof file;
+    expect(runFileName(bank, new Date(2026, 0, 2, 23, 59))).toBe('radar-20260102-2359-ej-2026_1208.json');
+    const linked = { ...file, scenario: { kind: 'ATCSIMS', origin: { kind: 'FILE', scenario: { id: 'ej-9' } } } } as unknown as typeof file;
+    expect(runFileName(linked, new Date(2026, 0, 2, 23, 59))).toBe('radar-20260102-2359-ej-9.json');
   });
 
   it('cada error de la base tiene su motivo', () => {

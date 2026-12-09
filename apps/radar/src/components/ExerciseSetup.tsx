@@ -1,20 +1,24 @@
 /**
- * Preparación del ejercicio individual (N-08): el tránsito sale del generador de ATCsimS, con la
- * misma semilla que allá, o de la demostración para revisar los símbolos. Antes de empezar se ve
- * qué vuelos entran, a qué hora y por dónde; cuáles no y por qué; y qué se supuso.
+ * Preparación del ejercicio (N-08, N-12): el tránsito sale del generador de ATCsimS, con la misma
+ * semilla que allá; de un ejercicio que armó el instructor en ATCsimS (enlace, archivo o receta del
+ * banco); o de la demostración para revisar los símbolos. Antes de empezar se ve qué vuelos
+ * entran, a qué hora y por dónde; cuáles no y por qué; y qué se supuso.
  */
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatHhmm, type Configuration, type GeneratorRequest } from '@brunosilva9/atcsims-core';
+import { formatHhmm, type Configuration, type GeneratorRequest, type Payload, type Scenario } from '@brunosilva9/atcsims-core';
 
 import { LANGUAGES, type Language } from '@atcsims-radar/comms';
 
 import type { NavBase } from '../navdata/types.js';
+import type { BankState } from '../lib/bank.js';
+import { buildRecipe, readFile, readLink, scenarioTraffic } from '../world/atcsims.js';
 import type { RadarWorld } from '../world/build.js';
-import { demoDefinition, generatedDefinition, type ExerciseDefinition } from '../world/definition.js';
+import { atcsimsDefinition, demoDefinition, generatedDefinition, type AtcsimsOrigin, type ExerciseDefinition } from '../world/definition.js';
 import { DEMO_COUNTS, demoTraffic } from '../world/demoTraffic.js';
+import type { ExerciseTraffic } from '../world/exercise.js';
 import { availableTemplates, generateExercise, runwayInUse, type GeneratedExercise } from '../world/generator.js';
 import styles from './ExerciseSetup.module.css';
 
@@ -24,10 +28,40 @@ export interface ExerciseSetupProps {
   /** El último ejercicio, para volver a armarlo parecido. */
   readonly previous: ExerciseDefinition | null;
   readonly defaultLanguage: Language;
+  /** El banco de ejercicios de ATCsimS: solo una cuenta de instructor lo ve. */
+  readonly bank: BankState;
   readonly onStart: (definition: ExerciseDefinition) => void;
 }
 
-type Source = 'GENERATED' | 'DEMO';
+type Source = 'GENERATED' | 'ATCSIMS' | 'DEMO';
+
+/** Lo elegido como ejercicio de ATCsimS: el `Scenario` del enlace o del archivo, o una receta. */
+type AtcsimsChoice =
+  | { readonly kind: 'LINK' | 'FILE'; readonly scenario: Scenario; readonly notes: readonly string[] }
+  | { readonly kind: 'BANK'; readonly recipeId: string };
+
+/** Un ejercicio de ATCsimS listo para comenzar, con lo que ATCsimS no pudo calcular o supuso. */
+interface AtcsimsExercise {
+  readonly origin: AtcsimsOrigin;
+  readonly scenario: Scenario;
+  readonly traffic: ExerciseTraffic;
+  /** Vuelos de la receta que ATCsimS no pudo calcular, con su motivo. */
+  readonly rejected: readonly string[];
+  /** Lo que ATCsimS supuso al calcular las horas de paso, por vuelo. */
+  readonly notes: readonly string[];
+}
+
+/** Los supuestos que trae el enlace o el archivo, con el indicativo en vez del id del vuelo. */
+function payloadNotes(payload: Payload): string[] {
+  const callsigns = new Map(payload.scenario.flights.map((f) => [f.id, f.callsign]));
+  return (payload.assumptions ?? []).map((a) => `${callsigns.get(a.flightId) ?? a.flightId}: ${a.note}`);
+}
+
+function choiceOf(previous: ExerciseDefinition | null): AtcsimsChoice | null {
+  if (previous?.source.kind !== 'ATCSIMS') return null;
+  const origin = previous.source.origin;
+  return origin.kind === 'BANK' ? { kind: 'BANK', recipeId: origin.recipeId } : { kind: origin.kind, scenario: origin.scenario, notes: [] };
+}
 
 interface Form {
   readonly seed: string;
@@ -68,7 +102,7 @@ const count = (text: string, max: number) => {
   return Number.isInteger(n) && n >= 0 ? Math.min(n, max) : null;
 };
 
-export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }: ExerciseSetupProps) {
+export function ExerciseSetup({ nav, world, previous, defaultLanguage, bank, onStart }: ExerciseSetupProps) {
   const { t } = useTranslation();
   const configurations = (nav.tma?.configurations ?? ['SUR', 'NORTE']) as Configuration[];
   const [source, setSource] = useState<Source>(previous?.source.kind ?? 'GENERATED');
@@ -80,8 +114,56 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
   const [demoCount, setDemoCount] = useState<number>(previous?.source.kind === 'DEMO' ? previous.source.count : DEMO_COUNTS[0]);
   const [generated, setGenerated] = useState<{ request: GeneratorRequest; outcome: GeneratedExercise } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [link, setLink] = useState('');
+  const [choice, setChoice] = useState<AtcsimsChoice | null>(() => choiceOf(previous));
+  const [atcsimsError, setAtcsimsError] = useState<string | null>(null);
+  const linkId = useId();
 
   const available = useMemo(() => availableTemplates(nav), [nav]);
+
+  const atcsims = useMemo((): AtcsimsExercise | null => {
+    if (choice === null) return null;
+    if (choice.kind !== 'BANK') {
+      const { kind, scenario, notes } = choice;
+      return { origin: { kind, scenario }, scenario, traffic: scenarioTraffic(nav, world, scenario), rejected: [], notes };
+    }
+    if (bank.status !== 'READY') return null;
+    const recipe = bank.recipes.find((r) => r.id === choice.recipeId);
+    if (recipe === undefined) return null;
+    const built = buildRecipe(nav, recipe);
+    return {
+      origin: { kind: 'BANK', recipeId: recipe.id, updatedAt: recipe.updatedAt ?? null },
+      scenario: built.scenario,
+      traffic: scenarioTraffic(nav, world, built.scenario),
+      rejected: built.rejected.map((r) => `${r.callsign} (${r.procedureIdent}): ${r.reason}`),
+      notes: built.assumptions.map((a) => `${a.callsign}: ${a.note}`),
+    };
+  }, [choice, bank, nav, world]);
+
+  const choose = (next: AtcsimsChoice | null, error: string | null = null) => {
+    setChoice(next);
+    setAtcsimsError(error);
+  };
+
+  const readPastedLink = () => {
+    if (link.trim() === '') return choose(null, t('setup.atcsims.noLink'));
+    const result = readLink(link);
+    if (result.ok) choose({ kind: 'LINK', scenario: result.payload.scenario, notes: payloadNotes(result.payload) });
+    else choose(null, `${t('setup.atcsims.readError')} ${result.message}`);
+  };
+
+  const readChosenFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file === undefined) return;
+    file.text().then(
+      (json) => {
+        const result = readFile(json);
+        if (result.ok) choose({ kind: 'FILE', scenario: result.payload.scenario, notes: payloadNotes(result.payload) });
+        else choose(null, `${t('setup.atcsims.readError')} ${result.message}`);
+      },
+      () => choose(null, t('setup.atcsims.fileError')),
+    );
+  };
   const runway = runwayInUse(nav, configuration);
 
   const update = (patch: Partial<Form>) => {
@@ -115,12 +197,21 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
       onStart(demoDefinition(demo.traffic, demoCount, language));
       return;
     }
+    if (source === 'ATCSIMS') {
+      // Enter en el campo del enlace lo lee; con un ejercicio listo, comienza.
+      if (atcsims === null || atcsims.traffic.placed.length === 0) return readPastedLink();
+      onStart(atcsimsDefinition(atcsims.origin, atcsims.scenario, atcsims.traffic, language));
+      return;
+    }
     if (generated === null || !generated.outcome.ok) return generate(form.seed.trim());
     const { request, outcome } = generated;
     onStart(generatedDefinition(configuration, runway, request, outcome.result, outcome.traffic, language));
   };
 
-  const ready = source === 'DEMO' || (generated?.outcome.ok === true && generated.outcome.traffic.placed.length > 0);
+  const ready =
+    source === 'DEMO' ||
+    (source === 'GENERATED' && generated?.outcome.ok === true && generated.outcome.traffic.placed.length > 0) ||
+    (source === 'ATCSIMS' && atcsims !== null && atcsims.traffic.placed.length > 0);
 
   return (
     <div className={styles.setup}>
@@ -133,7 +224,7 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
       <form className={styles.form} onSubmit={submit} noValidate>
         <fieldset className={styles.sources}>
           <legend className={styles.legend}>{t('setup.source')}</legend>
-          {(['GENERATED', 'DEMO'] as const).map((s) => (
+          {(['GENERATED', 'ATCSIMS', 'DEMO'] as const).map((s) => (
             <label key={s} className={source === s ? styles.sourceActive : styles.sourceOption}>
               <input type="radio" name="source" value={s} checked={source === s} onChange={() => setSource(s)} />
               <span className={styles.sourceName}>{t(`setup.sources.${s}`)}</span>
@@ -191,6 +282,56 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
               <span className={styles.hint}>min</span>
             </label>
           </div>
+        ) : source === 'ATCSIMS' ? (
+          <div className={styles.fields}>
+            <div className={`${styles.field} ${styles.wide}`}>
+              <label htmlFor={linkId}>{t('setup.atcsims.link')}</label>
+              <span className={styles.inline}>
+                <input
+                  id={linkId}
+                  className={styles.data}
+                  value={link}
+                  placeholder={t('setup.atcsims.linkPlaceholder')}
+                  spellCheck={false}
+                  onChange={(e) => setLink(e.target.value)}
+                />
+                <button type="button" className={styles.secondary} onClick={readPastedLink}>
+                  {t('setup.atcsims.readLink')}
+                </button>
+              </span>
+            </div>
+            <label className={styles.field}>
+              <span>{t('setup.atcsims.file')}</span>
+              <input type="file" accept=".json,application/json" onChange={readChosenFile} />
+            </label>
+            {bank.status === 'NONE' ? null : (
+              <label className={styles.field}>
+                <span>{t('setup.atcsims.bank')}</span>
+                {bank.status === 'READY' && bank.recipes.length > 0 ? (
+                  <select
+                    value={choice?.kind === 'BANK' ? choice.recipeId : ''}
+                    onChange={(e) => choose(e.target.value === '' ? null : { kind: 'BANK', recipeId: e.target.value })}
+                  >
+                    <option value="">{t('setup.atcsims.bankChoose')}</option>
+                    {bank.recipes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className={bank.status === 'ERROR' ? styles.warn : styles.hint}>
+                    {bank.status === 'LOADING'
+                      ? t('setup.atcsims.bankLoading')
+                      : bank.status === 'ERROR'
+                        ? t(`setup.atcsims.bankErrors.${bank.reason}`)
+                        : t('setup.atcsims.bankEmpty')}
+                  </span>
+                )}
+                <span className={styles.hint}>{t('setup.atcsims.bankHint')}</span>
+              </label>
+            )}
+          </div>
         ) : (
           <div className={styles.fields}>
             <label className={styles.field}>
@@ -219,6 +360,12 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
           </label>
         </div>
 
+        {source === 'ATCSIMS' && atcsimsError !== null ? (
+          <p className={styles.error} role="alert">
+            {atcsimsError}
+          </p>
+        ) : null}
+
         {formError !== null ? (
           <p className={styles.error} role="alert">
             {formError}
@@ -243,7 +390,50 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, onStart }
       </form>
 
       {source === 'GENERATED' && generated !== null ? <Preview generated={generated.outcome} /> : null}
+      {source === 'ATCSIMS' && atcsims !== null ? <AtcsimsPreview exercise={atcsims} /> : null}
     </div>
+  );
+}
+
+function AtcsimsPreview({ exercise }: { exercise: AtcsimsExercise }) {
+  const { t } = useTranslation();
+  const { scenario, traffic, rejected, notes, origin } = exercise;
+  return (
+    <section className={styles.preview} aria-live="polite" aria-label={t('setup.previewLabel')}>
+      <p className={styles.summary}>
+        {t('setup.atcsims.summary', {
+          name: scenario.name,
+          origin: t(`setup.atcsims.origins.${origin.kind}`),
+          configuration: scenario.configuration,
+          runway: scenario.runwayInUse,
+          start: formatHhmm(scenario.startTime),
+          placed: traffic.placed.length,
+          total: scenario.flights.length,
+        })}
+      </p>
+      {traffic.placed.length === 0 ? <p className={styles.warn}>{t('setup.nothingPlaced')}</p> : null}
+      {rejected.length > 0 ? (
+        <div className={styles.unplaced}>
+          <h2 className={styles.subTitle}>{t('setup.atcsims.rejectedTitle', { count: rejected.length })}</h2>
+          <ul>
+            {rejected.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {notes.length > 0 ? (
+        <div className={styles.generatorNotes}>
+          <p>{t('setup.atcsims.notes')}</p>
+          <ul>
+            {notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <TrafficTables traffic={traffic} />
+    </section>
   );
 }
 
@@ -276,6 +466,16 @@ function Preview({ generated }: { generated: GeneratedExercise }) {
         </div>
       ) : null}
 
+      <TrafficTables traffic={traffic} />
+    </section>
+  );
+}
+
+/** Los vuelos que entran, con su hora y sus supuestos, y los que no, con el motivo. */
+function TrafficTables({ traffic }: { traffic: ExerciseTraffic }) {
+  const { t } = useTranslation();
+  return (
+    <>
       {traffic.placed.length > 0 ? (
         <div className={styles.tableWrap}>
           <table className={styles.table}>
@@ -330,6 +530,6 @@ function Preview({ generated }: { generated: GeneratedExercise }) {
           </ul>
         </div>
       ) : null}
-    </section>
+    </>
   );
 }

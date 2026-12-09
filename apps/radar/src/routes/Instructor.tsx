@@ -30,6 +30,7 @@ import type { NavBase } from '../navdata/types.js';
 import type { ClosedRun } from '../runs/record.js';
 import { SPEEDS } from '../session/protocol.js';
 import { useAuthStore } from '../state/auth.js';
+import { useRecipeBank } from '../state/bank.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { saveRun } from '../state/runs.js';
 import { buildWorld, type RadarWorld } from '../world/build.js';
@@ -68,6 +69,7 @@ function InstructorFlow({ nav, world, uid }: FlowProps) {
   const [definition, setDefinition] = useState<ExerciseDefinition | null>(null);
   const [previous, setPrevious] = useState<ExerciseDefinition | null>(null);
   const [closed, setClosed] = useState<ClosedRun | null>(null);
+  const bank = useRecipeBank(uid);
 
   if (sessionId !== null && sessionId !== '') {
     return (
@@ -104,6 +106,7 @@ function InstructorFlow({ nav, world, uid }: FlowProps) {
         world={world}
         previous={previous}
         defaultLanguage={storedPhraseology()}
+        bank={bank}
         onStart={(d) => {
           setPrevious(d);
           setDefinition(d);

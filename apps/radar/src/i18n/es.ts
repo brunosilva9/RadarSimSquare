@@ -229,11 +229,12 @@ export const es = {
   setup: {
     eyebrow: 'Individual',
     title: 'Preparar el ejercicio',
-    lead: 'Elija el tránsito y la fraseología. El generador es el de ATCsimS: la misma semilla da el mismo tránsito en las dos aplicaciones.',
+    lead: 'Elija el tránsito y la fraseología. El generador y los ejercicios son los de ATCsimS: la misma semilla o el mismo enlace dan el mismo tránsito en las dos aplicaciones.',
     source: 'Tránsito',
-    sources: { GENERATED: 'Generado', DEMO: 'Demostración' },
+    sources: { GENERATED: 'Generado', ATCSIMS: 'Ejercicio de ATCsimS', DEMO: 'Demostración' },
     sourceHints: {
       GENERATED: 'Llegadas y salidas de SCEL con los vuelos de muestra y los procedimientos de la base, cada uno a su hora.',
+      ATCSIMS: 'El que arma el instructor en ATCsimS: el enlace o el archivo que reparte, o una receta del banco. Cada vuelo entra a su hora.',
       DEMO: 'Llegadas ya en vuelo desde el comienzo, con casos a propósito para revisar los símbolos y la etiqueta.',
     },
     configuration: 'Configuración',
@@ -287,9 +288,32 @@ export const es = {
       CLIMBS_TO_REQUESTED_LEVEL: 'sube sola a su nivel de crucero',
       HEADING_TO_CENTER: 'tras el único fix con coordenadas, mantiene rumbo al centro',
     },
+    atcsims: {
+      link: 'Enlace del ejercicio',
+      linkPlaceholder: 'https://…/#/exercise?e=…',
+      readLink: 'Leer el enlace',
+      noLink: 'Pegue el enlace que comparte ATCsimS, o cargue el archivo .json.',
+      file: 'Archivo .json de ATCsimS',
+      readError: 'No se pudo leer el ejercicio:',
+      fileError: 'El navegador no pudo abrir el archivo. Vuelva a elegirlo.',
+      bank: 'Banco de ejercicios',
+      bankChoose: 'Elija un ejercicio',
+      bankLoading: 'Cargando el banco…',
+      bankEmpty: 'El banco de ATCsimS no tiene ejercicios.',
+      bankHint: 'Se calcula con la base cargada; el ejercicio no cambia en ATCsimS.',
+      bankErrors: {
+        PERMISSION_DENIED: 'La base no deja leer el banco con esta cuenta: se necesita el rol de instructor en ATCsimS.',
+        GENERIC: 'No se pudo leer el banco. Revise la conexión y recargue la página.',
+      },
+      origins: { LINK: 'enlace', FILE: 'archivo', BANK: 'banco' },
+      summary:
+        '«{{name}}» ({{origin}}) · configuración {{configuration}}, pista {{runway}} · comienzo {{start}} UTC · vuelos que entran: {{placed}} de {{total}}',
+      rejectedTitle: 'Vuelos que ATCsimS no pudo calcular ({{count}})',
+      notes: 'ATCsimS supuso al calcular las horas de paso:',
+    },
   },
   individual: {
-    eyebrow: { GENERATED: 'Individual · ejercicio generado', DEMO: 'Individual · demostración' },
+    eyebrow: { GENERATED: 'Individual · ejercicio generado', ATCSIMS: 'Individual · ejercicio de ATCsimS', DEMO: 'Individual · demostración' },
     toolbar: 'Controles de la posición',
     panel: 'Pistas, planes y presentación',
     range: 'Alcance de la presentación',
@@ -323,6 +347,8 @@ export const es = {
       demo: 'Tránsito de demostración: {{count}} llegadas por las STAR, con casos a propósito (solo primario, sin plan y código distinto del asignado). QNH supuesto de {{qnh}} hPa.',
       generated:
         'Ejercicio generado: configuración {{configuration}}, semilla «{{seed}}»; vuelos que entran a su hora: {{placed}}. QNH supuesto de {{qnh}} hPa.',
+      atcsims:
+        'Ejercicio de ATCsimS «{{name}}»: configuración {{configuration}}, pista {{runway}}; vuelos que entran a su hora: {{placed}}. QNH supuesto de {{qnh}} hPa.',
       unplaced_one: '{{count}} vuelo del ejercicio no entró al radar por falta de datos en la base.',
       unplaced_other: '{{count}} vuelos del ejercicio no entraron al radar por falta de datos en la base.',
       assumptions_one: '{{count}} vuelo entró con supuestos (los detalla la preparación del ejercicio).',
@@ -356,7 +382,7 @@ export const es = {
       NO_WORLD: 'La sesión no tiene su ejercicio guardado: el instructor tiene que abrirla de nuevo.',
       NO_CLOCK: 'No se pudo medir el reloj con el servidor. Revise la conexión y recargue la página.',
       PERMISSION_DENIED:
-        'La base no deja entrar a la sesión: las reglas de radarSessions todavía no están publicadas (ATCsimS N-16) o la cuenta no tiene permiso.',
+        'La base no deja entrar a la sesión: la cuenta no tiene permiso, o las reglas publicadas no son las del firestore.rules de ATCsimS.',
       OFFLINE: 'Sin conexión con la base. Revise la red y recargue la página.',
       GENERIC: 'No se pudo entrar a la sesión. Recargue la página; si sigue igual, avísele al instructor.',
     },
@@ -365,7 +391,7 @@ export const es = {
       NO_WORLD: 'No se pudo guardar el ejercicio de la sesión. Vuelva a intentarlo.',
       NO_CLOCK: 'No se pudo medir el reloj con el servidor. Revise la conexión y vuelva a intentarlo.',
       PERMISSION_DENIED:
-        'La base no deja abrir la sesión: las reglas de radarSessions todavía no están publicadas (ATCsimS N-16) o la cuenta no tiene el rol de instructor.',
+        'La base no deja abrir la sesión: la cuenta no tiene el rol de instructor en ATCsimS, o las reglas publicadas no son las del firestore.rules de ATCsimS.',
       OFFLINE: 'Sin conexión con la base. Revise la red y vuelva a intentarlo.',
       GENERIC: 'No se pudo abrir la sesión. Vuelva a intentarlo.',
     },
@@ -451,6 +477,7 @@ export const es = {
     title: 'Ejercicio terminado',
     scenario: {
       GENERATED: 'Configuración {{configuration}}, semilla «{{seed}}», de {{from}} a {{to}} UTC.',
+      ATCSIMS: 'Ejercicio de ATCsimS «{{name}}» ({{origin}}), configuración {{configuration}}, de {{from}} a {{to}} UTC.',
       DEMO: 'Tránsito de demostración, {{count}} llegadas.',
     },
     summaryLabel: 'Resumen del ejercicio',

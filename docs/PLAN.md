@@ -454,8 +454,11 @@ controlar y cerrar.
   cuántos pasos se simulan por segundo real y no el paso del motor.
 - **Cerrar.** El motor entrega el registro y la pantalla de cierre ofrece guardarlo (§5.4). Es la
   única escritura del modo individual; una prueba lo verifica en el código.
-- Los ejercicios que arma el instructor en ATCsimS (enlace, archivo y banco) llegan con N-12,
-  cuando se publique `core` 0.2.0, que ya exporta su formato (ATCsimS N-18).
+- **Ejercicios de ATCsimS (N-12).** La preparación también lee el enlace o el archivo `.json` que
+  reparte el instructor, con `decodePayload` y `parsePayload` de `core` 0.2.0, y, con cuenta de
+  instructor o admin, una receta del banco `scenarios`, calculada en memoria con `buildScenario`.
+  La configuración, la pista, la hora de comienzo y los vuelos salen del ejercicio, y cada vuelo
+  entra a su hora de ATCsimS. El registro guarda el `Scenario` del enlace o el id de la receta.
 
 ---
 
@@ -649,11 +652,11 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-1 | N-03 (dos filas) | Corregir la longitud de TOY y el tipo y alcance de EL449 | N-05 |
 | A-2 | N-13 | Coordenadas y elevación de las antenas, SCEL y sus umbrales; variación magnética; los 18 fixes SUR sin posición; `rpn` → `rpm` | N-04 (sin antenas no hay blancos) |
 | A-3 | N-14 | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
-| A-4 | N-16 | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
+| A-4 | N-16 (cerrado) | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
 | A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |
 | A-7 | M-12 | Sectores, áreas restringidas y altitudes mínimas de vigilancia | M-01, M-04 y M-05 |
-| A-8 | N-18 | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
+| A-8 | N-18 (cerrado) | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
 
 ---
 
@@ -665,5 +668,5 @@ junto a las suyas (ATCsimS N-16), y aquí no hay copia. `apps/radar/test/rules.e
 carga ese archivo entero desde la rama `main` de ATCsimS y lo prueba contra el emulador con las
 escrituras reales de la aplicación (`test:emulator`), además de comprobar que las reglas propias de
 ATCsimS siguen igual. Un cambio se prueba antes de subirlo apuntando `ATCSIMS_RULES` al archivo
-local. Hasta que se publique en la consola, la base rechaza las sesiones y el guardado del
-registro, y la pantalla de cierre ofrece descargarlo.
+local, y no rige hasta que se pega en la consola: mientras tanto la base rechaza lo nuevo, y la
+pantalla de cierre ofrece descargar el registro si no lo pudo guardar.

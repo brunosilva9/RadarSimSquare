@@ -63,8 +63,9 @@ leyó de la base y lo que le falta. **Individual** (`#/individual`) es la presen
 tránsito de demostración; mientras la base no tenga la posición de las antenas, ofrece sensores de
 prueba en el centro del plano. **Multipuesto** (`#/instructor`) prepara el mismo ejercicio, abre una
 sesión y entrega los enlaces de los otros puestos: `#/controlador?s=…` y `#/pseudopiloto?s=…`, cada
-uno en su equipo. Hasta que ATCsimS publique las reglas de `radarSessions` (su N-16), la base
-rechaza abrir la sesión y la pantalla lo dice.
+uno en su equipo. Abrir una sesión requiere el rol de instructor en ATCsimS. En los dos modos, el
+tránsito puede salir del generador de ATCsimS o de un ejercicio que armó el instructor allá: el
+enlace, el archivo `.json` o, con cuenta de instructor, una receta del banco.
 
 ## Comandos
 

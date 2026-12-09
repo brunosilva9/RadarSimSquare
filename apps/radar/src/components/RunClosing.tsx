@@ -34,15 +34,21 @@ export function RunClosing({ run, onSave, onRepeat, onNewExercise }: RunClosingP
   const { summary, definition } = run;
   const source = definition.source;
 
+  const span = {
+    from: exerciseClock(definition.startTime, 0).slice(0, 5),
+    to: exerciseClock(definition.startTime, summary.durationS).slice(0, 5),
+  };
   const scenario =
     source.kind === 'DEMO'
       ? t('run.scenario.DEMO', { count: source.count })
-      : t('run.scenario.GENERATED', {
-          configuration: source.configuration,
-          seed: source.request.seed,
-          from: exerciseClock(definition.startTime, 0).slice(0, 5),
-          to: exerciseClock(definition.startTime, summary.durationS).slice(0, 5),
-        });
+      : source.kind === 'GENERATED'
+        ? t('run.scenario.GENERATED', { configuration: source.configuration, seed: source.request.seed, ...span })
+        : t('run.scenario.ATCSIMS', {
+            name: source.name,
+            origin: t(`setup.atcsims.origins.${source.origin.kind}`),
+            configuration: source.configuration,
+            ...span,
+          });
 
   const doSave = () => {
     setSave({ kind: 'SAVING' });
