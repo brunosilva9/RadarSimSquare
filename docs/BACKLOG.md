@@ -224,29 +224,6 @@ leen sus controladores. El panel del instructor mide los dos criterios: el porce
 que llegó en menos de 1 s y las escrituras de la sesión. Falta correr la sesión de 30 minutos con
 tres navegadores y anotar esas cifras, que necesita pegar en la consola el `firestore.rules` de ATCsimS (N-16).
 
-### N-10 · Dependencias con avisos de seguridad
-
-**Cubre.** RNF-14; la decisión de N-01 de usar las mismas versiones mayores que ATCsimS.
-
-**Contexto.** El 8 de diciembre de 2026, `npm audit` reporta 8 avisos. Cuatro vienen de vitest 3.2.7:
-2 críticos por `tinypool` y dos moderados por `@vitest/mocker`, uno de ellos a través de
-`@vitest/browser` (la prueba de referencia en Firefox). Se corrigen en vitest 4.1.12, pero vitest
-solo corre las pruebas y no llega al sitio. Los otros cuatro son altos y vienen de
-`@grpc/grpc-js`, que `@firebase/firestore` fija en `~1.9.0` hasta `firebase` 13.4.0, la última
-versión. Esos no tienen arreglo, no entran en el bundle del navegador y los avisos son del lado
-servidor. ATCsimS registró el mismo problema en ATCsimS N-17.
-
-**Alcance.**
-
-1. Subir vitest y `@vitest/browser` a la misma versión mayor que elija ATCsimS N-17.
-2. Verificar `typecheck`, `test` y `build`.
-
-**Criterios de aceptación.**
-
-- `npm audit` solo reporta la cadena de `@grpc/grpc-js` que trae `firebase`.
-
-**Depende de.** ATCsimS N-17, para mantener las mismas versiones mayores.
-
 ### N-12 · Ejercicios de ATCsimS en el radar
 
 **Cubre.** CU-16 (básico); §18.1 (banco de ejercicios).
@@ -256,7 +233,8 @@ los ejercicios que arma el instructor: el enlace o el archivo que reparte (`#/ex
 `Scenario` ya calculado) y las recetas del banco `scenarios`, que solo leen los instructores.
 `fromScenario` (`apps/radar/src/world/exercise.ts`) ya convierte los vuelos de un `Scenario` en
 aeronaves del radar con su hora y nivel de entrada. Falta leerlos, y el formato del enlace y la
-receta están en la aplicación de ATCsimS, no en `core`: se pidieron en ATCsimS N-18.
+receta estaban en la aplicación de ATCsimS; ATCsimS N-18 los pasó a `core` 0.2.0 (`Payload`,
+`decodePayload`, `parsePayload`, `ScenarioDraft`, `BuildContext` y `buildScenario`).
 
 **Alcance.**
 
@@ -276,7 +254,8 @@ receta están en la aplicación de ATCsimS, no en `core`: se pidieron en ATCsimS
   entrada.
 - Un alumno no ve el banco; un instructor sí, y lo que elige no cambia en ATCsimS.
 
-**Depende de.** ATCsimS N-18.
+**Depende de.** Que se publique `@brunosilva9/atcsims-core` 0.2.0: ATCsimS N-18 está cerrado y el
+tag `packages-v0.2.0` está listo, falta empujarlo.
 
 ---
 

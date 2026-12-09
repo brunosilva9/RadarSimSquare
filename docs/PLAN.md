@@ -455,7 +455,7 @@ controlar y cerrar.
 - **Cerrar.** El motor entrega el registro y la pantalla de cierre ofrece guardarlo (§5.4). Es la
   única escritura del modo individual; una prueba lo verifica en el código.
 - Los ejercicios que arma el instructor en ATCsimS (enlace, archivo y banco) llegan con N-12,
-  cuando `core` exporte su formato (ATCsimS N-18).
+  cuando se publique `core` 0.2.0, que ya exporta su formato (ATCsimS N-18).
 
 ---
 

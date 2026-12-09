@@ -3,7 +3,7 @@
  * guardar es una acción del alumno, y si la base lo rechaza dice por qué y deja descargarlo.
  */
 
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

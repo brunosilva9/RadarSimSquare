@@ -15,11 +15,11 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
-    "@vitest/browser": "^3.2.7",
+    "@vitest/browser-playwright": "^4.1.12",
     "playwright": "^1.65.2",
     "typescript": "^5.7.2",
     "vite": "^6.4.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=24"

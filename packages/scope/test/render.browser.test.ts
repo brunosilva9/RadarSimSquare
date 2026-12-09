@@ -10,7 +10,7 @@
  * La medición final de RNF-03 se hace a mano en un portátil (PLAN.md §6).
  */
 
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import tokens from '../../../apps/radar/src/styles/tokens.css?raw';

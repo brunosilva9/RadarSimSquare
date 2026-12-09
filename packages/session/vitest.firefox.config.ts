@@ -1,3 +1,4 @@
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -9,7 +10,7 @@ export default defineConfig({
     include: ['test/reference.test.ts'],
     browser: {
       enabled: true,
-      provider: 'playwright',
+      provider: playwright(),
       headless: true,
       // La prueba no dibuja nada: una captura de la falla no ayuda y ensucia el repo.
       screenshotFailures: false,

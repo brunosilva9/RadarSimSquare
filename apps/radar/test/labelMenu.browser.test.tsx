@@ -4,7 +4,7 @@
  * transmite, Escape cierra, y queda dentro del scope (N-07).
  */
 
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

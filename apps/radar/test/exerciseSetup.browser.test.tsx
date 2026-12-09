@@ -3,7 +3,7 @@
  * con el motivo; comenzar entrega el ejercicio con la semilla usada y la fraseología elegida.
  */
 
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

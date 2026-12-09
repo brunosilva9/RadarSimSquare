@@ -1,5 +1,4 @@
-/// <reference types="@vitest/browser/providers/playwright" />
-
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -9,17 +8,22 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   worker: { format: 'es' },
+  // Si Vite descubre el runtime de JSX a mitad de la carga, recarga la página y las pruebas que se
+  // estaban importando fallan («failed to find the current suite»): se optimiza de entrada.
+  optimizeDeps: { include: ['react/jsx-dev-runtime', 'react-dom/client'] },
   test: {
     include: ['test/**/*.stations.test.tsx'],
     browser: {
       enabled: true,
-      provider: 'playwright',
-      headless: true,
-      screenshotFailures: false,
       // Cada cliente de Firestore tiene dos pedidos abiertos al emulador, y aquí una página tiene
       // cinco clientes (en la aplicación, uno por equipo). Con el límite de 6 conexiones por
       // servidor de Firefox, las escrituras se quedan esperando.
-      instances: [{ browser: 'firefox', launch: { firefoxUserPrefs: { 'network.http.max-persistent-connections-per-server': 32 } } }],
+      provider: playwright({
+        launchOptions: { firefoxUserPrefs: { 'network.http.max-persistent-connections-per-server': 32 } },
+      }),
+      headless: true,
+      screenshotFailures: false,
+      instances: [{ browser: 'firefox' }],
     },
   },
 });

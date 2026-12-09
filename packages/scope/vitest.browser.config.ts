@@ -1,3 +1,4 @@
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -10,7 +11,7 @@ export default defineConfig({
     include: ['test/**/*.browser.test.ts'],
     browser: {
       enabled: true,
-      provider: 'playwright',
+      provider: playwright(),
       headless: true,
       screenshotFailures: false,
       instances: [{ browser: 'firefox', viewport: { width: 1366, height: 768 } }],

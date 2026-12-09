@@ -3,7 +3,7 @@
  * ejecutar se contesta una sola vez, y el código nuevo se valida antes de enviarlo.
  */
 
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
