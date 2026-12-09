@@ -42,7 +42,7 @@ los paquetes publicados. No depende de ningún dato faltante.
    con las versiones de ATCsimS (TypeScript ^5.7, Vite ^6, React 19, React Router 7, zustand ^5,
    Vitest ^3, firebase ^11) y Node 24.
 2. `tsconfig.base.json` igual al de ATCsimS; scripts `dev`, `typecheck`, `test`, `build`.
-3. Dependencias fijas de `@brunosilva9/atcsims-core` y `@brunosilva9/atcsims-navdata` (hoy 0.2.0)
+3. Dependencias fijas de `@brunosilva9/atcsims-core` y `@brunosilva9/atcsims-navdata` (hoy 0.3.0)
    desde GitHub Packages (`.npmrc` ya incluido).
 4. Login con Firebase Auth (misma config que ATCsimS, `HashRouter`, `base: './'`) y lectura de la
    base de navegación desde Firestore.
@@ -103,18 +103,25 @@ longitud igual a su latitud.
 **Alcance.**
 
 1. Seguir los ítems pedidos a ATCsimS, que ya están en su backlog: ATCsimS N-03 (filas de TOY y
-   EL449), N-13 (datos de vigilancia), N-14 (tipos en `core`) y N-15 (designador
-   radiotelefónico).
+   EL449), N-13 (datos de vigilancia) y N-15 (designador radiotelefónico).
 2. Mientras se cargan, el radar funciona con lo que haya y lo informa en `#/datos` (N-01).
-3. Cuando ATCsimS publique una versión de `core` con los tipos de ATCsimS N-14, actualizar la versión fija y
-   retirar los tipos locales de la capa de carga.
+3. Cuando ATCsimS publique una versión de `core` con los tipos de ATCsimS N-14, actualizar la
+   versión fija y retirar los tipos locales de la capa de carga.
 
 **Criterios de aceptación.**
 
 - Los 3 radares, SCEL y sus umbrales tienen coordenadas y elevación en Firestore.
 - Los fixes de las SID y STAR de la configuración SUR tienen posición en Firestore.
 
-**Depende de.** ATCsimS N-03, N-13, N-14 y N-15.
+**Depende de.** ATCsimS N-03, N-13 y N-15 (los datos). ATCsimS N-14 está cerrado.
+
+**Avance.** El punto 3 está hecho: con `core` 0.3.0 el radar lee radares, aeródromos, pistas,
+operadores, aproximaciones, bloques SSR y el documento `tma` con los tipos de ATCsimS; quedan
+locales el ID de cada sensor, el `rpn` de los radares sin migrar y `airspaces`, que ATCsimS no
+tiene. ATCsimS N-13 dejó en su `/admin` todos los campos que el radar lee, con los mismos nombres,
+y decidió que la variación magnética va en el aeródromo: el radar ya no la busca en `tma`. Un
+punto DME (D25AMB y los demás) toma su posición al guardarlo, calculada con la declinación de su
+VOR. Falta cargar los datos.
 
 ### N-05 · Presentación radar básica
 

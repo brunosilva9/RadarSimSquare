@@ -222,7 +222,7 @@ function thresholdsGap(base: NavBase): Gap {
 function magneticVariationGap(base: NavBase): Gap {
   const icao = HOME_AERODROME;
   const aerodrome = base.aerodromes.find((a) => a.icao === icao);
-  const known = isNumber(base.tma?.magneticVariationDeg) || isNumber(aerodrome?.magneticVariationDeg);
+  const known = isNumber(aerodrome?.magneticVariationDeg);
   const records: GapRecord[] = known ? [] : [{ id: icao, reason: 'noVariation' }];
   return { key: 'magneticVariation', priority: 7, atcsimsItem: 'N-13', checked: 1, records };
 }

@@ -168,7 +168,8 @@ export function buildWorld(nav: NavBase): WorldOutcome {
     else sensorIssues.push({ id: radar.id, equipment: radar.equipment, problems: outcome.problems });
   }
 
-  const variation = nav.tma.magneticVariationDeg ?? scel?.magneticVariationDeg ?? null;
+  // ATCsimS N-13 la guarda en el aeródromo, como la publica el AIP en AD 2.2.
+  const variation = scel?.magneticVariationDeg ?? null;
   return {
     world: {
       origin,

@@ -15,6 +15,6 @@
   "dependencies": {
     "@atcsims-radar/rdp": "0.1.0",
     "@atcsims-radar/sim": "0.1.0",
-    "@brunosilva9/atcsims-core": "0.2.0"
+    "@brunosilva9/atcsims-core": "0.3.0"
   }
 }

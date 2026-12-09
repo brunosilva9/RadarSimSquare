@@ -66,7 +66,7 @@ Ese pedido ya está en el backlog de ATCsimS (N-13; anexo A).
 
 | Hito | Resultado que se puede mostrar | Ítems | Depende de |
 |---|---|---|---|
-| H0 · Datos | ATCsimS carga antenas, SCEL, umbrales y fixes SUR; el radar los lista como completos | N-02 (y ATCsimS N-03, N-13, N-14 y N-15) | ATC |
+| H0 · Datos | ATCsimS carga antenas, SCEL, umbrales y fixes SUR; el radar los lista como completos | N-02 (y ATCsimS N-03, N-13 y N-15) | ATC |
 | H1 · Esqueleto | Login con la cuenta de ATCsimS y pantalla «Datos» con lo cargado y lo que falta | N-01 | — |
 | H2 · Motor de vuelo | Pruebas: una aeronave vira, asciende, desciende y va directo a un fix con su performance; mismo resultado en cada repetición | N-03 | H1 |
 | H3 · Vigilancia | Pruebas: plots PSR y SSR por barrido, pistas que nacen, siguen, se pierden y se recuperan; pista combinada; mismo resultado en Node y Firefox | N-04 | H2 |
@@ -642,8 +642,8 @@ verificación manual. Lo que queda:
 2. **Usuario:** revisar «Datos» con una cuenta de ATCsimS (N-01), medir N-05 en el portátil de
    1366×768 con un controlador y correr la sesión de 30 minutos con tres navegadores (N-09), que
    confirma D-01.
-3. **Agente:** los campos de N-13 en `/admin` de ATCsimS, para que los datos se puedan cargar, y
-   después N-14 y la versión de `core` que retira los tipos locales del radar (N-02).
+3. **Hecho por el agente:** los campos de ATCsimS N-13 en su `/admin`, para que los datos se
+   puedan cargar, y ATCsimS N-14 con `core` 0.3.0, que retiró los tipos locales del radar (N-02).
 
 ---
 
@@ -657,7 +657,7 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 |---|---|---|---|
 | A-1 | N-03 (dos filas) | Corregir la longitud de TOY y el tipo y alcance de EL449 | N-05 |
 | A-2 | N-13 | Coordenadas y elevación de las antenas, SCEL y sus umbrales; variación magnética; los 18 fixes SUR sin posición; `rpn` → `rpm` | N-04 (sin antenas no hay blancos) |
-| A-3 | N-14 | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
+| A-3 | N-14 (cerrado) | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
 | A-4 | N-16 (cerrado) | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
 | A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |

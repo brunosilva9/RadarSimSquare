@@ -781,14 +781,13 @@ Publicados por ATCsimS en GitHub Packages:
 
 | Paquete | Versión | Qué aporta al radar |
 |---|---|---|
-| `@brunosilva9/atcsims-core` | 0.2.0 | Tipos del dominio (`Fix`, `Procedure`, `ProcedureLeg`, `Runway`, `HoldingPattern`, `AircraftType`, `PerformanceTable`, `CategoryProfile`, `SeparationMinimum`, `Flight`, `Scenario`, `Weather`, `Instruction`); performance por nivel, tipo y categoría (`groundSpeedAt`, `verticalRateAt`, `profileFor`, `speedRangeOf`, `aircraftSpeedCap`); nivel de transición por QNH (`transitionLevelFor`); mínimas radar **provisionales** de OACI (`PROVISIONAL_RADAR`, `PROVISIONAL_VERTICAL_FT`, pendientes de P-03 con ATC); generador de tránsito (`generateTraffic`); formato del enlace y del archivo del ejercicio (`decodePayload`, `parsePayload`) y receta del banco (`buildScenario`), desde 0.2.0; revisión de integridad (`checkIntegrity`). De geometría solo trae `distanceNm` (ortodrómica) |
-| `@brunosilva9/atcsims-navdata` | 0.2.0 | Lista de exclusiones (`sanitize`), búsqueda de fixes y procedimientos y una copia de `data/*.json` para pruebas. Esa copia es anterior a las ediciones de `/admin` (107 fixes frente a 112 en Firestore): no sirve como base en ejecución |
+| `@brunosilva9/atcsims-core` | 0.3.0 | Tipos del dominio (`Fix`, `Procedure`, `ProcedureLeg`, `Runway`, `HoldingPattern`, `AircraftType`, `PerformanceTable`, `CategoryProfile`, `SeparationMinimum`, `Flight`, `Scenario`, `Weather`, `Instruction`) y, desde 0.3.0, los de las colecciones que el motor no calcula (`Radar`, `Aerodrome`, `Operator`, `Approach`, `SsrBlock`, `Tma`, `ControlUnit`), con los campos de vigilancia de ATCsimS N-13; performance por nivel, tipo y categoría (`groundSpeedAt`, `verticalRateAt`, `profileFor`, `speedRangeOf`, `aircraftSpeedCap`); nivel de transición por QNH (`transitionLevelFor`); mínimas radar **provisionales** de OACI (`PROVISIONAL_RADAR`, `PROVISIONAL_VERTICAL_FT`, pendientes de P-03 con ATC); generador de tránsito (`generateTraffic`); formato del enlace y del archivo del ejercicio (`decodePayload`, `parsePayload`) y receta del banco (`buildScenario`), desde 0.2.0; revisión de integridad (`checkIntegrity`). De geometría solo trae `distanceNm` (ortodrómica) |
+| `@brunosilva9/atcsims-navdata` | 0.3.0 | Lista de exclusiones (`sanitize`), búsqueda de fixes y procedimientos y una copia de `data/*.json` para pruebas. Esa copia es anterior a las ediciones de `/admin` (107 fixes frente a 112 en Firestore): no sirve como base en ejecución |
 
-En `core` **no** existen tipos para radares, aeródromos, operadores, dependencias, aproximaciones ni
-para el documento `tma`: hoy solo los tiene la aplicación de ATCsimS (`apps/web`). Se propone
-moverlos a `core` (ATCsimS N-14). Hasta que se publique esa versión, el radar los
-lee con un tipo local mínimo en su capa de carga, marcado para eliminarse (skill
-`base-compartida`).
+Los tipos de radares, aeródromos, operadores, dependencias, aproximaciones y el documento `tma`
+están en `core` desde 0.3.0 (ATCsimS N-14). El radar solo agrega en su capa de carga el ID de cada
+sensor, el `rpn` de los radares que todavía no se guardan desde `/admin` y `airspaces`, que
+ATCsimS no tiene (skill `base-compartida`).
 
 Instalación (aunque los paquetes sean públicos, GitHub Packages pide un token para instalar):
 

@@ -1,86 +1,40 @@
 /**
  * La base de navegación tal como la usa el radar.
  *
- * Los tipos que existen en `@brunosilva9/atcsims-core` se importan de ahí. Los de este archivo son
- * locales porque `core` 0.2.0 todavía no los tiene: hoy solo existen en `apps/web` de ATCsimS.
- * Se borran cuando ATCsimS publique la versión de `core` con N-14 (skill `base-compartida`).
- *
- * Los campos marcados «propuesto» no existen todavía en Firestore. Son los nombres que el radar
- * espera cuando ATCsimS N-13 los cargue, siguiendo el modelo de datos de PLAN_MAPA.md §6 de
- * ATCsimS. Si allá se eligen otros nombres, se cambian aquí y en `gaps.ts`.
+ * Los tipos de las colecciones son los de `@brunosilva9/atcsims-core` desde la 0.3.0 (ATCsimS
+ * N-14): ATCsimS y el radar leen la misma forma. Aquí quedan solo lo que es del radar (el ID del
+ * documento de cada sensor, el `rpn` de los documentos sin migrar) y `airspaces`, que ATCsimS
+ * todavía no tiene (su N-05).
  */
 
 import type {
+  Aerodrome,
   AircraftType,
+  Approach,
   CategoryPerformanceLevel,
   Configuration,
   Fix,
   HoldingPattern,
+  Operator,
   PerformanceTable,
   Procedure,
-  SeparationMinimum,
+  Radar as RadarDocument,
   Runway,
+  SeparationMinimum,
+  SsrBlock,
+  Tma,
 } from '@brunosilva9/atcsims-core';
 import type { SampleFlight } from '@brunosilva9/atcsims-navdata';
 
-export interface Radar {
-  /** ID del documento en Firestore; el radar lo usa para derivar el flujo de ruido del sensor. */
+/**
+ * Un documento de `radars` con su ID, del que sale el flujo de ruido del sensor. La velocidad de
+ * giro se llamaba `rpn`: ATCsimS N-13 la renombró a `rpm` y cada documento queda migrado cuando se
+ * guarda desde su `/admin`, así que mientras tanto puede venir con cualquiera de los dos.
+ */
+export interface Radar extends Omit<RadarDocument, 'rpm'> {
   readonly id: string;
-  readonly equipment: string;
-  readonly type: string;
-  readonly rangeNm: number;
-  /** Vueltas por minuto con su nombre actual. ATCsimS N-13 lo renombra a `rpm`. */
-  readonly rpn?: number;
   readonly rpm?: number;
-  readonly unit: string;
-  /** Propuesto (N-13). */
-  readonly lat?: number | null;
-  /** Propuesto (N-13). */
-  readonly lon?: number | null;
-  /** Propuesto (N-13). Elevación de la antena: define el horizonte radar. */
-  readonly elevationFt?: number | null;
-}
-
-export interface Aerodrome {
-  readonly icao: string;
-  readonly name: string | null;
-  /** Propuesto (N-13, PLAN_MAPA.md §6). */
-  readonly lat?: number | null;
-  /** Propuesto (N-13, PLAN_MAPA.md §6). */
-  readonly lon?: number | null;
-  /** Propuesto (N-13, PLAN_MAPA.md §6). */
-  readonly elevationFt?: number | null;
-  /** Propuesto (N-13): grados, positiva al este. Puede ir aquí o en `tma`. */
-  readonly magneticVariationDeg?: number | null;
-}
-
-/** Cada documento de `runways` es un sentido de pista (17L, 35R…): su umbral es el de ese sentido. */
-export interface RadarRunway extends Runway {
-  /** Propuesto (N-13). */
-  readonly thresholdLat?: number | null;
-  /** Propuesto (N-13). */
-  readonly thresholdLon?: number | null;
-  /** Propuesto (N-13). */
-  readonly thresholdElevationFt?: number | null;
-}
-
-export interface Tma {
-  readonly aerodrome: string;
-  readonly name: string;
-  readonly transitionAltitudeFt: number;
-  readonly transitionLevel: string;
-  readonly configurations: readonly string[];
-  readonly runwaysByConfiguration: Readonly<Record<string, readonly string[]>>;
-  /** Propuesto (N-13): grados, positiva al este. Puede ir aquí o en el aeródromo. */
-  readonly magneticVariationDeg?: number | null;
-}
-
-export interface Operator {
-  readonly icaoPrefix: string;
-  readonly name: string;
-  readonly country: string | null;
-  /** Designador radiotelefónico del Doc 8585 («LAN», «SKY»). Lo agrega ATCsimS N-15. */
-  readonly telephony?: string | null;
+  readonly rpn?: number;
 }
 
 export interface LatLon {
@@ -101,25 +55,12 @@ export interface Airspace {
   readonly upperFt?: number | null;
 }
 
-/** Un bloque de la colección `ssrBlocks`: 8 códigos que se asignan a los vuelos sin repetirse. */
-export interface SsrBlock {
-  readonly base: string;
-  readonly series: string;
-  readonly codes: readonly string[];
-}
-
 /** Lo que el radar necesita de la base, ya leído y sin las exclusiones de `navdata`. */
-/** Una aproximación de `approaches`: para el generador solo importa su IAF. */
-export interface Approach {
-  readonly code: string;
-  readonly runway: string;
-  readonly iaf: string | null;
-}
-
 export interface NavBase {
   readonly fixes: readonly Fix[];
   readonly procedures: readonly Procedure[];
-  readonly runways: readonly RadarRunway[];
+  /** Cada documento es un sentido de pista con su umbral (ATCsimS N-13). */
+  readonly runways: readonly Runway[];
   readonly radars: readonly Radar[];
   readonly aerodromes: readonly Aerodrome[];
   readonly tma: Tma | null;
@@ -135,6 +76,7 @@ export interface NavBase {
   readonly sampleFlights: readonly SampleFlight[];
   /** Mínimas de separación de aproximación: el generador las usa para contar encuentros. */
   readonly separation: readonly SeparationMinimum[];
+  /** El generador de N-08 usa sus IAF; las aproximaciones mismas llegan con M-02. */
   readonly approaches: readonly Approach[];
 }
 
@@ -144,4 +86,4 @@ export interface LoadedCollection {
   readonly count: number | null;
 }
 
-export type { Configuration };
+export type { Aerodrome, Approach, Configuration, Operator, Runway, SsrBlock, Tma };

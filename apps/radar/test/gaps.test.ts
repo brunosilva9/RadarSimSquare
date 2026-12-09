@@ -115,9 +115,8 @@ describe('findGaps', () => {
     expect(gap(conUmbral, 'thresholds').records).toEqual([{ id: '35R', reason: 'noElevation' }]);
   });
 
-  it('acepta la variación magnética en tma o en el aeródromo', () => {
+  it('toma la variación magnética del aeródromo, donde la guarda ATCsimS', () => {
     expect(gap(base(), 'magneticVariation').records).toEqual([{ id: 'SCEL', reason: 'noVariation' }]);
-    expect(gap(base({ tma: { ...TMA, magneticVariationDeg: 1.2 } }), 'magneticVariation').records).toEqual([]);
     const enAerodromo = base({ aerodromes: [{ icao: 'SCEL', name: null, magneticVariationDeg: 1.2 }] });
     expect(gap(enAerodromo, 'magneticVariation').records).toEqual([]);
   });

@@ -28,7 +28,7 @@ import type {
   NavBase,
   Operator,
   Radar,
-  RadarRunway,
+  Runway,
   SsrBlock,
   Tma,
 } from './types.js';
@@ -98,7 +98,7 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
   ] = await Promise.all([
     readCollection<Fix>(db, 'fixes'),
     readCollection<Procedure>(db, 'procedures'),
-    readCollection<RadarRunway>(db, 'runways'),
+    readCollection<Runway>(db, 'runways'),
     readCollection<Radar>(db, 'radars', true),
     readCollection<Aerodrome>(db, 'aerodromes'),
     readTma(db),
@@ -108,7 +108,6 @@ export async function loadNavBase(db: Firestore): Promise<LoadResult> {
     readCollection<AircraftType>(db, 'aircraftTypes'),
     readCollection<PerformanceTable[number]>(db, 'performance'),
     readCollection<CategoryPerformanceLevel>(db, 'categoryPerformance'),
-    // El generador de N-08 usa sus IAF; las aproximaciones mismas llegan con M-02.
     readCollection<Approach>(db, 'approaches'),
     readCollection<SsrBlock>(db, 'ssrBlocks'),
     readCollection<unknown>(db, 'units'),

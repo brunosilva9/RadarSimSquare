@@ -1,7 +1,7 @@
 import type { Configuration, Fix, FixType, Procedure } from '@brunosilva9/atcsims-core';
 
 import { AIRCRAFT_TYPES, CATEGORY_PERFORMANCE, PERFORMANCE } from '../../../packages/sim/test/fixtures.js';
-import type { NavBase, Radar, RadarRunway } from '../src/navdata/types.js';
+import type { NavBase, Radar, Runway } from '../src/navdata/types.js';
 import type { BankRecipe } from '../src/world/atcsims.js';
 
 // Datos de prueba con la forma real de Firestore el 2026-12-08: radares sin antena, SCEL sin
@@ -30,7 +30,7 @@ export function radar(equipment: string, extra: Partial<Radar> = {}): Radar {
   return { id: equipment.toLowerCase(), equipment, type: 'MSSR', rangeNm: 250, rpn: 15, unit: 'Santiago APP/ACC', ...extra };
 }
 
-export function runway(ident: string, extra: Partial<RadarRunway> = {}): RadarRunway {
+export function runway(ident: string, extra: Partial<Runway> = {}): Runway {
   return {
     aerodrome: 'SCEL',
     ident,

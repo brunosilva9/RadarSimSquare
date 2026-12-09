@@ -116,8 +116,8 @@ describe('mundo a partir de la base', () => {
 
   it('variación magnética de la base; sin ella, null', () => {
     expect(worldOf(flyable()).variationDeg).toBeNull();
-    const tma = { ...(flyable().tma as NonNullable<NavBase['tma']>), magneticVariationDeg: 1.5 };
-    expect(worldOf(flyable({ tma })).variationDeg).toBe(1.5);
+    const aerodromes = flyable().aerodromes.map((a) => (a.icao === 'SCEL' ? { ...a, magneticVariationDeg: 1.5 } : a));
+    expect(worldOf(flyable({ aerodromes })).variationDeg).toBe(1.5);
   });
 
   it('sin el documento del TMA no hay mundo: falta la altitud de transición', () => {

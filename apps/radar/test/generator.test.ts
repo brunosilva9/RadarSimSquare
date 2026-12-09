@@ -51,9 +51,9 @@ const nav: NavBase = base({
   ],
   separation: [{ runway: '17L', sivigats: false, withDepartures: null, lvp: false, value: 5, unit: 'NM' }],
   approaches: [
-    { code: 'ILS17L', runway: '17L', iaf: 'BRAVO' },
-    { code: 'RNP17L', runway: '17L', iaf: 'BRAVO' },
-    { code: 'VOR17R', runway: '17R', iaf: null },
+    { code: 'ILS17L', type: 'ILS', runway: '17L', requiresSivigats: false, iaf: 'BRAVO', daMdaFt: null, note: null },
+    { code: 'RNP17L', type: 'RNP', runway: '17L', requiresSivigats: false, iaf: 'BRAVO', daMdaFt: null, note: null },
+    { code: 'VOR17R', type: 'VOR', runway: '17R', requiresSivigats: false, iaf: null, daMdaFt: null, note: null },
   ],
 });
 
