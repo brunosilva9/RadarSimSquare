@@ -577,8 +577,10 @@ export const en: Messages = {
     labelLines:
       'Label. Line 1: callsign; without a plan, Mode S identification, code (A and four digits) or track number. Line 2: reported and cleared level in hundreds of feet, with an arrow when climbing or descending; a leading A is an altitude. Line 3: ground speed in tens of knots and destination.',
     sources: 'Sensor data is shown in white and flight plan data in light blue.',
-    warn: 'Amber with a box: level discrepancy, a code other than the assigned one (with the assigned one next to it) or a duplicate code (DUP). ID: the pilot activated IDENT.',
+    warn: 'Amber with a box: level discrepancy, a code other than the assigned one (with the assigned one next to it) or a duplicate code (DUP).',
+    ident: 'IDENT: the target pulses red while the pilot has it on, and the label shows ID.',
     mouse: 'Wheel: range. Drag the background: pan. Drag a label: move it. Right button: measure bearing and distance.',
-    provisional: 'Provisional symbols and format (D-09), until the ATC describes those of the unit.',
+    provisional:
+      'Primary cross as used by the unit; the other symbols and the label format are provisional (D-09) until the ATC describes them.',
   },
 };

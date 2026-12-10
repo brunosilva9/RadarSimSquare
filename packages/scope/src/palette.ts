@@ -17,6 +17,7 @@ export const SCOPE_TOKENS = {
   selected: '--scope-selected',
   warn: '--scope-warn',
   alert: '--scope-alert',
+  ident: '--scope-ident',
   transfer: '--scope-transfer',
 } as const;
 

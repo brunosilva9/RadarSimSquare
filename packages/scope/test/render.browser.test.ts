@@ -228,4 +228,32 @@ describe('scope en el navegador', () => {
     await nextFrame();
     await page.screenshot({ path: '__screenshots__/scope-simbolos.png' });
   });
+
+  it('una pista con IDENT pulsa sin rehacer el dibujo, y sin IDENT se detiene', async () => {
+    const controller = scope as ScopeController;
+    const base = frame().tracks[0] as ScopeTrack;
+    const withIdent = (spi: boolean) => ({
+      ...frame(),
+      tracks: [{ ...base, id: 1, symbol: 'COMBINED' as const, x: 0, y: 0.4, history: [], planId: null, spi }],
+      plans: [],
+    });
+
+    controller.setFrame(withIdent(true));
+    await nextFrame();
+    await nextFrame();
+    const draws = controller.stats().draws;
+    const pulses = controller.stats().pulses;
+    for (let i = 0; i < 20; i++) await nextFrame();
+    // Con «reducir movimiento» el rojo queda fijo y no hay pulso; el navegador de prueba no lo pide.
+    expect(controller.stats().pulses - pulses).toBeGreaterThanOrEqual(15);
+    expect(controller.stats().draws).toBe(draws);
+    await page.screenshot({ path: '__screenshots__/scope-ident.png' });
+
+    controller.setFrame(withIdent(false));
+    await nextFrame();
+    await nextFrame();
+    const stopped = controller.stats().pulses;
+    for (let i = 0; i < 10; i++) await nextFrame();
+    expect(controller.stats().pulses).toBe(stopped);
+  });
 });

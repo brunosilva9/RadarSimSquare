@@ -32,6 +32,11 @@ manda el realismo operacional.
 - Etiquetas: datos de sensor y datos del FDP diferenciados visualmente (por ejemplo, nivel
   reportado frente a nivel autorizado); discrepancia de nivel resaltada. Arrastrables, sin tapar el
   blanco.
+- Símbolos (D-09): aspa × el primario solo, cuadrado el secundario solo, cuadrado cruzado por el
+  aspa la combinada y rombo la pista en memoria. La leyenda los dibuja con el mismo trazo.
+- IDENT (SPI): el símbolo pulsa en `--scope-ident` (rojo) mientras dura, con la curva de
+  `packages/scope/src/pulse.ts`: un pulso suave, no un parpadeo, para no confundirse con una alerta.
+  Es la única animación del scope; con «reducir movimiento» el rojo queda fijo.
 - Colores con significado fijo en el scope: alerta (STCA, MSAW) en rojo parpadeante con aviso
   textual; advertencia en ámbar; transferencia entrante/saliente con su propio token. Nunca el rojo
   para decorar.

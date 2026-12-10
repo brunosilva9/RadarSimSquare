@@ -89,13 +89,15 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
 }
 
 /** El mismo trazo que el scope, en SVG: la leyenda muestra la forma, no solo la nombra. */
-function SymbolIcon({ symbol }: { symbol: TargetSymbol }) {
+function SymbolIcon({ symbol, ident = false }: { symbol: TargetSymbol; ident?: boolean }) {
   const s = 5;
   const c = 8;
+  // Aspa del primario; en la combinada asoma por las esquinas del cuadrado, como en el scope.
+  const r = symbol === 'COMBINED' ? s + 2 : s;
   return (
-    <svg className={styles.icon} viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={ident ? styles.iconIdent : styles.icon} viewBox="0 0 16 16" aria-hidden="true">
       {symbol === 'PSR' || symbol === 'COMBINED' ? (
-        <path d={`M${c - s - (symbol === 'COMBINED' ? 3 : 0)} ${c}H${c + s + (symbol === 'COMBINED' ? 3 : 0)}M${c} ${c - s - (symbol === 'COMBINED' ? 3 : 0)}V${c + s + (symbol === 'COMBINED' ? 3 : 0)}`} />
+        <path d={`M${c - r} ${c - r}L${c + r} ${c + r}M${c - r} ${c + r}L${c + r} ${c - r}`} />
       ) : null}
       {symbol === 'SSR' || symbol === 'COMBINED' ? <rect x={c - s} y={c - s} width={2 * s} height={2 * s} /> : null}
       {symbol === 'COASTING' ? <path d={`M${c} ${c - s - 1}L${c + s + 1} ${c}L${c} ${c + s + 1}L${c - s - 1} ${c}Z`} /> : null}
@@ -116,6 +118,10 @@ export function ScopeLegend() {
             {t(`panel.symbols.${symbol}`)}
           </li>
         ))}
+        <li>
+          <SymbolIcon symbol="COMBINED" ident />
+          {t('legend.ident')}
+        </li>
       </ul>
       <p>{t('legend.labelLines')}</p>
       <p>{t('legend.sources')}</p>

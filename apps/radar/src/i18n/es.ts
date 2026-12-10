@@ -581,9 +581,11 @@ export const es = {
     labelLines:
       'Etiqueta. Línea 1: indicativo; sin plan, identificación de modo S, código (A y cuatro dígitos) o número de pista. Línea 2: nivel reportado y autorizado en centenas de pie, con flecha si sube o baja; una A delante es altitud. Línea 3: velocidad sobre el suelo en decenas de nudo y destino.',
     sources: 'Los datos del sensor van en blanco y los del plan de vuelo en celeste.',
-    warn: 'En ámbar y con recuadro: discrepancia de nivel, código distinto del asignado (con el asignado al lado) o código duplicado (DUP). ID: el piloto activó IDENT.',
+    warn: 'En ámbar y con recuadro: discrepancia de nivel, código distinto del asignado (con el asignado al lado) o código duplicado (DUP).',
+    ident: 'IDENT: el blanco pulsa en rojo mientras el piloto lo tiene activado y la etiqueta muestra ID.',
     mouse: 'Rueda: escala. Arrastre en el fondo: desplazar. Arrastre de una etiqueta: moverla. Botón derecho: medir rumbo y distancia.',
-    provisional: 'Símbolos y formato provisionales (D-09), hasta que el ATC describa los de la dependencia.',
+    provisional:
+      'Aspa del primario como en la dependencia; el resto de los símbolos y el formato de la etiqueta son provisionales (D-09) hasta que el ATC los describa.',
   },
 } as const;
 

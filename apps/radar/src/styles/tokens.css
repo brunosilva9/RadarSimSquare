@@ -81,6 +81,10 @@
   --scope-warn: #f2b134;
   /* Alerta (STCA, MSAW): solo para alertas, nunca para decorar. */
   --scope-alert: #ff4d3a;
+  /* IDENT (SPI): el blanco pulsa en este rojo mientras el piloto lo tiene activado. Token propio
+     aunque hoy comparta el valor de la alerta: lo que los distingue es el movimiento (pulso suave
+     frente a parpadeo) y el ID de la etiqueta, y cada uno puede cambiar sin arrastrar al otro. */
+  --scope-ident: #ff4d3a;
   /* Transferencia entrante o saliente. */
   --scope-transfer: #c3a6ff;
   /* Menús sobre el scope (los de la etiqueta): apenas más claros que el fondo, con borde del mapa. */

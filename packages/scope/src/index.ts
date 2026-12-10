@@ -13,5 +13,6 @@ export * from './layout.js';
 export * from './measure.js';
 export * from './options.js';
 export * from './palette.js';
+export * from './pulse.js';
 export * from './videomap.js';
 export * from './view.js';

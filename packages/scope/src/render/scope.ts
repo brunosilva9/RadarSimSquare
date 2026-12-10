@@ -4,7 +4,9 @@
  * No hay bucle a 60 cuadros por segundo: se dibuja cuando llega un cuadro de la sesión (los blancos
  * cambian con el barrido) y cuando el controlador hace zoom, desplaza, arrastra una etiqueta o
  * mide. Cada pedido de dibujo se junta en el siguiente `requestAnimationFrame`, así que un arrastre
- * cuesta a lo más un dibujo por cuadro de pantalla (RNF-03).
+ * cuesta a lo más un dibujo por cuadro de pantalla (RNF-03). La única animación es el pulso de
+ * IDENT, y solo mientras alguna pista lo tiene: cambia la opacidad de su capa y vuelve a componer,
+ * sin rehacer pistas ni etiquetas.
  *
  * Todo se dibuja en coordenadas de pantalla: las líneas quedan de un píxel a cualquier escala y el
  * puntero se resuelve con las mismas cajas de `layout.ts` con que se dibujó.
@@ -32,6 +34,7 @@ import {
 import { measure, type Measurement } from '../measure.js';
 import { DEFAULT_SCOPE_OPTIONS, type ScopeOptions } from '../options.js';
 import type { ScopePalette } from '../palette.js';
+import { identPulse } from '../pulse.js';
 import { EMPTY_VIDEO_MAP, type VideoMap } from '../videomap.js';
 import {
   createViewport,
@@ -97,6 +100,8 @@ export interface DrawStats {
   readonly maxMs: number;
   /** El último dibujo por partes: mapa (0 si no hizo falta), pistas y `render` de PixiJS con WebGL. */
   readonly lastPhasesMs: { readonly map: number; readonly tracks: number; readonly render: number };
+  /** Pasos del pulso de IDENT: cuadros que solo cambiaron su opacidad, sin rehacer pistas ni etiquetas. */
+  readonly pulses: number;
 }
 
 export interface ScopeController {
@@ -178,11 +183,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   const mapGraphics = new Graphics();
   const mapLabels = new Container();
   const trackGraphics = new Graphics();
+  /** Símbolos de las pistas con IDENT, en rojo sobre el suyo: su opacidad es el pulso. */
+  const identGraphics = new Graphics();
   const labelLayer = new Container();
   const toolGraphics = new Graphics();
   const toolText = new BitmapText({ text: '', style: { fontFamily: FONT_NAME, fontSize: LABEL_FONT_PX } });
   toolText.tint = palette.selected;
-  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, labelLayer, toolGraphics, toolText);
+  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, labelLayer, toolGraphics, toolText);
+  // Con «reducir movimiento» el IDENT se ve en rojo fijo mientras dura, sin pulsar.
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
   let view = createViewport(app.screen.width, app.screen.height, init.initialRangeNm);
   let videoMap: VideoMap = EMPTY_VIDEO_MAP;
@@ -199,8 +208,10 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   const labelViews = new Map<number, LabelView>();
   let mapDirty = true;
   let scheduled = 0;
+  let pulseScheduled = 0;
+  let identActive = false;
   let destroyed = false;
-  let stats: DrawStats = { draws: 0, lastMs: 0, maxMs: 0, lastPhasesMs: { map: 0, tracks: 0, render: 0 } };
+  let stats: DrawStats = { draws: 0, lastMs: 0, maxMs: 0, lastPhasesMs: { map: 0, tracks: 0, render: 0 }, pulses: 0 };
 
   // ── Mapa de video ────────────────────────────────────────────────────────────────────────────
 
@@ -311,19 +322,25 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
 
   // ── Pistas ───────────────────────────────────────────────────────────────────────────────────
 
+  /** Aspa del primario: diagonales de semilado `r` (D-09, como en la dependencia). */
+  function cross(g: Graphics, sx: number, sy: number, r: number): void {
+    g.moveTo(sx - r, sy - r).lineTo(sx + r, sy + r).moveTo(sx - r, sy + r).lineTo(sx + r, sy - r);
+  }
+
   function drawSymbol(g: Graphics, track: ScopeTrack, sx: number, sy: number): void {
     const s = SYMBOL_PX;
     switch (track.symbol) {
       case 'PSR':
-        g.moveTo(sx - s, sy).lineTo(sx + s, sy).moveTo(sx, sy - s).lineTo(sx, sy + s);
+        cross(g, sx, sy, s);
         break;
       case 'SSR':
         g.rect(sx - s, sy - s, 2 * s, 2 * s);
         break;
       case 'COMBINED':
-        // La suma de los dos símbolos: el cuadrado del secundario cruzado por el primario.
+        // La suma de los dos símbolos: el cuadrado del secundario cruzado por el aspa del primario,
+        // que asoma por las esquinas para que no se lea como un cuadrado con diagonales.
         g.rect(sx - s, sy - s, 2 * s, 2 * s);
-        g.moveTo(sx - s - 3, sy).lineTo(sx + s + 3, sy).moveTo(sx, sy - s - 3).lineTo(sx, sy + s + 3);
+        cross(g, sx, sy, s + 2);
         break;
       case 'COASTING':
         g.poly([sx, sy - s - 1, sx + s + 1, sy, sx, sy + s + 1, sx - s - 1, sy], true);
@@ -378,10 +395,27 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     for (let i = used; i < entry.cells.length; i++) (entry.cells[i] as BitmapText).visible = false;
   }
 
+  /**
+   * El símbolo de cada pista con IDENT, en rojo y con un halo, sobre el suyo. Con opacidad 0 se ve
+   * el blanco con su color; con 1, rojo y brillante.
+   */
+  function drawIdent(identified: readonly { track: ScopeTrack; sx: number; sy: number }[]): void {
+    const g = identGraphics;
+    g.clear();
+    identActive = identified.length > 0;
+    if (!identActive) return;
+    // En PixiJS v8 cada `stroke` consume el trazado pendiente: el halo y el trazo se dibujan aparte.
+    for (const { track, sx, sy } of identified) drawSymbol(g, track, sx, sy);
+    g.stroke({ width: 5, color: palette.ident, alpha: 0.35 });
+    for (const { track, sx, sy } of identified) drawSymbol(g, track, sx, sy);
+    g.stroke({ width: 2, color: palette.ident });
+  }
+
   function drawTracks(): void {
     const g = trackGraphics;
     g.clear();
     layouts = [];
+    drawIdent(frame === null ? [] : frame.tracks.filter((t) => t.spi).map((track) => ({ track, ...toScreen(view, track.x, track.y) })));
     const seen = new Set<number>();
     if (frame !== null) {
       const historyLength = options.historyLength;
@@ -502,19 +536,48 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     drawTracks();
     drawTool();
     const tracksEnd = performance.now();
+    identGraphics.alpha = identIntensity(tracksEnd);
     app.render();
     const end = performance.now();
+    schedulePulse();
     const ms = end - start;
     stats = {
       draws: stats.draws + 1,
       lastMs: ms,
       maxMs: Math.max(stats.maxMs, ms),
       lastPhasesMs: { map: mapEnd - start, tracks: tracksEnd - mapEnd, render: end - tracksEnd },
+      pulses: stats.pulses,
     };
   }
 
   function requestDraw(): void {
     if (scheduled === 0 && !destroyed) scheduled = requestAnimationFrame(draw);
+  }
+
+  function identIntensity(timeMs: number): number {
+    return reducedMotion ? 1 : identPulse(timeMs);
+  }
+
+  /**
+   * Un paso del pulso: solo cambia la opacidad de la capa de IDENT y compone. Si en este cuadro ya
+   * viene un dibujo completo, lo deja a él, que vuelve a programar el pulso al terminar.
+   */
+  function pulseTick(now: number): void {
+    pulseScheduled = 0;
+    if (destroyed || !identActive || scheduled !== 0) return;
+    identGraphics.alpha = identIntensity(now);
+    app.render();
+    stats = { ...stats, pulses: stats.pulses + 1 };
+    pulseScheduled = requestAnimationFrame(pulseTick);
+  }
+
+  /** Después de un dibujo completo: el pulso sigue en el cuadro siguiente si alguna pista tiene IDENT. */
+  function schedulePulse(): void {
+    if (pulseScheduled !== 0) {
+      cancelAnimationFrame(pulseScheduled);
+      pulseScheduled = 0;
+    }
+    if (identActive && !reducedMotion && !destroyed) pulseScheduled = requestAnimationFrame(pulseTick);
   }
 
   function setView(next: Viewport): void {
@@ -738,6 +801,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     destroy() {
       destroyed = true;
       if (scheduled !== 0) cancelAnimationFrame(scheduled);
+      if (pulseScheduled !== 0) cancelAnimationFrame(pulseScheduled);
       observer.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);

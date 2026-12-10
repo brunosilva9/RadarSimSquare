@@ -158,9 +158,11 @@ Hay 10 de 36 operadores con designador radiotelefónico, y 7 de ellos repiten el
 
 **Decisiones pendientes.**
 
-- D-09: símbolos y formato de etiqueta de referencia. Adoptada en N-05 de forma provisional: formas
-  genéricas (cruz, cuadrado, cuadrado con cruz y rombo en memoria) y etiqueta de tres líneas,
-  descritas en la leyenda de la pantalla; se cambian cuando el ATC describa las de la dependencia.
+- D-09: símbolos y formato de etiqueta de referencia. Adoptada en N-05 de forma provisional y
+  descrita en la leyenda de la pantalla. El 2026-12-10 el usuario fijó el aspa × del primario, el
+  cuadrado cruzado por el aspa de la combinada y el pulso rojo del blanco con IDENT; el cuadrado
+  del secundario, el rombo en memoria y la etiqueta de tres líneas siguen provisionales hasta que
+  el ATC describa los de la dependencia.
 - D-05: fondo con MapLibre o solo mapa de video. Adoptada en N-05 de forma provisional: solo mapa
   de video.
 

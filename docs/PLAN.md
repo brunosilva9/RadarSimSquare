@@ -412,9 +412,13 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   dibujo: clic en blanco o etiqueta para elegir, arrastre de etiqueta, arrastre del fondo, rueda y
   teclado para la escala, botón derecho (o la herramienta «Medir») para rumbo y distancia, que se
   ancla a una pista si empieza o termina sobre ella.
-- Símbolos y etiqueta provisionales (D-09): cruz para el primario, cuadrado para el secundario,
-  los dos juntos para la combinada y rombo en memoria; tres líneas de etiqueta con los datos del
-  FDP en otro color y lo que hay que mirar en ámbar y con recuadro. La leyenda de la pantalla lo
+- Símbolos y etiqueta (D-09): aspa × para el primario y cuadrado cruzado por el aspa para la
+  combinada, como en la dependencia; cuadrado para el secundario y rombo en memoria, provisionales;
+  tres líneas de etiqueta con los datos del FDP en otro color y lo que hay que mirar en ámbar y con
+  recuadro. Con IDENT, el símbolo pulsa en rojo (`--scope-ident`): se enciende una fracción de
+  segundo y vuelve a su color con una curva suave, una vez por segundo, hasta que el SPI se apaga
+  (`packages/scope/src/pulse.ts`). Es la única animación del scope y corre solo mientras alguna
+  pista tiene IDENT; con «reducir movimiento» el rojo queda fijo. La leyenda de la pantalla lo
   describe.
 - Sin antenas en la base, la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
   declarados mientras se usan. El tránsito de demostración (llegadas por las STAR, separadas 5 NM,

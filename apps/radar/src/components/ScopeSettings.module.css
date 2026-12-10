@@ -110,6 +110,41 @@
   border-radius: 3px;
 }
 
+/*
+ * El pulso de IDENT, con la misma forma que en el scope (packages/scope/src/pulse.ts): sube en
+ * 100 ms, se sostiene 150 ms, vuelve al color del blanco en 400 ms y espera el resto del segundo.
+ */
+.iconIdent {
+  composes: icon;
+  animation: ident-pulse 1s infinite;
+}
+
+@keyframes ident-pulse {
+  0% {
+    stroke: var(--scope-target);
+    stroke-width: 1;
+    animation-timing-function: ease-out;
+  }
+  10%,
+  25% {
+    stroke: var(--scope-ident);
+    stroke-width: 2;
+    animation-timing-function: ease-in-out;
+  }
+  65%,
+  100% {
+    stroke: var(--scope-target);
+    stroke-width: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconIdent {
+    animation: none;
+    stroke: var(--scope-ident);
+  }
+}
+
 .provisional {
   color: var(--text-muted);
 }
