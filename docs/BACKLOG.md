@@ -121,7 +121,14 @@ locales el ID de cada sensor, el `rpn` de los radares sin migrar y `airspaces`, 
 tiene. ATCsimS N-13 dejó en su `/admin` todos los campos que el radar lee, con los mismos nombres,
 y decidió que la variación magnética va en el aeródromo: el radar ya no la busca en `tma`. Un
 punto DME (D25AMB y los demás) toma su posición al guardarlo, calculada con la declinación de su
-VOR. Falta cargar los datos.
+VOR.
+
+Estado de Firestore el 2026-12-10: SCEL tiene latitud, longitud y elevación, tomadas de OurAirports
+(`positionSource: 'ourairports'`) por el importador de ATCsimS N-05, junto con otros 166
+aeródromos. Faltan las antenas de los 3 radares, los 4 umbrales, la variación magnética de SCEL,
+los 7 waypoints y los 10 puntos DME de los procedimientos SUR, con la declinación de sus VOR.
+Hay 10 de 36 operadores con designador radiotelefónico, y 7 de ellos repiten el prefijo OACI
+(AAL, ACA, AFR, AMX, ARG, AVA, BAW) en lugar del designador.
 
 ### N-05 · Presentación radar básica
 
