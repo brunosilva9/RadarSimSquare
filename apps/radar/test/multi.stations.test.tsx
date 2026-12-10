@@ -108,7 +108,7 @@ describe('puestos de la multipuesto contra el emulador', () => {
     if (world === null) throw new Error('sin mundo');
     const { traffic } = demoTraffic(nav, world, 12);
     if (traffic === null) throw new Error('sin tránsito');
-    const definition = demoDefinition(traffic, 12, 'es');
+    const definition = demoDefinition(traffic, 12);
     const setup = sessionSetup(world, definition, 'PSEUDOPILOT');
     const sessionId = await createRadarSession(client('host'), 'uid-ins', worldPayload(setup, definition), openingClock(Date.now()), ENGINE_VERSION, Date.now());
 

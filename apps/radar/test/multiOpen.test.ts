@@ -21,7 +21,7 @@ afterEach(async () => {
 
 const world = (sensors: RadarWorld['sensors']) =>
   ({ base: { name: 'base' }, sensors, fdp: { qnhHpa: 1013, ssrBlocks: [] }, variationDeg: 2 }) as unknown as RadarWorld;
-const definition = demoDefinition({ aircraft: [], plans: [] }, 4, 'es');
+const definition = demoDefinition({ aircraft: [], plans: [] }, 4);
 
 describe('abrir la sesión', () => {
   it('con pilotos automáticos el setup no lleva el modo: queda igual al del modo individual', () => {

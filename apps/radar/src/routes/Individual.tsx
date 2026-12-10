@@ -15,11 +15,12 @@ import { Link } from 'react-router-dom';
 import type { ScopeFrame } from '@atcsims-radar/scope';
 
 import { useRadio } from '../comms/useRadio.js';
-import { storedPhraseology } from '../comms/preferences.js';
 import { ExerciseSetup } from '../components/ExerciseSetup.js';
 import { RadarPosition, type PositionNotice } from '../components/RadarPosition.js';
 import { RunClosing } from '../components/RunClosing.js';
 import type { NavBase } from '../navdata/types.js';
+import { radioLanguage } from '../comms/preferences.js';
+import { i18n } from '../i18n/index.js';
 import { SaveRunFailure, type ClosedRun } from '../runs/record.js';
 import { startSession, type SessionClient } from '../session/client.js';
 import { SPEEDS, type Speed, type TransmitMessage } from '../session/protocol.js';
@@ -88,7 +89,6 @@ function IndividualSession({ nav, world }: { nav: NavBase; world: RadarWorld }) 
         nav={nav}
         world={world}
         previous={previous}
-        defaultLanguage={storedPhraseology()}
         bank={bank}
         onStart={(d) => {
           setPrevious(d);
@@ -154,8 +154,6 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
     setSelected(null);
     setFinishing('NO');
     radioRef.current.reset();
-    // La fraseología es la del ejercicio; el controlador puede cambiarla después en el panel.
-    radioRef.current.setLanguage(definition.language);
     if (sensors.length === 0) return;
     const client = startSession(
       {
@@ -171,7 +169,7 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
           } else if (message.type === 'REPLY') radioRef.current.onReply(message);
           else if (message.type === 'NO_REPLY') radioRef.current.onNoReply(message.transmissionId);
           else if (message.type === 'CLOSED') {
-            onClosedRef.current({ definition, log: message.log, summary: message.summary, replay: message.replay });
+            onClosedRef.current({ definition, log: message.log, summary: message.summary, replay: message.replay, language: radioLanguage(i18n.resolvedLanguage) });
           } else setEngineError(message.message);
         },
       },

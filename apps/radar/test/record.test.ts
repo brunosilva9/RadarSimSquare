@@ -42,7 +42,7 @@ function closedRun(): ClosedRun {
   if (world === null) throw new Error('sin mundo');
   const { traffic } = demoTraffic(nav, world, 6);
   if (traffic === null) throw new Error('sin tránsito');
-  const definition = demoDefinition(traffic, 6, 'es');
+  const definition = demoDefinition(traffic, 6);
   const setup = { base: world.base, sensors: testSensors(), fdp: world.fdp, seed: definition.seed, aircraft: definition.aircraft, plans: definition.plans };
   const session = openSession(setup);
   const aircraftId = traffic.aircraft[0]?.id ?? '';
@@ -50,7 +50,7 @@ function closedRun(): ClosedRun {
   advanceTo(session, 480);
   const log = runLog(setup, session);
   const check = replay(log);
-  return { definition, log, summary: runSummary(session), replay: { matches: check.matches, hash: check.hash } };
+  return { definition, log, summary: runSummary(session), replay: { matches: check.matches, hash: check.hash }, language: 'es' };
 }
 
 describe('registro del ejercicio', () => {

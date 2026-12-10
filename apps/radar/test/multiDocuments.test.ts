@@ -45,7 +45,6 @@ describe('documentos de la multipuesto', () => {
       entries: [],
       plans: [],
       traffic: null,
-      language: 'en',
     };
     const setup = { seed: 42, aircraft: [], plans: [] } as unknown as SessionSetup;
     const payload = JSON.parse(JSON.stringify(worldPayload(setup, definition))) as ReturnType<typeof worldPayload>;

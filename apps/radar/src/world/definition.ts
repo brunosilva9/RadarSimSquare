@@ -6,7 +6,6 @@
 
 import type { Configuration, GeneratorRequest, GeneratorResult, Scenario, UtcMinutes } from '@brunosilva9/atcsims-core';
 
-import type { Language } from '@atcsims-radar/comms';
 import type { PlanInput } from '@atcsims-radar/fdp';
 import { fnv1a32, type AircraftSpec, type EnterEvent } from '@atcsims-radar/sim';
 
@@ -53,8 +52,6 @@ export interface ExerciseDefinition {
   readonly plans: readonly PlanInput[];
   /** Vuelos ubicados y sin ubicar, con sus supuestos. Null en la demostración. */
   readonly traffic: ExerciseTraffic | null;
-  /** Idioma de la fraseología del ejercicio (REQUISITOS.md §19.1). */
-  readonly language: Language;
 }
 
 /**
@@ -71,7 +68,6 @@ export function generatedDefinition(
   request: GeneratorRequest,
   result: GeneratorResult,
   traffic: ExerciseTraffic,
-  language: Language,
 ): ExerciseDefinition {
   return {
     source: { kind: 'GENERATED', configuration, runway, request: { ...request, seed: result.seed }, result },
@@ -81,12 +77,11 @@ export function generatedDefinition(
     entries: entryEvents(traffic),
     plans: traffic.placed.map((p) => p.plan),
     traffic,
-    language,
   };
 }
 
 /** Un ejercicio de ATCsimS: la configuración, la pista y la hora de comienzo son las suyas. */
-export function atcsimsDefinition(origin: AtcsimsOrigin, scenario: Scenario, traffic: ExerciseTraffic, language: Language): ExerciseDefinition {
+export function atcsimsDefinition(origin: AtcsimsOrigin, scenario: Scenario, traffic: ExerciseTraffic): ExerciseDefinition {
   // La semilla sale del ejercicio: repetirlo repite también el ruido de los sensores.
   const id = origin.kind === 'BANK' ? origin.recipeId : scenario.id;
   return {
@@ -97,11 +92,10 @@ export function atcsimsDefinition(origin: AtcsimsOrigin, scenario: Scenario, tra
     entries: entryEvents(traffic),
     plans: traffic.placed.map((p) => p.plan),
     traffic,
-    language,
   };
 }
 
-export function demoDefinition(demo: DemoTraffic, count: number, language: Language): ExerciseDefinition {
+export function demoDefinition(demo: DemoTraffic, count: number): ExerciseDefinition {
   return {
     source: { kind: 'DEMO', count },
     startTime: null,
@@ -110,7 +104,6 @@ export function demoDefinition(demo: DemoTraffic, count: number, language: Langu
     entries: [],
     plans: demo.plans,
     traffic: null,
-    language,
   };
 }
 

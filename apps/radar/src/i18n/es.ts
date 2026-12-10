@@ -144,10 +144,8 @@ export const es = {
   },
   comms: {
     title: 'Comunicaciones',
-    language: 'Fraseología',
-    languages: { es: 'Español', en: 'Inglés' },
     voice: 'Voz del piloto',
-    voiceHint: 'La colación se oye con la voz del navegador y un efecto de radio alrededor.',
+    voiceHint: 'La colación se oye en el idioma de la interfaz, con la voz del navegador y un efecto de radio alrededor.',
     voiceUnavailable: 'Este navegador no tiene voz sintética: la colación queda solo escrita.',
     showHelp: 'Ver órdenes',
     hideHelp: 'Ocultar órdenes',
@@ -230,7 +228,7 @@ export const es = {
   setup: {
     eyebrow: 'Individual',
     title: 'Preparar el ejercicio',
-    lead: 'Elija el tránsito y la fraseología. El generador y los ejercicios son los de ATCsimS: la misma semilla o el mismo enlace dan el mismo tránsito en las dos aplicaciones.',
+    lead: 'Elija el tránsito. La fraseología y la voz de los pilotos siguen el idioma de la interfaz. El generador y los ejercicios son los de ATCsimS: la misma semilla o el mismo enlace dan el mismo tránsito en las dos aplicaciones.',
     source: 'Tránsito',
     sources: { GENERATED: 'Generado', ATCSIMS: 'Ejercicio de ATCsimS', DEMO: 'Demostración' },
     sourceHints: {
@@ -250,7 +248,6 @@ export const es = {
     start: 'Hora de comienzo',
     spread: 'Ventana de entrada',
     aircraft: 'Aeronaves',
-    language: 'Fraseología del ejercicio',
     generate: 'Generar',
     otherSeed: 'Otra semilla',
     begin: 'Comenzar el ejercicio',

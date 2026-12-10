@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 
 import { formatHhmm, type Configuration, type GeneratorRequest, type Payload, type Scenario } from '@brunosilva9/atcsims-core';
 
-import { LANGUAGES, type Language } from '@atcsims-radar/comms';
 
 import type { NavBase } from '../navdata/types.js';
 import type { BankState } from '../lib/bank.js';
@@ -27,7 +26,6 @@ export interface ExerciseSetupProps {
   readonly world: RadarWorld;
   /** El último ejercicio, para volver a armarlo parecido. */
   readonly previous: ExerciseDefinition | null;
-  readonly defaultLanguage: Language;
   /** El banco de ejercicios de ATCsimS: solo una cuenta de instructor lo ve. */
   readonly bank: BankState;
   readonly onStart: (definition: ExerciseDefinition) => void;
@@ -102,7 +100,7 @@ const count = (text: string, max: number) => {
   return Number.isInteger(n) && n >= 0 ? Math.min(n, max) : null;
 };
 
-export function ExerciseSetup({ nav, world, previous, defaultLanguage, bank, onStart }: ExerciseSetupProps) {
+export function ExerciseSetup({ nav, world, previous, bank, onStart }: ExerciseSetupProps) {
   const { t } = useTranslation();
   const configurations = (nav.tma?.configurations ?? ['SUR', 'NORTE']) as Configuration[];
   const [source, setSource] = useState<Source>(previous?.source.kind ?? 'GENERATED');
@@ -110,7 +108,6 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, bank, onS
     previous?.source.kind === 'GENERATED' ? previous.source.configuration : (configurations[0] ?? 'SUR'),
   );
   const [form, setForm] = useState<Form>(() => formOf(previous));
-  const [language, setLanguage] = useState<Language>(previous?.language ?? defaultLanguage);
   const [demoCount, setDemoCount] = useState<number>(previous?.source.kind === 'DEMO' ? previous.source.count : DEMO_COUNTS[0]);
   const [generated, setGenerated] = useState<{ request: GeneratorRequest; outcome: GeneratedExercise } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -194,18 +191,18 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, bank, onS
     if (source === 'DEMO') {
       const demo = demoTraffic(nav, world, demoCount);
       if (demo.traffic === null) return setFormError(t(`individual.problems.${demo.problem}`));
-      onStart(demoDefinition(demo.traffic, demoCount, language));
+      onStart(demoDefinition(demo.traffic, demoCount));
       return;
     }
     if (source === 'ATCSIMS') {
       // Enter en el campo del enlace lo lee; con un ejercicio listo, comienza.
       if (atcsims === null || atcsims.traffic.placed.length === 0) return readPastedLink();
-      onStart(atcsimsDefinition(atcsims.origin, atcsims.scenario, atcsims.traffic, language));
+      onStart(atcsimsDefinition(atcsims.origin, atcsims.scenario, atcsims.traffic));
       return;
     }
     if (generated === null || !generated.outcome.ok) return generate(form.seed.trim());
     const { request, outcome } = generated;
-    onStart(generatedDefinition(configuration, runway, request, outcome.result, outcome.traffic, language));
+    onStart(generatedDefinition(configuration, runway, request, outcome.result, outcome.traffic));
   };
 
   const ready =
@@ -346,19 +343,6 @@ export function ExerciseSetup({ nav, world, previous, defaultLanguage, bank, onS
             </label>
           </div>
         )}
-
-        <div className={styles.fields}>
-          <label className={styles.field}>
-            <span>{t('setup.language')}</span>
-            <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              {LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  {t(`comms.languages.${l}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
 
         {source === 'ATCSIMS' && atcsimsError !== null ? (
           <p className={styles.error} role="alert">

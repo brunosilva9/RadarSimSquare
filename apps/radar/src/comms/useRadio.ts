@@ -14,7 +14,7 @@ import type { SubmitResult } from '../components/CommsPanel.js';
 import type { NavBase } from '../navdata/types.js';
 import type { ReplyMessage, TransmitMessage } from '../session/protocol.js';
 import { prepare, type CommsEntry } from './controller.js';
-import { storedPhraseology, storedVoice, storePhraseology, storeVoice } from './preferences.js';
+import { radioLanguage, storedVoice, storeVoice } from './preferences.js';
 import { createPilotVoice, type PilotVoice } from './voice.js';
 
 /** Líneas que guarda el registro: unos minutos de frecuencia. */
@@ -23,8 +23,6 @@ const LOG_LIMIT = 200;
 interface Sent {
   readonly callsign: string;
   readonly spoken: readonly SpokenInstruction[];
-  /** El idioma de la transmisión: la colación sale en el mismo aunque el usuario lo cambie. */
-  readonly language: Language;
 }
 
 export interface RadioInput {
@@ -38,9 +36,13 @@ export interface RadioInput {
 }
 
 export function useRadio(input: RadioInput) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [entries, setEntries] = useState<CommsEntry[]>([]);
-  const [language, setLanguageState] = useState<Language>(storedPhraseology);
+  // La radio habla el idioma del HUD (D-10). La colación toma el vigente al llegar: si el
+  // controlador cambió el idioma mientras tanto, el piloto ya contesta en el nuevo.
+  const language: Language = radioLanguage(i18n.resolvedLanguage);
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const [voiceOn, setVoiceOnState] = useState<boolean>(storedVoice);
   const voice = useMemo(() => input.voice ?? createPilotVoice(), [input.voice]);
   const sent = useRef(new Map<string, Sent>());
@@ -65,7 +67,7 @@ export function useRadio(input: RadioInput) {
       if (input.send === null) return { ok: false, errors: [], noTarget: true };
       const { callsign, spoken, instructions } = outcome.prepared;
       const transmissionId = `tx${++counter.current}`;
-      sent.current.set(transmissionId, { callsign, spoken, language });
+      sent.current.set(transmissionId, { callsign, spoken });
       log({ timeS: input.frame?.timeS ?? 0, from: 'CONTROLLER', text: transmission(sayCallsign(callsign, telephonyOf, language), spoken, language).text });
       input.send({ transmissionId, callsign, instructions });
       return { ok: true };
@@ -78,9 +80,10 @@ export function useRadio(input: RadioInput) {
       const tx = sent.current.get(message.transmissionId);
       if (tx === undefined) return;
       sent.current.delete(message.transmissionId);
-      const callsign = sayCallsign(tx.callsign, telephonyOf, tx.language);
+      const spokenIn = languageRef.current;
+      const callsign = sayCallsign(tx.callsign, telephonyOf, spokenIn);
       const answers = tx.spoken.map((part, i) => ({ ...part, accepted: message.answers[i]?.accepted ?? false }));
-      const phrase = readback(callsign, answers, tx.language);
+      const phrase = readback(callsign, answers, spokenIn);
       const timeS = message.step * DT_S;
       log({ timeS, from: 'PILOT', text: phrase.text });
       const reasons = message.answers
@@ -88,7 +91,7 @@ export function useRadio(input: RadioInput) {
         .filter((p): p is NonNullable<typeof p> => p !== null)
         .map((p) => t(`comms.problems.${p}`));
       if (reasons.length > 0) log({ timeS, from: 'SYSTEM', text: t('comms.unable', { callsign: tx.callsign, reasons: reasons.join(', ') }) });
-      if (voiceOnRef.current) voice.speak(phrase.speech, tx.language, tx.callsign);
+      if (voiceOnRef.current) voice.speak(phrase.speech, spokenIn, tx.callsign);
     },
     [log, t, telephonyOf, voice],
   );
@@ -108,11 +111,6 @@ export function useRadio(input: RadioInput) {
     setEntries([]);
   }, [voice]);
 
-  const setLanguage = useCallback((next: Language) => {
-    storePhraseology(next);
-    setLanguageState(next);
-  }, []);
-
   const setVoiceOn = useCallback(
     (on: boolean) => {
       storeVoice(on);
@@ -122,5 +120,5 @@ export function useRadio(input: RadioInput) {
     [voice],
   );
 
-  return { entries, language, setLanguage, voiceOn, setVoiceOn, voiceAvailable: voice.available, submit, onReply, onNoReply, reset };
+  return { entries, language, voiceOn, setVoiceOn, voiceAvailable: voice.available, submit, onReply, onNoReply, reset };
 }

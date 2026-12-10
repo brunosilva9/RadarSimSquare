@@ -49,6 +49,8 @@ export interface ClosedRun {
   readonly log: RunLog;
   readonly summary: RunSummary;
   readonly replay: ReplayCheck;
+  /** Idioma de la radio al cerrar, que es el del HUD (D-10): el de las frases del registro. */
+  readonly language: Language;
   /** Solo en la multipuesto (N-09): los uid de los controladores, que podrán leer el registro. */
   readonly students?: readonly string[];
 }
@@ -122,7 +124,7 @@ export function runFile(run: ClosedRun): RunFile {
     mode: run.students === undefined ? 'INDIVIDUAL' : 'MULTI',
     scenario: runScenario(run.definition.source),
     startTime: run.definition.startTime,
-    language: run.definition.language,
+    language: run.language,
     summary: run.summary,
     replayMatches: run.replay.matches,
     ...(run.students === undefined ? {} : { students: run.students }),

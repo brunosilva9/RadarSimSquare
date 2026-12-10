@@ -32,10 +32,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 function closedRun(matches: boolean): ClosedRun {
   const log = { engineVersion: 'ref-7a756c29', setup: {}, events: [], finalStep: 7740, finalHash: 'abcd1234' } as unknown as RunLog;
   return {
-    definition: demoDefinition({ aircraft: [], plans: [] }, 12, 'es'),
+    definition: demoDefinition({ aircraft: [], plans: [] }, 12),
     log,
     summary: { durationS: 1935, aircraft: 12, instructions: 34, readbacks: 33, unable: 1, tracksDropped: 0 },
     replay: { matches, hash: matches ? 'abcd1234' : 'ffff0000' },
+    language: 'es',
   };
 }
 

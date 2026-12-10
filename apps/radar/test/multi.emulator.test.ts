@@ -73,7 +73,7 @@ const setup: SessionSetup = {
 const world: WorldPayload = {
   setup,
   entries: [{ kind: 'ENTER', step: 20, author: 'exercise', seq: 0, aircraftId: 'F01', spec: spec({ id: 'F01', squawk: '4321' }) }],
-  exercise: { source: { kind: 'DEMO', count: 8 }, startTime: null, language: 'es' },
+  exercise: { source: { kind: 'DEMO', count: 8 }, startTime: null },
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

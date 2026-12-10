@@ -120,7 +120,7 @@ const setup: SessionSetup = {
   plans: scenarioPlans(scenario(base, 4)),
   pilotMode: 'PSEUDOPILOT',
 };
-const definition = demoDefinition({ aircraft: setup.aircraft, plans: setup.plans }, 4, 'es');
+const definition = demoDefinition({ aircraft: setup.aircraft, plans: setup.plans }, 4);
 
 const db = {} as Record<keyof typeof USERS | 'anon', Firestore>;
 let sessionId = '';
@@ -233,7 +233,7 @@ describe('reglas de la multipuesto', () => {
 describe('reglas de radarRuns', () => {
   const log = { engineVersion: ENGINE_VERSION, setup: {}, events: [], finalStep: 480, finalHash: 'abcd1234' } as unknown as RunLog;
   const summary = { durationS: 120, aircraft: 4, instructions: 1, readbacks: 1, unable: 0, tracksDropped: 0 };
-  const closed = { definition, log, summary, replay: { matches: true, hash: 'abcd1234' } };
+  const closed = { definition, log, summary, replay: { matches: true, hash: 'abcd1234' }, language: 'es' as const };
   const save = async (as: Firestore, uid: string, file: ReturnType<typeof runFile>) => {
     const document = await runDocument(file, uid, Date.now());
     // La misma escritura que `saveRun`, con el cliente de la prueba.

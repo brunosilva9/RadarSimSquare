@@ -140,10 +140,8 @@ export const en: Messages = {
   },
   comms: {
     title: 'Communications',
-    language: 'Phraseology',
-    languages: { es: 'Spanish', en: 'English' },
     voice: 'Pilot voice',
-    voiceHint: 'Read-backs are spoken with the browser voice, wrapped in a radio effect.',
+    voiceHint: 'Read-backs are spoken in the interface language with the browser voice, wrapped in a radio effect.',
     voiceUnavailable: 'This browser has no speech synthesis: read-backs are shown as text only.',
     showHelp: 'Show commands',
     hideHelp: 'Hide commands',
@@ -226,7 +224,7 @@ export const en: Messages = {
   setup: {
     eyebrow: 'Individual',
     title: 'Set up the exercise',
-    lead: 'Choose the traffic and the phraseology. The generator and the exercises are the ones in ATCsimS: the same seed or the same link gives the same traffic in both applications.',
+    lead: 'Choose the traffic. Phraseology and pilot voices follow the interface language. The generator and the exercises are the ones in ATCsimS: the same seed or the same link gives the same traffic in both applications.',
     source: 'Traffic',
     sources: { GENERATED: 'Generated', ATCSIMS: 'ATCsimS exercise', DEMO: 'Demonstration' },
     sourceHints: {
@@ -246,7 +244,6 @@ export const en: Messages = {
     start: 'Start time',
     spread: 'Entry window',
     aircraft: 'Aircraft',
-    language: 'Exercise phraseology',
     generate: 'Generate',
     otherSeed: 'Another seed',
     begin: 'Start the exercise',

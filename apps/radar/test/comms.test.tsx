@@ -7,8 +7,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CommsPanel, problemMessages } from '../src/components/CommsPanel.js';
+import { radioLanguage } from '../src/comms/preferences.js';
+import { useRadio } from '../src/comms/useRadio.js';
 import { createPilotVoice, hashOf, type SpeechSynth, type VoiceEnvironment } from '../src/comms/voice.js';
 import { i18n } from '../src/i18n/index.js';
+import { base } from './fixtures.js';
 
 /** Lo que la voz deja puesto en el enunciado, sin navegador. */
 interface FakeUtterance {
@@ -116,8 +119,6 @@ describe('panel de comunicaciones', () => {
 
   const props = {
     target: 'LAN123',
-    language: 'es' as const,
-    onLanguageChange: () => undefined,
     voiceOn: true,
     voiceAvailable: true,
     onVoiceChange: () => undefined,
@@ -152,6 +153,11 @@ describe('panel de comunicaciones', () => {
     expect(text).toContain(i18n.t('comms.noTarget'));
   });
 
+  it('no tiene un selector de idioma propio: la radio sigue al de la interfaz (D-10)', () => {
+    const html = renderToStaticMarkup(<CommsPanel {...props} entries={[]} />);
+    expect(html).not.toContain('<select');
+  });
+
   it('sin síntesis de voz, la casilla de voz queda deshabilitada', () => {
     const html = renderToStaticMarkup(<CommsPanel {...props} voiceAvailable={false} entries={[]} />);
     expect(html).toMatch(/<input type="checkbox" disabled=""/);
@@ -181,5 +187,33 @@ describe('panel de comunicaciones', () => {
   it('sin destinatario lo dice primero, y no repite que falta la orden', () => {
     const messages = problemMessages({ ok: false, noTarget: true, errors: [{ token: '', problem: 'NO_COMMANDS', command: null }] }, i18n.t);
     expect(messages).toEqual([i18n.t('comms.errors.NO_TARGET')]);
+  });
+});
+
+describe('la radio habla el idioma del HUD (D-10)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  const silent = createPilotVoice({ synth: null, createUtterance: () => { throw new Error('no debe crearse'); }, createAudioContext: null });
+  const nav = base();
+
+  function Probe() {
+    const radio = useRadio({ nav, frame: null, selected: null, variationDeg: null, send: null, voice: silent });
+    return <output>{radio.language}</output>;
+  }
+
+  it('toma el idioma de la interfaz, y el español si la interfaz está en otro', () => {
+    expect(radioLanguage('en')).toBe('en');
+    expect(radioLanguage('es')).toBe('es');
+    expect(radioLanguage('fr')).toBe('es');
+    expect(radioLanguage(undefined)).toBe('es');
+  });
+
+  it('cambiar el idioma del HUD cambia el de la radio, sin otro ajuste', async () => {
+    await i18n.changeLanguage('en');
+    expect(renderToStaticMarkup(<Probe />)).toBe('<output>en</output>');
+    await i18n.changeLanguage('es');
+    expect(renderToStaticMarkup(<Probe />)).toBe('<output>es</output>');
   });
 });

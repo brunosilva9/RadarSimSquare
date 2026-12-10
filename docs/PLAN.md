@@ -375,12 +375,13 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   REQUISITOS.md §19.3 no se puede aplicar a la voz: el efecto se arma alrededor (clic de squelch y
   soplido en la banda de la radio). El filtro sobre la voz llega con Piper (M-06). Cada aeronave
   tiene voz, tono y velocidad propios, derivados de su indicativo.
-- El idioma de la fraseología y la voz se guardan por usuario en el navegador, y cada ejercicio
-  fija el suyo al prepararlo (N-08); el controlador lo puede cambiar durante el ejercicio. La
-  fraseología es provisional (D-06) hasta que la valide un controlador del TMA Santiago.
+- La fraseología y la voz hablan el idioma de la interfaz (D-10): cambiar el selector ES/EN cambia
+  también la radio, y una colación sale en el idioma vigente cuando llega. El ejercicio no guarda
+  idioma; el registro guarda el de la interfaz al cerrar. La fraseología es provisional (D-06)
+  hasta que la valide un controlador del TMA Santiago.
 - RNF-13 pide que la fraseología pase por i18next. Pasa por las plantillas tipadas de `comms`
-  (D-08), porque su idioma se elige aparte del de la interfaz (un alumno puede practicar la
-  fraseología en inglés con la pantalla en español) y porque `comms` no depende de React. Lo que
+  (D-08), porque `comms` no depende de React ni de i18next; recibe el idioma de la interfaz como
+  argumento. Lo que
   RNF-13 protege se cumple igual: ningún texto escrito en un componente, español por defecto e
   inglés opcional, y la paridad de claves la comprueba el tipo de las plantillas.
 

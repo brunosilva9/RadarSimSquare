@@ -14,7 +14,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ENGINE_VERSION } from '@atcsims-radar/session';
 import type { PilotMode } from '@atcsims-radar/sim';
 
-import { storedPhraseology } from '../comms/preferences.js';
 import { ExerciseSetup } from '../components/ExerciseSetup.js';
 import { PilotPanel } from '../components/PilotPanel.js';
 import { RadarPosition, type PositionNotice } from '../components/RadarPosition.js';
@@ -27,6 +26,8 @@ import { openingClock, sessionSetup, stationLink } from '../multi/open.js';
 import { sessionWrites, stationProblemOf, useStation, type StationProblem } from '../multi/useStation.js';
 import type { NetworkStats } from '../session/stationProtocol.js';
 import type { NavBase } from '../navdata/types.js';
+import { radioLanguage } from '../comms/preferences.js';
+import { i18n } from '../i18n/index.js';
 import type { ClosedRun } from '../runs/record.js';
 import { SPEEDS } from '../session/protocol.js';
 import { useAuthStore } from '../state/auth.js';
@@ -105,7 +106,6 @@ function InstructorFlow({ nav, world, uid }: FlowProps) {
         nav={nav}
         world={world}
         previous={previous}
-        defaultLanguage={storedPhraseology()}
         bank={bank}
         onStart={(d) => {
           setPrevious(d);
@@ -214,7 +214,7 @@ function InstructorStation({ world, sessionId, uid, onClosed }: InstructorStatio
         .filter(([, role]) => role === 'alumno')
         .map(([participant]) => participant)
         .sort();
-      onClosed({ definition: definitionOf(payload), log: message.log, summary: message.summary, replay: message.replay, students });
+      onClosed({ definition: definitionOf(payload), log: message.log, summary: message.summary, replay: message.replay, language: radioLanguage(i18n.resolvedLanguage), students });
     },
   });
 

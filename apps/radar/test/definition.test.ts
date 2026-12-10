@@ -33,18 +33,17 @@ describe('definición del ejercicio', () => {
     };
     const result = { seed: 'usada', flights: [], encounters: [], attempts: 1, matched: true, shortfall: [], notes: [], report: {} } as unknown as GeneratorResult;
     const request = { seed: '', arrivals: 1, departures: 0, targetEncounters: 0, startTime: 660, spreadMin: 5, focusFix: null, geometry: null };
-    const d = generatedDefinition('SUR', '17L', request, result, traffic, 'en');
+    const d = generatedDefinition('SUR', '17L', request, result, traffic);
     expect(d.source).toMatchObject({ kind: 'GENERATED', configuration: 'SUR', runway: '17L', request: { seed: 'usada' } });
     expect(d.seed).toBe(engineSeed('usada'));
     expect(d.startTime).toBe(660);
     expect(d.aircraft).toEqual([]);
     expect(d.entries).toEqual([{ kind: 'ENTER', step: 480, author: 'exercise', seq: 0, aircraftId: 'F01', spec }]);
     expect(d.plans).toEqual([plan]);
-    expect(d.language).toBe('en');
   });
 
   it('la demostración no tiene hora y sus aeronaves están desde el comienzo', () => {
-    const d = demoDefinition({ aircraft: [], plans: [] }, 12, 'es');
+    const d = demoDefinition({ aircraft: [], plans: [] }, 12);
     expect(d).toMatchObject({ source: { kind: 'DEMO', count: 12 }, startTime: null, entries: [], traffic: null });
   });
 });

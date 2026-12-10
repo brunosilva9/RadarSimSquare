@@ -1016,7 +1016,9 @@ Firestore y usa la copia de `atcsims-navdata` solo para pruebas y como respaldo 
 
 ## 19.1. Requisitos
 
-- Idioma por defecto **español**, con **inglés** como opción por ejercicio y por usuario.
+- Idioma por defecto **español**, con **inglés** como opción. La fraseología y la voz de los
+  pilotos siguen el idioma de la interfaz (D-10): no hay un idioma aparte por ejercicio ni por
+  usuario.
 - Cada aeronave colaciona con una voz propia (varias voces, variación de tono y velocidad) y con
   efecto de radio VHF, al estilo de las voces sintéticas tipo «Loquendo».
 - Fraseología según OACI Doc 4444/9432 y la normativa DGAC (a validar con un controlador), con
@@ -1220,6 +1222,7 @@ trabajo dos veces.
 | D-06 | Fraseología española de referencia (DGAC) y quién la valida | Validar con un controlador del TMA Santiago. **Adoptada en N-07, revisable:** la de OACI Doc 4444 y 9432 en español e inglés, marcada como provisional en `packages/comms` hasta que la valide un controlador del TMA Santiago |
 | D-07 | Cómo se interpreta una velocidad asignada | La tabla de performance de ATCsimS trae IAS y GS por nivel sin una atmósfera coherente (FL190: IAS 280 kt, GS 330 kt). Se recomienda convertir la IAS asignada con la razón GS/IAS de la tabla en ese nivel: reproduce los números de ATCsimS y no inventa una atmósfera. Alternativa: atmósfera ISA, más realista pero con números distintos de ATCsimS. **Adoptada en N-03, revisable:** razón GS/IAS de la tabla; sin IAS en la tabla (turbohélice y pistón), la asignada se toma como GS y se declara |
 | D-08 | Dónde viven las plantillas de fraseología | En `packages/comms`, versionadas, durante la etapa 1; colección `radarPhraseology` solo si el ATC necesita editarlas sin publicar (§17.5). **Adoptada en N-07, revisable:** `packages/comms/src/phraseology.ts`, una plantilla de instrucción y otra de colación por idioma |
+| D-10 | Idioma de la fraseología y de la voz | **Decidida (9 de diciembre de 2026):** siguen siempre el idioma de la interfaz, el del selector ES/EN. Reemplaza la elección aparte por ejercicio y por usuario de N-07 y N-08: el ejercicio ya no guarda un idioma, y el registro guarda el de la interfaz al cerrar |
 | D-09 | Símbolos y formato de etiqueta de referencia | Los del sistema que usa hoy la dependencia, descritos por el ATC; mientras tanto, formas genéricas distinguibles sin color (skill `interfaz-radar`). **Adoptada en N-05, revisable:** cruz (PSR), cuadrado (SSR), cuadrado con cruz (combinada) y rombo (en memoria); etiqueta de tres líneas (PLAN.md §4.9) |
 
 ---

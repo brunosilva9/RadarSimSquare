@@ -49,7 +49,7 @@ function mount(bank: BankState): ExerciseDefinition[] {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  root.render(<ExerciseSetup nav={nav} world={world} previous={null} defaultLanguage="es" bank={bank} onStart={(d) => started.push(d)} />);
+  root.render(<ExerciseSetup nav={nav} world={world} previous={null} bank={bank} onStart={(d) => started.push(d)} />);
   return started;
 }
 
@@ -91,7 +91,7 @@ describe('preparación del ejercicio', () => {
     const definition = started[0];
     expect(definition?.source).toMatchObject({ kind: 'GENERATED', configuration: 'SUR', request: { seed: 'n08-ui' } });
     expect(definition?.entries.map((e) => e.spec.callsign).sort()).toEqual(['LAN100', 'SKU200']);
-    expect(definition?.language).toBe('es');
+    expect(definition).not.toHaveProperty('language');
   });
 
   it('un instructor elige una receta del banco: se calcula con la base y se ve lo que ATCsimS rechazó', async () => {

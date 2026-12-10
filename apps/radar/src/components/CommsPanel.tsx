@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } fr
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import { COMMANDS, LANGUAGES, type CommandError, type Language } from '@atcsims-radar/comms';
+import { COMMANDS, type CommandError } from '@atcsims-radar/comms';
 
 import type { CommsEntry } from '../comms/controller.js';
 import styles from './CommsPanel.module.css';
@@ -18,8 +18,6 @@ export interface CommsPanelProps {
   readonly entries: readonly CommsEntry[];
   /** Indicativo de la pista seleccionada: recibe una línea sin indicativo. */
   readonly target: string | null;
-  readonly language: Language;
-  readonly onLanguageChange: (language: Language) => void;
   readonly voiceOn: boolean;
   readonly voiceAvailable: boolean;
   readonly onVoiceChange: (on: boolean) => void;
@@ -82,16 +80,6 @@ export function CommsPanel(props: CommsPanelProps) {
     <section className={styles.panel} aria-label={t('comms.title')}>
       <div className={styles.head}>
         <h2 className={styles.title}>{t('comms.title')}</h2>
-        <label className={styles.inline}>
-          {t('comms.language')}
-          <select value={props.language} onChange={(e) => props.onLanguageChange(e.target.value as Language)}>
-            {LANGUAGES.map((l) => (
-              <option key={l} value={l}>
-                {t(`comms.languages.${l}`)}
-              </option>
-            ))}
-          </select>
-        </label>
         <label className={styles.inline} title={props.voiceAvailable ? t('comms.voiceHint') : t('comms.voiceUnavailable')}>
           <input
             type="checkbox"

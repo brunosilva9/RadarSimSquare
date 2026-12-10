@@ -175,8 +175,6 @@ export function RadarPosition(props: RadarPositionProps) {
             <CommsPanel
               entries={radio.entries}
               target={selected === null ? null : callsignOfTrack(frame, selected)}
-              language={radio.language}
-              onLanguageChange={radio.setLanguage}
               voiceOn={radio.voiceOn}
               voiceAvailable={radio.voiceAvailable}
               onVoiceChange={radio.setVoiceOn}

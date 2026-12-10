@@ -60,7 +60,7 @@ describe('ejercicio completo (criterio de N-08)', () => {
     if (world === null) throw new Error('sin mundo');
     const { traffic } = demoTraffic(nav, world, 12);
     if (traffic === null) throw new Error('sin tránsito');
-    const definition = demoDefinition(traffic, 12, 'es');
+    const definition = demoDefinition(traffic, 12);
     const setup = { base: world.base, sensors: testSensors(), fdp: world.fdp, seed: definition.seed, aircraft: definition.aircraft, plans: definition.plans };
     const session = openSession(setup);
 

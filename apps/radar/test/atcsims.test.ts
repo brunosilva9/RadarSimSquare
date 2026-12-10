@@ -35,7 +35,7 @@ describe('ejercicios de ATCsimS', () => {
 
     const traffic = scenarioTraffic(nav, world(), read.payload.scenario);
     expect(traffic.unplaced).toEqual([]);
-    const definition = atcsimsDefinition({ kind: 'LINK', scenario: read.payload.scenario }, read.payload.scenario, traffic, 'es');
+    const definition = atcsimsDefinition({ kind: 'LINK', scenario: read.payload.scenario }, read.payload.scenario, traffic);
     expect(definition.startTime).toBe(scenario.startTime);
     expect(definition.source).toMatchObject({ kind: 'ATCSIMS', name: RECIPE.name, configuration: 'SUR', runway: '17L' });
 
@@ -82,9 +82,8 @@ describe('ejercicios de ATCsimS', () => {
   it('el mismo ejercicio por el banco o por su enlace usa la misma semilla del motor', () => {
     const { scenario } = buildRecipe(nav, RECIPE);
     const traffic = scenarioTraffic(nav, world(), scenario);
-    const fromBank = atcsimsDefinition({ kind: 'BANK', recipeId: RECIPE.id, updatedAt: RECIPE.updatedAt ?? null }, scenario, traffic, 'es');
-    const fromLink = atcsimsDefinition({ kind: 'LINK', scenario }, scenario, traffic, 'en');
+    const fromBank = atcsimsDefinition({ kind: 'BANK', recipeId: RECIPE.id, updatedAt: RECIPE.updatedAt ?? null }, scenario, traffic);
+    const fromLink = atcsimsDefinition({ kind: 'LINK', scenario }, scenario, traffic);
     expect(fromBank.seed).toBe(fromLink.seed);
-    expect(fromLink.language).toBe('en');
   });
 });

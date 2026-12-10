@@ -6,7 +6,6 @@
  * probarla en Node; la lectura y la escritura están en `firestore.ts`.
  */
 
-import type { Language } from '@atcsims-radar/comms';
 import type { SessionClock, SessionEvent, SessionSetup } from '@atcsims-radar/session';
 import type { EnterEvent } from '@atcsims-radar/sim';
 
@@ -35,11 +34,10 @@ export interface WorldPayload {
   readonly setup: SessionSetup;
   /** Las aeronaves que entran a su hora. Son de la preparación, no de nadie: no viajan como eventos. */
   readonly entries: readonly EnterEvent[];
-  /** De dónde salió el ejercicio, su hora y su fraseología: para el reloj, la radio y el registro. */
+  /** De dónde salió el ejercicio y su hora: para el reloj y el registro. */
   readonly exercise: {
     readonly source: ExerciseSource;
     readonly startTime: ExerciseDefinition['startTime'];
-    readonly language: Language;
   };
 }
 
@@ -48,7 +46,7 @@ export function worldPayload(setup: SessionSetup, definition: ExerciseDefinition
   return {
     setup,
     entries: definition.entries,
-    exercise: { source: definition.source, startTime: definition.startTime, language: definition.language },
+    exercise: { source: definition.source, startTime: definition.startTime },
   };
 }
 
@@ -66,7 +64,6 @@ export function definitionOf(world: WorldPayload): ExerciseDefinition {
     entries: world.entries,
     plans: world.setup.plans,
     traffic: null,
-    language: world.exercise.language,
   };
 }
 

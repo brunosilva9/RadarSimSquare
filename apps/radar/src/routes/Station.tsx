@@ -78,12 +78,6 @@ function GuestStation({ nav, world, sessionId, uid, role }: GuestStationProps) {
   const radioRef = useRef(radio);
   radioRef.current = radio;
 
-  // La fraseología es la del ejercicio; el controlador puede cambiarla después en el panel.
-  const language = station.world?.exercise.language ?? null;
-  useEffect(() => {
-    if (language !== null) radioRef.current.setLanguage(language);
-  }, [language]);
-
   // Cerrada la sesión, el motor del puesto ya no tiene a quién seguir.
   const ended = station.session?.status === 'CLOSED';
   useEffect(() => {
