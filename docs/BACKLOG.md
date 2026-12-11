@@ -130,6 +130,14 @@ los 7 waypoints y los 10 puntos DME de los procedimientos SUR, con la declinaci�
 Hay 10 de 36 operadores con designador radiotelefónico, y 7 de ellos repiten el prefijo OACI
 (AAL, ACA, AFR, AMX, ARG, AVA, BAW) en lugar del designador.
 
+Estado de Firestore el 2026-12-11: el ATC cargó en el `/admin` de ATCsimS las antenas de los 3
+radares (posición, elevación y `rpm`, ya sin `rpn`), los umbrales de las 4 pistas, 35R incluido,
+la variación magnética de SCEL (0,9°), los 7 waypoints y los 10 puntos DME de los procedimientos
+SUR; los 54 fixes de esos procedimientos tienen posición, salvo el punto de altitud 4000FT. Hay 35
+de 37 operadores con designador radiotelefónico. Los dos criterios de aceptación se cumplen en la
+base; falta verlo en «Datos» con un usuario de ATCsimS (N-01). En ATCsimS siguen abiertos N-13 por
+esa revisión y N-15 por los operadores LAP, QTR, THY, UPS y FAU, que no existen.
+
 ### N-05 · Presentación radar básica
 
 **Cubre.** CU-01, CU-06 (visualización); EO-01 a EO-03; RNF-03, RNF-12.
@@ -238,6 +246,76 @@ que llegó en menos de 1 s y las escrituras de la sesión. Falta correr la sesi�
 tres navegadores y anotar esas cifras. La preparación del instructor ya importa un ejercicio de
 ATCsimS (enlace, archivo o receta del banco).
 
+### N-13 (M-03) · STCA y alerta de discrepancia de nivel
+
+**Cubre.** CU-12.1, CU-12.4, CU-12.5 (STCA predictivo); EO-07, EO-08, EO-12; §13 punto 4.
+
+**Contexto.** El radar no tiene ninguna red de seguridad: dos pistas pueden perder la separación sin
+que la pantalla lo avise. Lo único parecido es la discrepancia de nivel del FDP (N-06): marca la
+etiqueta cuando el modo C se aparta más de 300 ft del nivel autorizado
+(`packages/fdp/src/provisional.ts`), sin alerta, tiempo de activación ni registro. El parpadeo de
+alerta ya existe en `packages/scope/src/pulse.ts` (D-09). El usuario pasó el ítem a Next el
+2026-12-11.
+
+ATCsimS tiene su propia detección de conflictos (`detectConflicts` en `core`), revisada el mismo
+día con los datos de Firestore: funciona, pero compara horas de paso fix por fix, como la planilla
+del instructor, y no sirve para el radar, que necesita posiciones y predicción. De esa revisión
+salen tres datos que el STCA debe usar:
+
+- El ATC cargó en `separation` 12 mínimas de aproximación por pista, SIVIGATS, LVP y «con salidas»
+  (en la 17L con SIVIGATS, 5 NM sin salidas y 9 NM con salidas; 15 y 20 NM con LVP). La detección
+  de ATCsimS no mira «con salidas» y siempre mide con la de sin salidas (ATCsimS N-21).
+- Fuera de la aproximación, las mínimas de `core` siguen siendo provisionales de OACI: 5 NM de
+  separación radar en el TMA y 1000 ft verticales (`PROVISIONAL_RADAR`, `PROVISIONAL_VERTICAL_FT`,
+  P-03). Las de la dependencia son ATCsimS M-06, en Maybe.
+- Un conflicto entre dos rutas que se cruzan sin un fix común solo lo ve un cálculo geométrico como
+  el del STCA.
+
+**Alcance.**
+
+1. `rdp/safety`: STCA sobre las pistas del sistema, nunca sobre la posición verdadera (§12-A),
+   con dos condiciones: pérdida actual (distancia horizontal y vertical bajo los umbrales) y
+   pérdida prevista dentro del tiempo de anticipación, por extrapolación lineal de la velocidad y
+   el régimen vertical de cada pista.
+2. Umbrales por zona: dentro del TMA, la separación radar; en la aproximación, la mínima de
+   `separation` que corresponda a la pista, SIVIGATS, LVP y «con salidas» del ejercicio; vertical,
+   1000 ft. Cada alerta dice con qué mínima se midió y si es provisional.
+3. Estados de la alerta: prevista, activa y resuelta, con histéresis para que no parpadee en el
+   límite. Las pistas involucradas parpadean en rojo y una línea las une; lista de alertas activas
+   y resueltas; sonido opcional.
+4. Alerta de discrepancia de nivel (CU-12.4): la discrepancia del FDP pasa a ser una alerta con
+   tolerancia y tiempo de activación configurables, que distingue ascenso y descenso no
+   autorizados.
+5. Parámetros del instructor por ejercicio: activar cada alerta, anticipación, umbrales y
+   tolerancias, y pares excluidos (por ejemplo, en formación). Viajan con el ejercicio y con la
+   sesión multipuesto.
+6. Cada alerta y su resolución quedan como evento en el registro (`radarRuns`, CU-17), y la
+   repetición las reproduce.
+7. Pruebas contra el motor: dos pistas convergentes alertan a la hora prevista; con 1000 ft de
+   diferencia no alertan; la alerta se resuelve al separarlas; la discrepancia de nivel respeta
+   tolerancia y tiempo de activación.
+
+**Criterios de aceptación.**
+
+- Pruebas automáticas en verde para los casos del punto 7, deterministas con la misma semilla.
+- En EO-12, el STCA avisa antes de la pérdida de separación según la anticipación configurada, y la
+  alerta pasa a resuelta cuando el controlador separa las aeronaves.
+- En EO-08, un ascenso o descenso no autorizado dispara la alerta de nivel después del tiempo de
+  activación.
+- Un controlador verifica que las alertas responden a la evolución real de las aeronaves (§13
+  punto 4) y que los parámetros por defecto no generan alertas innecesarias.
+
+**Decisiones pendientes.**
+
+- Valores por defecto de anticipación, umbrales y tolerancias, a validar con el ATC; mientras
+  tanto, los provisionales de `core` y del FDP, declarados en pantalla.
+- Si el STCA usa la mínima de aproximación en la final o solo la separación radar del TMA.
+- Sonido de las alertas: siempre, opcional por puesto u opcional por ejercicio.
+
+**Depende de.** N-05 (presentación) y N-06, cerrado (FDP). ATCsimS N-21, para que `core` elija la
+mínima de aproximación según haya salidas; mientras no esté, el radar hace esa elección por su
+cuenta y lo declara.
+
 ---
 
 ## Maybe
@@ -252,10 +330,6 @@ Requiere los polígonos de sectores en ATCsimS (ATCsimS M-12).
 FMS que vuela los procedimientos completos (ventanas de altitud, velocidades máximas, tramos que
 terminan en una altitud, puntos DME, esperas) e intercepta el ILS (CU-10, EO-11). Requiere la
 geometría de esperas y aproximaciones en ATCsimS (ATCsimS M-11).
-
-### M-03 · STCA y alerta de discrepancia de nivel
-Primeras safety nets con parámetros configurables por el instructor (CU-12.1, CU-12.4, EO-08,
-EO-12). Usan las mínimas provisionales de `core` mientras no llegue P-03.
 
 ### M-04 · MSAW y enmascaramiento por terreno
 Grilla de altitudes mínimas preprocesada desde Copernicus DEM, altitudes mínimas por área
