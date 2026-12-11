@@ -316,6 +316,45 @@ salen tres datos que el STCA debe usar:
 mínima de aproximación según haya salidas; mientras no esté, el radar hace esa elección por su
 cuenta y lo declara.
 
+### N-14 · Backlog en la aplicación, con sugerencias y errores del ATC
+
+**Cubre.** Ningún caso de uso: es el canal del ATC con el proyecto, el mismo que tiene ATCsimS en
+`/backlog` (su N-09 y N-22). Sirve a las verificaciones que piden un controlador (N-05, CU-04;
+N-13, §13 punto 4).
+
+**Contexto.** El backlog del radar solo existe en `docs/BACKLOG.md`: el ATC, que valida el
+simulador y no hace commits, no lo ve ni puede dejar en él una fuente, un valor o un error. En
+ATCsimS ya comenta los ítems desde `/backlog` (`backlogComments`). El 11 de diciembre de 2026 el
+usuario pidió el backlog dentro del radar, con una caja donde el ATC deje recomendaciones,
+sugerencias y errores y que se vea ahí mismo. Las reglas de Firestore viven en ATCsimS, así que la
+colección nueva se declara allá (ATCsimS N-22).
+
+**Alcance.**
+
+1. `#/backlog`, solo para admin (rol de `users/{uid}`), con su entrada en la cabecera visible solo
+   para esa cuenta: `docs/BACKLOG.md` incorporado al build y separado en ítems de Next y Maybe, con
+   el cuerpo en markdown y los enlaces relativos llevados a GitHub.
+2. Comentarios por ítem en `radarBacklogComments`, con la forma de `backlogComments` de ATCsimS;
+   cada autor edita o borra solo lo suyo. Los de un ítem cerrado quedan en «Cerrados».
+3. Sección «Sugerencias y errores» (`itemId: 'general'`), primera del índice y abierta al entrar:
+   cada entrada lleva su tipo (recomendación, sugerencia o error), elegido al escribirla.
+4. Textos en español e inglés; el cuerpo de los ítems queda en español y la pantalla lo avisa.
+5. `tools/backlog-comments.mjs` (solo lectura) y la skill `backlog` dicen cuándo leerlos.
+6. Pruebas de la separación, la agrupación y la pantalla, y de las reglas contra el emulador.
+
+**Criterios de aceptación.**
+
+- Con el `firestore.rules` de ATCsimS publicado, el ATC entra con su cuenta admin, deja una entrada
+  de cada tipo y un comentario en un ítem, y los ve después de recargar.
+- Una cuenta sin rol admin no ve la entrada «Backlog» ni puede leer la colección.
+- `node tools/backlog-comments.mjs` muestra lo que dejó el ATC, con el tipo de cada entrada.
+
+**Avance.** El 11 de diciembre de 2026 quedaron hechos los seis puntos del alcance: pruebas
+unitarias y del emulador en verde con el `firestore.rules` local de ATCsimS. Falta publicar ese
+archivo en Consola Firebase › Firestore › Reglas y que el ATC deje las primeras entradas.
+
+**Depende de.** ATCsimS N-22 (regla de `radarBacklogComments`, publicada en la consola).
+
 ---
 
 ## Maybe

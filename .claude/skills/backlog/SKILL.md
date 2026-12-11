@@ -71,8 +71,15 @@ Maybe.
 
 1. Releer su alcance y sus criterios de aceptación, y los casos de uso que cubre en
    `docs/REQUISITOS.md`.
-2. Si aparece trabajo fuera del alcance, proponer un ítem nuevo en lugar de hacerlo.
-3. Si una decisión pendiente se resuelve en la conversación, registrarla en el ítem (y, si es una
+2. Leer sus comentarios: `node tools/backlog-comments.mjs N-xx` (solo lectura; necesita
+   `tools/serviceAccountKey.json` o `GOOGLE_APPLICATION_CREDENTIALS`). El ATC los deja desde
+   `#/backlog` con las fuentes, los valores y las dudas del ítem. Si un comentario cambia el
+   alcance o resuelve una decisión pendiente, registrarlo en el ítem.
+3. Revisar también «Sugerencias y errores»: `node tools/backlog-comments.mjs general`. Ahí deja el
+   ATC lo que no es de un ítem, marcado como recomendación, sugerencia o error. Un error se
+   corrige o se registra; una recomendación o sugerencia que pide trabajo se propone como ítem.
+4. Si aparece trabajo fuera del alcance, proponer un ítem nuevo en lugar de hacerlo.
+5. Si una decisión pendiente se resuelve en la conversación, registrarla en el ítem (y, si es una
    de las decisiones D-xx de `docs/REQUISITOS.md` §23, también allá).
 
 ## Cerrar un ítem

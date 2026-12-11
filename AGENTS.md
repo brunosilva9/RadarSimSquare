@@ -28,7 +28,7 @@ arquitectura y los requisitos no funcionales. El diseño técnico y el orden de 
 | `packages/comms` | Fraseología ES/EN, parser de instrucciones, voz sintética y efecto de radio. Diseñado para poder publicarse aparte. |
 | `packages/scope` | Dibujo de la presentación radar con PixiJS. Sin lógica de dominio. |
 | `apps/radar` | Aplicación React + Vite: puestos de controlador, pseudopiloto e instructor. |
-| `tools/` | Scripts de Node: terreno para MSAW, mapas de video, validaciones. |
+| `tools/` | Scripts de Node: comentarios del backlog (`backlog-comments.mjs`) y, más adelante, terreno para MSAW, mapas de video y validaciones. |
 | `docs/` | Requisitos, plan, backlog y decisiones. |
 
 ## Paquetes de ATCsimS
@@ -49,7 +49,9 @@ arquitectura y los requisitos no funcionales. El diseño técnico y el orden de 
 [docs/BACKLOG.md](docs/BACKLOG.md) es la única referencia de lo planificado (skill `backlog`).
 
 1. **Antes de empezar**, identificar el ítem del backlog al que corresponde la tarea. Si no existe,
-   proponer agregarlo (en Next o Maybe) antes de implementar.
+   proponer agregarlo (en Next o Maybe) antes de implementar. Si existe, leer lo que dejó el ATC en
+   `#/backlog` (`node tools/backlog-comments.mjs N-xx`); lo que no es de un ítem, recomendaciones,
+   sugerencias y errores, está en `node tools/backlog-comments.mjs general`.
 2. **Al implementar**, respetar el alcance y los criterios de aceptación del ítem. Si aparece
    trabajo fuera del alcance, se registra como ítem nuevo en lugar de hacerlo en silencio.
 3. **Al hacer commit**, citar el identificador del ítem en el mensaje (por ejemplo, `N-03`).
@@ -93,7 +95,7 @@ La base es la misma de ATCsimS y la usa gente real. Detalle en la skill `base-co
   `procedures`, `runways`, `radars`, `tma`…). Un dato que falta se carga desde `/admin` de ATCsimS.
 - **`scenarios` es de ATCsimS**: el radar lo importa y nunca modifica el documento original.
 - Las colecciones propias del radar llevan prefijo `radar` (`radarScenarios`, `radarSessions`,
-  `radarRuns`).
+  `radarRuns`, `radarBacklogComments`).
 - **`firestore.rules` vive solo en el repo de ATCsimS.** Una colección nueva del radar se declara
   allá; aquí no se crea un archivo de reglas. `rules.emulator.test.ts` carga ese archivo (de `main`,
   o el local con `ATCSIMS_RULES`) y lo prueba con las escrituras reales del radar.

@@ -90,10 +90,11 @@ describe('ejercicio completo (criterio de N-08)', () => {
       .filter((path) => /\b(addDoc|setDoc|updateDoc|deleteDoc|writeBatch|runTransaction)\b/.test(readFileSync(path, 'utf8')))
       .map((path) => relative(root, path).replace(/\\/g, '/'))
       .sort();
-    // La multipuesto escribe sus eventos (N-09); el modo individual no la usa.
-    expect(writers).toEqual(['multi/firestore.ts', 'state/runs.ts']);
+    // La multipuesto escribe sus eventos (N-09); el modo individual no la usa. Los comentarios del
+    // backlog (N-14) son texto del ATC, sin nada del ejercicio, y solo los escribe `#/backlog`.
+    expect(writers).toEqual(['backlog/comments.ts', 'multi/firestore.ts', 'state/runs.ts']);
     for (const file of ['routes/Individual.tsx', 'session/worker.ts', 'session/client.ts']) {
-      expect(readFileSync(join(root, file), 'utf8')).not.toMatch(/from '\.\.\/multi\//);
+      expect(readFileSync(join(root, file), 'utf8')).not.toMatch(/from '\.\.\/(multi|backlog)\//);
     }
     // Y solo la pantalla de cierre la llama, a través de la ruta: la del modo individual y la del instructor.
     const callers = sourceFiles(root)

@@ -15,7 +15,7 @@ ya está en uso por instructores y alumnos. Un error aquí rompe también el otr
 | Base de navegación: `fixes`, `procedures`, `approaches`, `airways`, `runways`, `holdings`, `aerodromes`, `tma`, `separation`, `performance`, `categoryPerformance`, `aircraftTypes`, `fleet`, `operators`, `ssrBlocks`, `units`, `radars`, `flightRoutes`, `sampleFlights` | ATCsimS (`/admin`) | Solo lee |
 | `scenarios` (banco de ejercicios) | ATCsimS | Solo lee e importa; nunca modifica el original |
 | `users` (roles) | Consola Firebase, a mano | Solo lee el propio |
-| `radarScenarios`, `radarSessions` (+ `events`, `snapshots`), `radarRuns`, `radarSafetyNetProfiles` | Este repo | Lee y escribe |
+| `radarScenarios`, `radarSessions` (+ `events`, `snapshots`), `radarRuns`, `radarSafetyNetProfiles`, `radarBacklogComments` | Este repo | Lee y escribe |
 | `firestore.rules` | Repo de ATCsimS | No existe copia aquí |
 | Tipos del dominio | `@brunosilva9/atcsims-core` | Importa; no redefine |
 

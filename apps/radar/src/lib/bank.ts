@@ -9,9 +9,10 @@
  * Recibe la base como parámetro, igual que `multi/firestore.ts`, para probarla en el emulador.
  */
 
-import { collection, doc, getDoc, getDocs, type Firestore } from 'firebase/firestore';
+import { collection, getDocs, type Firestore } from 'firebase/firestore';
 
 import type { BankRecipe } from '../world/atcsims.js';
+import { readRole } from './role.js';
 
 export type BankState =
   /** La cuenta no es de instructor: la preparación no muestra el banco. */
@@ -27,12 +28,7 @@ const INSTRUCTOR_ROLES: ReadonlySet<unknown> = new Set(['instructor', 'admin']);
 
 /** Sin documento en `users` o sin poder leerlo, la cuenta se trata como de alumno. */
 async function isInstructor(db: Firestore, uid: string): Promise<boolean> {
-  try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    return INSTRUCTOR_ROLES.has(snap.data()?.['role']);
-  } catch {
-    return false;
-  }
+  return INSTRUCTOR_ROLES.has(await readRole(db, uid));
 }
 
 const errorOf = (err: unknown): 'PERMISSION_DENIED' | 'GENERIC' =>

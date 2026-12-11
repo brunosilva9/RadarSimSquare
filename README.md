@@ -65,7 +65,9 @@ prueba en el centro del plano. **Multipuesto** (`#/instructor`) prepara el mismo
 sesión y entrega los enlaces de los otros puestos: `#/controlador?s=…` y `#/pseudopiloto?s=…`, cada
 uno en su equipo. Abrir una sesión requiere el rol de instructor en ATCsimS. En los dos modos, el
 tránsito puede salir del generador de ATCsimS o de un ejercicio que armó el instructor allá: el
-enlace, el archivo `.json` o, con cuenta de instructor, una receta del banco.
+enlace, el archivo `.json` o, con cuenta de instructor, una receta del banco. Con cuenta admin
+aparece además **Backlog** (`#/backlog`): lo planificado, con los comentarios de cada ítem y la
+sección «Sugerencias y errores», donde el ATC deja recomendaciones, sugerencias y errores.
 
 ## Comandos
 

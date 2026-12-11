@@ -1,6 +1,6 @@
 /**
  * Las reglas de Firestore contra el emulador, con las escrituras reales de la aplicación: la
- * multipuesto (N-09) y `radarRuns` (N-08). Corre con `npm run test:emulator`, en el proyecto
+ * multipuesto (N-09), `radarRuns` (N-08) y los comentarios del backlog (N-14). Corre con `npm run test:emulator`, en el proyecto
  * `demo-radarsim`: nunca toca la base real.
  *
  * El radar comparte proyecto con ATCsimS, y un proyecto tiene un solo conjunto de reglas: el
@@ -18,6 +18,7 @@ import {
   Bytes,
   collection,
   connectFirestoreEmulator,
+  deleteDoc,
   doc,
   getDoc,
   getFirestore,
@@ -48,6 +49,8 @@ import {
 } from '../src/multi/firestore.js';
 import { encodePayload, PAYLOAD_VERSION } from '@brunosilva9/atcsims-core';
 
+import { FEEDBACK_ITEM } from '../src/backlog/backlog.js';
+import { BACKLOG_COMMENTS_COLLECTION, addComment, editComment, listComments, removeComment } from '../src/backlog/comments.js';
 import { readRecipeBank } from '../src/lib/bank.js';
 import { openingClock } from '../src/multi/open.js';
 import { loadNavBase } from '../src/navdata/load.js';
@@ -102,6 +105,7 @@ const denied = (pending: Promise<unknown>) => expect(pending).rejects.toMatchObj
 /** Los roles de `users/{uid}` en ATCsimS, con el de pseudopiloto que agrega su N-16. */
 const USERS = {
   'uid-adm': 'admin',
+  'uid-adm2': 'admin',
   'uid-ins': 'instructor',
   'uid-ins2': 'instructor',
   'uid-ctl': 'student',
@@ -322,7 +326,58 @@ describe('escenarios, perfiles y fraseología del radar', () => {
   });
 });
 
+describe('comentarios del backlog del radar (N-14)', () => {
+  const author = (uid: keyof typeof USERS) => ({ uid, email: `${uid}@example.com` });
+  /** Un documento escrito a mano, para probar lo que la aplicación nunca manda. */
+  const raw = (fields: Record<string, unknown>) => ({ text: 'x', authorUid: 'uid-adm', authorEmail: '', createdAt: 1, updatedAt: 1, ...fields });
+
+  it('admin comenta un ítem y deja sugerencias y errores con su tipo; nadie más los lee ni escribe', async () => {
+    await addComment(db['uid-adm'], 'N-13', 'fuente del umbral', author('uid-adm'), null, 1);
+    await addComment(db['uid-adm'], FEEDBACK_ITEM, 'el blanco salta al cambiar de escala', author('uid-adm'), 'error', 2);
+    const list = await listComments(db['uid-adm']);
+    expect(list.map((c) => [c.itemId, c.kind, c.text])).toEqual(
+      expect.arrayContaining([
+        ['N-13', null, 'fuente del umbral'],
+        [FEEDBACK_ITEM, 'error', 'el blanco salta al cambiar de escala'],
+      ]),
+    );
+    for (const uid of ['uid-ins', 'uid-ctl', 'uid-pil'] as const) {
+      await denied(listComments(db[uid]));
+      await denied(addComment(db[uid], FEEDBACK_ITEM, 'x', author(uid), 'sugerencia', 3));
+    }
+  });
+
+  it('la entrada general lleva siempre un tipo conocido y el comentario de ítem nunca', async () => {
+    const comments = collection(db['uid-adm'], BACKLOG_COMMENTS_COLLECTION);
+    await denied(addDoc(comments, raw({ itemId: FEEDBACK_ITEM })));
+    await denied(addDoc(comments, raw({ itemId: FEEDBACK_ITEM, kind: 'queja' })));
+    await denied(addDoc(comments, raw({ itemId: 'N-13', kind: 'error' })));
+    await denied(addDoc(comments, raw({ itemId: FEEDBACK_ITEM, kind: 'error', extra: true })));
+    await denied(addDoc(comments, raw({ itemId: FEEDBACK_ITEM, kind: 'error', authorUid: 'uid-adm2' })));
+    await denied(addDoc(comments, raw({ itemId: FEEDBACK_ITEM, kind: 'error', text: '' })));
+  });
+
+  it('cada autor cambia solo el texto de lo suyo y lo borra; otro admin no', async () => {
+    const ref = await addDoc(collection(db['uid-adm'], BACKLOG_COMMENTS_COLLECTION), raw({ itemId: FEEDBACK_ITEM, kind: 'sugerencia' }));
+    await editComment(db['uid-adm'], ref.id, 'texto corregido', 5);
+    await denied(updateDoc(doc(db['uid-adm'], BACKLOG_COMMENTS_COLLECTION, ref.id), { kind: 'error' }));
+    await denied(editComment(db['uid-adm2'], ref.id, 'ajeno', 6));
+    await denied(removeComment(db['uid-adm2'], ref.id));
+    await removeComment(db['uid-adm'], ref.id);
+    expect((await listComments(db['uid-adm'])).some((c) => c.id === ref.id)).toBe(false);
+  });
+});
+
 describe('las reglas propias de ATCsimS siguen igual', () => {
+  it('los comentarios del backlog de ATCsimS admiten «Sugerencias y errores» con su tipo (ATCsimS N-22)', async () => {
+    const comments = collection(db['uid-adm'], 'backlogComments');
+    const ref = await addDoc(comments, { itemId: 'N-21', text: 'x', authorUid: 'uid-adm', authorEmail: '', createdAt: 1, updatedAt: 1 });
+    await addDoc(comments, { itemId: FEEDBACK_ITEM, kind: 'recomendacion', text: 'x', authorUid: 'uid-adm', authorEmail: '', createdAt: 1, updatedAt: 1 });
+    await denied(addDoc(comments, { itemId: FEEDBACK_ITEM, text: 'x', authorUid: 'uid-adm', authorEmail: '', createdAt: 1, updatedAt: 1 }));
+    await denied(addDoc(collection(db['uid-ins'], 'backlogComments'), { itemId: 'N-21', text: 'x', authorUid: 'uid-ins', authorEmail: '', createdAt: 1, updatedAt: 1 }));
+    await denied(deleteDoc(doc(db['uid-adm2'], 'backlogComments', ref.id)));
+  });
+
   it('la base de navegación la lee cualquier cuenta y no la edita un pseudopiloto', async () => {
     expect((await getDoc(doc(db['uid-pil'], 'fixes', 'TEST'))).exists()).toBe(true);
     await denied(setDoc(doc(db['uid-pil'], 'fixes', 'TEST'), { id: 'TEST' }));

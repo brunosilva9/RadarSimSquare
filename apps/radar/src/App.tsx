@@ -10,18 +10,23 @@ import { Individual } from './routes/Individual.js';
 import { Login } from './routes/Login.js';
 import { useAuthStore } from './state/auth.js';
 import { useNavdataStore } from './state/navdata.js';
+import { useRole } from './state/role.js';
 import styles from './App.module.css';
 
 // La multipuesto se carga al entrar: trae la parte de Firestore que escucha cambios, que el resto
 // de la aplicación no usa.
 const Instructor = lazy(() => import('./routes/Instructor.js').then((m) => ({ default: m.Instructor })));
 const Station = lazy(() => import('./routes/Station.js').then((m) => ({ default: m.Station })));
+// El backlog trae el markdown y su conversor, y solo lo abre admin.
+const Backlog = lazy(() => import('./routes/Backlog.js').then((m) => ({ default: m.Backlog })));
 
+/** `admin`: solo se muestra a esa cuenta, porque las reglas no le dejan a otra usar la pantalla. */
 const LINKS = [
-  { to: '/', label: 'nav.home', end: true },
-  { to: '/individual', label: 'nav.individual', end: false },
-  { to: '/instructor', label: 'nav.instructor', end: false },
-  { to: '/datos', label: 'nav.data', end: false },
+  { to: '/', label: 'nav.home', end: true, admin: false },
+  { to: '/individual', label: 'nav.individual', end: false, admin: false },
+  { to: '/instructor', label: 'nav.instructor', end: false, admin: false },
+  { to: '/datos', label: 'nav.data', end: false, admin: false },
+  { to: '/backlog', label: 'nav.backlog', end: false, admin: true },
 ] as const;
 
 /** Rutas con la posición radar: ocupan toda la ventana bajo la cabecera, sin márgenes. */
@@ -32,6 +37,8 @@ export function App() {
   const { user, loading, signOut } = useAuthStore();
   const { status, error, load } = useNavdataStore();
   const fullScreen = FULL_SCREEN.has(useLocation().pathname);
+  const role = useRole(user?.uid ?? null);
+  const admin = role.status === 'ready' && role.role === 'admin';
 
   useEffect(() => {
     if (user && status === 'idle') void load();
@@ -75,7 +82,7 @@ export function App() {
           </div>
         </div>
         <nav className={styles.nav} aria-label={t('nav.label')}>
-          {LINKS.map((link) => (
+          {LINKS.filter((link) => admin || !link.admin).map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -104,6 +111,7 @@ export function App() {
             <Route path="/controlador" element={<Station role="alumno" />} />
             <Route path="/pseudopiloto" element={<Station role="pseudopiloto" />} />
             <Route path="/datos" element={<Data />} />
+            <Route path="/backlog" element={<Backlog role={role} user={{ uid: user.uid, email: user.email }} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

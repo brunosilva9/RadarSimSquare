@@ -956,6 +956,7 @@ radar guarde en `localStorage` o IndexedDB lleva el prefijo `radar.`.
 | `radarSessions` | Sesión en curso: quién ocupa cada puesto, reloj de la simulación (inicio, pausas, velocidad), semilla, versión del motor y la porción de la base de navegación con que se abrió (§20.3). Subcolecciones `events` (cada instrucción y acción del instructor o pseudopiloto con su paso de simulación) y `snapshots`. | Participantes | Participantes (cada uno sus eventos); el instructor, el reloj y los *snapshots* |
 | `radarRuns` | Registro final del ejercicio: escenario, semilla, versión del motor, porción de la base usada y lista de eventos, más un resumen calculado (alertas, pérdidas de separación, transferencias). Las posiciones **no** se guardan: se recalculan al reproducir (CU-17). | Instructor y el propio alumno | Quien cierra la sesión |
 | `radarSafetyNetProfiles` | Juegos de parámetros de STCA, MSAW, desviación de ruta y nivel, reutilizables entre ejercicios. | Cualquier cuenta: el puesto del alumno calcula las alertas con su perfil | Instructor |
+| `radarBacklogComments` | Comentarios del ATC sobre el backlog del radar (`#/backlog`, N-14): por ítem, o en «Sugerencias y errores» con su tipo (recomendación, sugerencia o error). Misma forma que `backlogComments` de ATCsimS. | Admin | Admin, cada uno lo suyo |
 
 La versión 0.3 proponía además cuatro colecciones sin el prefijo `radar`. Quedan así:
 
