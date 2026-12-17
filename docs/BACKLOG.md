@@ -363,7 +363,7 @@ Corresponde a las Etapas 2 y 3 de REQUISITOS.md §11.
 
 ### M-01 · Handover entre sectores
 Transferencia de identificación, comunicaciones y control, con aceptación y rechazo (CU-11, EO-10).
-Requiere los polígonos de sectores en ATCsimS (ATCsimS M-12).
+Requiere los polígonos de sectores en ATCsimS (ATCsimS M-14).
 
 ### M-02 · SID, STAR y aproximaciones instrumentales
 FMS que vuela los procedimientos completos (ventanas de altitud, velocidades máximas, tramos que
@@ -372,7 +372,7 @@ geometría de esperas y aproximaciones en ATCsimS (ATCsimS M-11).
 
 ### M-04 · MSAW y enmascaramiento por terreno
 Grilla de altitudes mínimas preprocesada desde Copernicus DEM, altitudes mínimas por área
-(ATCsimS M-12) y, con el mismo modelo, la sombra de la cordillera en la cobertura radar (CU-12.2,
+(ATCsimS N-23) y, con el mismo modelo, la sombra de la cordillera en la cobertura radar (CU-12.2,
 EO-13).
 
 ### M-05 · Alerta de desviación de ruta, APW y código duplicado como alerta

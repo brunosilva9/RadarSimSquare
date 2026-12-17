@@ -666,7 +666,7 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-4 | N-16 (cerrado) | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
 | A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |
-| A-7 | M-12 | Sectores, áreas restringidas y altitudes mínimas de vigilancia | M-01, M-04 y M-05 |
+| A-7 | N-23 (M-12) y M-14 | Altitudes mínimas de vigilancia y áreas restringidas (N-23); sectores de control (M-14) | M-04 y M-05 (N-23); M-01 (M-14) |
 | A-8 | N-18 (cerrado) | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
 | A-9 | N-21 | Elegir la mínima de aproximación según haya salidas (`withDepartures` de `separation`) | N-13 (STCA) |
 | A-10 | N-22 | Regla de `radarBacklogComments` y la sección «Sugerencias y errores» (`kind`) | N-14 (backlog en la aplicación) |

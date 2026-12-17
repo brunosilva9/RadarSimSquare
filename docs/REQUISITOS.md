@@ -1174,12 +1174,12 @@ Chile. Estado verificado en Firestore el 2026-12-08, en orden de prioridad:
 | 5 | Puntos DME | 10 puntos (D25AMB, D26VTN, D32DGO, D36TBN, D43AMB, EL220, EL250, EL370, EL401, EL449) sin radial ni distancia | Su posición, que se calcula desde la radioayuda | Cartas SID/STAR | N-13 |
 | 6 | Umbrales de pista (lat/lon, elevación) | No existen | Pistas en pantalla, aproximaciones, salidas | AIP AD 2 SCEL | N-13 |
 | 7 | Variación magnética | No existe | Rumbos magnéticos (sin ella se trabaja en verdaderos y se avisa) | AIP AD 2 SCEL | N-13 |
-| 8 | Polígono del TMA y sectores | No existe (`tma` solo trae configuración) | Límites en pantalla, handover | AIP ENR 2.1 | N-05 (TMA) y M-12 (sectores) |
+| 8 | Polígono del TMA y sectores | No existe (`tma` solo trae configuración) | Límites en pantalla, handover | AIP ENR 2.1 | N-05 (TMA) y M-14 (sectores) |
 | 9 | Geometría de esperas | 9 esperas con niveles, sin rumbo de acercamiento, sentido de viraje ni tiempo de alejamiento | Esperas en pantalla y en el modelo de vuelo | Cartas STAR / ENR | M-11 |
 | 10 | Geometría de aproximaciones | 9 cartas con IAF y DA/MDA, sin curso final, FAF/FAP ni ángulo de senda | Intercepción del ILS (etapa 2) | AIP AD 2 SCEL, cartas IAC | M-11 |
 | 11 | Designador radiotelefónico de operadores | No existe en `operators` | Voz con indicativo correcto (se lee el código OACI mientras tanto) | Doc 8585 OACI | N-15 |
-| 12 | Áreas restringidas / peligrosas | No existen | APW | AIP ENR 5.1 | M-12 |
-| 13 | Altitudes mínimas (MSA, MVA) | No existen | MSAW por área | Carta de altitudes mínimas de vigilancia ATC | M-12 |
+| 12 | Áreas restringidas / peligrosas | No existen | APW | AIP ENR 5.1 | N-23 |
+| 13 | Altitudes mínimas (MSA, MVA) | No existen | MSAW por área | Carta de altitudes mínimas de vigilancia ATC (MRVAC SCEL) | N-23 |
 | 14 | Terreno | No aplica a ATCsimS | MSAW por terreno | Copernicus DEM / SRTM (preprocesado en el radar) | — |
 
 Las filas 2, 3, 6 y 8 coinciden con la etapa 1 del mapa de ATCsimS (ATCsimS N-05, PLAN_MAPA.md §4–§6), que
