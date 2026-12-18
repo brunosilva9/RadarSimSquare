@@ -323,8 +323,13 @@ unitarias y del emulador en verde con el `firestore.rules` local de ATCsimS.
 El 17 de diciembre de 2026 el ATC dejó las primeras entradas con su cuenta admin, así que ese
 archivo está publicado y la dependencia se cumplió: una sugerencia en «Sugerencias y errores» y un
 comentario en M-01, en M-02 y en N-02, los tres atendidos en la misma entrega que cierra N-02 y
-promueve M-02. Faltan dos criterios, una entrada de cada tipo (solo dejó una sugerencia) y
-comprobar que una cuenta sin rol admin no ve la pantalla, y el punto 7 del alcance.
+promueve M-02. El punto 7 quedó hecho el mismo día: la herramienta anota en
+`tools/.backlog-comments-read.json` el `updatedAt` de cada entrada leída, marca «NUEVO» lo que no
+estaba o el ATC editó después, acepta `--nuevos` y `--leido`, y no mueve la marca cuando se pide un
+ítem suelto. Comprobado contra la base con las cuatro entradas: primera lectura, sin novedades,
+reaparición de una entrada al retroceder su marca y filtro por ítem. Faltan los dos criterios que
+dependen del ATC: una entrada de cada tipo (solo dejó una sugerencia) y comprobar que una cuenta sin
+rol admin no ve la pantalla.
 
 **Depende de.** ATCsimS N-22 (regla de `radarBacklogComments`, publicada en la consola).
 

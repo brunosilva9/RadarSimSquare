@@ -75,6 +75,9 @@ Maybe.
    `tools/serviceAccountKey.json` o `GOOGLE_APPLICATION_CREDENTIALS`). El ATC los deja desde
    `#/backlog` con las fuentes, los valores y las dudas del ítem. Si un comentario cambia el
    alcance o resuelve una decisión pendiente, registrarlo en el ítem.
+   Para no releer lo mismo: `node tools/backlog-comments.mjs --nuevos` muestra solo lo que no se
+   había leído o el ATC editó después. La marca es local y solo avanza al listarlas todas, así que
+   pedir un ítem suelto no da por leído el resto.
 3. Revisar también «Sugerencias y errores»: `node tools/backlog-comments.mjs general`. Ahí deja el
    ATC lo que no es de un ítem, marcado como recomendación, sugerencia o error. Un error se
    corrige o se registra; una recomendación o sugerencia que pide trabajo se propone como ítem.

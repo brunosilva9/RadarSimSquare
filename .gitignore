@@ -10,6 +10,9 @@ dist/
 tools/serviceAccountKey.json
 *-firebase-adminsdk-*.json
 
+# Marca de lectura de tools/backlog-comments.mjs: de cada máquina, no del proyecto.
+tools/.backlog-comments-read.json
+
 # Terreno descargado (Copernicus DEM / SRTM). Pesa cientos de MB; lo versionado es la grilla de
 # altitudes mínimas que genera tools/ a partir de él.
 tools/terrain/raw/

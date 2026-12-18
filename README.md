@@ -83,11 +83,15 @@ revoca en esa misma pantalla.
 
 ```bash
 node tools/backlog-comments.mjs            # todo: «Sugerencias y errores» y cada ítem
+node tools/backlog-comments.mjs --nuevos   # solo lo que no se había leído
+node tools/backlog-comments.mjs --leido    # darlo todo por leído sin listarlo
 node tools/backlog-comments.mjs N-13       # solo los de un ítem
 ```
 
-Lee `radarBacklogComments` y no escribe nada. Lo mismo se ve sin credencial en `#/backlog` con la
-cuenta admin.
+Lee `radarBacklogComments` y no escribe nada. Lo que ya se leyó queda anotado en
+`tools/.backlog-comments-read.json`, que es de cada máquina y no se versiona: una entrada aparece
+como «NUEVO» si no estaba o si el ATC la editó después. Pedir un ítem suelto no mueve esa marca.
+Lo mismo se ve sin credencial en `#/backlog` con la cuenta admin.
 
 ## Comandos
 
