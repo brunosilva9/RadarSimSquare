@@ -6,6 +6,12 @@
   min-height: 0;
 }
 
+/* En pantalla completa la posición es todo lo que se ve: lleva el fondo que fuera de aquí pone la
+   página, porque el navegador pinta de negro lo que no cubra el elemento. */
+.page:fullscreen {
+  background: var(--bg);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

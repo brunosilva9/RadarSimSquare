@@ -13,6 +13,7 @@ import { formatHhmm, type Configuration, type GeneratorRequest, type Payload, ty
 
 import type { NavBase } from '../navdata/types.js';
 import type { BankState } from '../lib/bank.js';
+import { fullScreenAvailable, storedFullScreen, storeFullScreen } from '../lib/fullscreen.js';
 import { buildRecipe, readFile, readLink, scenarioTraffic } from '../world/atcsims.js';
 import type { RadarWorld } from '../world/build.js';
 import { atcsimsDefinition, demoDefinition, generatedDefinition, type AtcsimsOrigin, type ExerciseDefinition } from '../world/definition.js';
@@ -114,6 +115,8 @@ export function ExerciseSetup({ nav, world, previous, bank, onStart }: ExerciseS
   const [link, setLink] = useState('');
   const [choice, setChoice] = useState<AtcsimsChoice | null>(() => choiceOf(previous));
   const [atcsimsError, setAtcsimsError] = useState<string | null>(null);
+  // La pantalla completa al comenzar se elige aquí y la aplica la posición al montarse (N-15).
+  const [fullScreen, setFullScreen] = useState(storedFullScreen);
   const linkId = useId();
 
   const available = useMemo(() => availableTemplates(nav), [nav]);
@@ -366,6 +369,19 @@ export function ExerciseSetup({ nav, world, previous, bank, onStart }: ExerciseS
                 {t('setup.otherSeed')}
               </button>
             </>
+          ) : null}
+          {fullScreenAvailable() ? (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={fullScreen}
+                onChange={(e) => {
+                  setFullScreen(e.target.checked);
+                  storeFullScreen(e.target.checked);
+                }}
+              />
+              {t('setup.fullScreen')}
+            </label>
           ) : null}
           <button type="submit" className={styles.primary} disabled={!ready}>
             {t('setup.begin')}

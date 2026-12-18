@@ -355,6 +355,49 @@ archivo en Consola Firebase › Firestore › Reglas y que el ATC deje las prime
 
 **Depende de.** ATCsimS N-22 (regla de `radarBacklogComments`, publicada en la consola).
 
+### N-15 · Pantalla completa de la posición radar
+
+**Cubre.** CU-01, CU-06 (visualización); RNF-06, RNF-15.
+
+**Contexto.** La posición ocupa toda la ventana bajo la cabecera de la aplicación (`FULL_SCREEN` en
+`apps/radar/src/App.tsx`), pero la cabecera, la barra del navegador y la advertencia de finalidad
+formativa se llevan unos 150 px de alto: en el portátil de 1366×768 de RNF-06 eso es la quinta parte
+de la pantalla, que al scope le hace falta. El usuario pidió el 17 de diciembre de 2026 que el radar
+pase a pantalla completa al comenzar una simulación.
+
+**Alcance.**
+
+1. `apps/radar/src/lib/fullscreen.ts`: la pantalla completa del navegador sobre el elemento de la
+   posición, no sobre el documento, para que al dejarla el navegador salga solo; preferencia
+   «pantalla completa al comenzar» en `localStorage` con el prefijo `radar.`.
+2. La posición la pide al montarse si la preferencia lo dice y el navegador conserva el gesto que
+   comenzó el ejercicio; si lo rechaza, el modo queda apagado sin avisar.
+3. Botón de la barra para entrar y salir en cualquier momento, que guarda la elección; Esc sale sin
+   cambiarla, porque es la salida del ejercicio en curso.
+4. Mientras dura, la advertencia de finalidad formativa va dentro de la posición: la cabecera de la
+   aplicación queda fuera de la pantalla (RNF-15).
+5. Casilla en la preparación del ejercicio, junto a «Comenzar el ejercicio», en español e inglés.
+
+**Criterios de aceptación.**
+
+- Al comenzar un ejercicio con la casilla marcada, el scope, la barra y el panel ocupan toda la
+  pantalla, y la advertencia de finalidad formativa sigue visible.
+- Al terminar el ejercicio, volver a la preparación o cerrar la sesión del puesto, el navegador sale
+  de la pantalla completa sin que la aplicación se lo pida.
+- Pruebas automáticas en Firefox del modo y de la preferencia, con la API del navegador sustituida.
+- Verificado a mano en 1920×1080 y en el portátil de 1366×768, en Chrome y en Firefox.
+
+**Decisiones pendientes.**
+
+- Si la preferencia viene encendida de fábrica. Hoy sí: un ejercicio que comienza entra en pantalla
+  completa mientras no se apague la casilla.
+
+**Avance.** Hechos los cinco puntos del alcance. `test/fullscreen.browser.test.tsx` cubre el tercer
+criterio en Firefox: la posición la pide al montarse con la preferencia encendida y muestra la
+advertencia dentro, no la pide sin la preferencia ni sin el gesto del usuario, el botón de la barra
+entra y sale, y la casilla de la preparación guarda la elección. Los dos primeros criterios y el
+cuarto piden mirarlos en pantalla.
+
 ---
 
 ## Maybe

@@ -14,12 +14,14 @@ import type { ScopeController } from '@atcsims-radar/scope/render';
 import { callsignOfTrack } from '../comms/controller.js';
 import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import type { useRadio } from '../comms/useRadio.js';
+import { useFullScreen } from '../lib/fullscreen.js';
 import type { RadarWorld } from '../world/build.js';
 import { CommsPanel } from './CommsPanel.js';
 import { LabelMenu } from './LabelMenu.js';
 import { ScopeLegend, ScopeSettings } from './ScopeSettings.js';
 import { ScopeView } from './ScopeView.js';
 import { TrackPanel } from './TrackPanel.js';
+import { TrainingNotice } from './TrainingNotice.js';
 import styles from './RadarPosition.module.css';
 
 /** Escala al abrir: el TMA entero, con margen para las STAR. */
@@ -72,6 +74,10 @@ export function RadarPosition(props: RadarPositionProps) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   const menuCount = useRef(0);
   const controllerRef = useRef<ScopeController | null>(null);
+  // La pantalla completa es de la posición entera, no solo del scope: la barra y el panel siguen a
+  // mano, y al dejar la posición el navegador sale solo (N-15).
+  const page = useRef<HTMLDivElement>(null);
+  const fullScreen = useFullScreen(page);
 
   // Cada clic en un campo abre un menú nuevo, con los valores de ese momento.
   const onLabelField = useCallback((trackId: number, field: LabelField, anchor: Box) => {
@@ -89,7 +95,10 @@ export function RadarPosition(props: RadarPositionProps) {
   const onRangeChange = useCallback((next: number) => setRange((r) => (Math.round(r) === Math.round(next) ? r : next)), []);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} ref={page}>
+      {/* En pantalla completa la cabecera de la aplicación queda fuera: la advertencia de
+          finalidad formativa la lleva la posición (RNF-15). */}
+      {fullScreen.active ? <TrainingNotice /> : null}
       <div className={styles.toolbar} role="toolbar" aria-label={t('individual.toolbar')}>
         {props.toolbarStart}
         <div className={styles.toolGroup}>
@@ -120,6 +129,19 @@ export function RadarPosition(props: RadarPositionProps) {
             {t('individual.clearMeasure')}
           </button>
         </div>
+        {fullScreen.available ? (
+          <div className={styles.toolGroup}>
+            <button
+              type="button"
+              className={fullScreen.active ? styles.buttonActive : styles.button}
+              aria-pressed={fullScreen.active}
+              title={t('individual.fullScreenHint')}
+              onClick={fullScreen.toggle}
+            >
+              {fullScreen.active ? t('individual.fullScreenExit') : t('individual.fullScreen')}
+            </button>
+          </div>
+        ) : null}
         {props.toolbarEnd}
       </div>
 
