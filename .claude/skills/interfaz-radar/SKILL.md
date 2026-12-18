@@ -14,7 +14,7 @@ este archivo.
 
 | Mundo | Qué incluye | Reglas |
 |---|---|---|
-| **Scope** | Presentación radar, etiquetas, mapa de video, herramientas de medición | Siempre oscuro, no cambia con el tema del sistema: así es una posición radar. Fondo casi negro, mapa de video tenue, blancos y etiquetas legibles. Tokens `--scope-*`. |
+| **Scope** | Presentación radar, etiquetas, mapa de video, herramientas de medición | Oscuro de fábrica: así es una posición radar. Fondo casi negro, mapa de video tenue, blancos y etiquetas legibles. Para proyectar en una sala iluminada hay tema claro (N-18), que se elige aparte del tema de la aplicación —lo decide la sala, no el sistema operativo— con `data-scope-theme` en la raíz. Tokens `--scope-*`, con los mismos nombres en los dos temas. |
 | **Chrome** | Paneles, listas de planes de vuelo, puesto de instructor, configuración | Sigue el tema claro u oscuro, igual que ATCsimS. `--font-ui` para texto, `--font-data` para datos. |
 | **Papel** | Si se imprimen strips o informes | Igual que en ATCsimS. |
 
@@ -40,13 +40,18 @@ manda el realismo operacional.
 - Colores con significado fijo en el scope: alerta (STCA, MSAW) en rojo parpadeante con aviso
   textual; advertencia en ámbar; transferencia entrante/saliente con su propio token. Nunca el rojo
   para decorar.
+- Ajustes del puesto (N-18), guardados por tema y con «Valores de fábrica»: iluminación del mapa de
+  video, contraste de blancos y etiquetas, ancho de los trazos y tamaño del texto. Los colores con
+  significado —alerta, IDENT, advertencia, selección y transferencia— no se atenúan con ellos: una
+  alerta no se puede apagar. No viajan a la sesión ni cambian lo que calcula el motor.
 - Zoom y pan fluidos a 60 fps con cientos de elementos; rótulos que no se encimen al alejar.
 - Medición de rumbo y distancia (BRL) siempre disponible.
 - Advertencia visible y permanente: «Herramienta de instrucción — no apto para uso operacional».
 
 ## Color y tipografía
 
-- Solo tokens; nunca un color fijo, ni en CSS ni en el código PixiJS (que lee los tokens al iniciar).
+- Solo tokens; nunca un color fijo, ni en CSS ni en el código PixiJS, que lee los tokens al iniciar
+  y los vuelve a leer al cambiar de tema (`setPalette`), sin recrear la sesión.
 - Indicativos, niveles, velocidades, rumbos, códigos SSR y distancias en `--font-data` con números
   tabulares. Unidades visibles: NM, ft, kt, FL, °.
 
@@ -65,8 +70,10 @@ manda el realismo operacional.
 
 ## Calidad mínima
 
-- Chrome probado en tema claro y oscuro; scope probado en las resoluciones de una sala de
-  instrucción (1920×1080) y en un portátil (1366×768).
+- Chrome probado en tema claro y oscuro; scope probado en sus dos temas y en las resoluciones de
+  una sala de instrucción (1920×1080) y de un portátil (1366×768).
+- El contraste de cada token del scope se comprueba solo, en los dos temas
+  (`apps/radar/test/tokens.test.ts`): 4.5:1 el texto y 3:1 lo que informa con una forma.
 - Foco visible en todo control; atajos de teclado para las instrucciones frecuentes.
 - Contraste de texto de al menos 4.5:1, también en el scope.
 - Si el motor tuvo que suponer un dato o falta información para dibujar algo, se muestra; nunca se

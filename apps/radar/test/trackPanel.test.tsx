@@ -11,7 +11,7 @@ import type { ScopeFrame } from '@atcsims-radar/scope';
 import { TrackPanel } from '../src/components/TrackPanel.js';
 import { ScopeLegend, ScopeSettings } from '../src/components/ScopeSettings.js';
 import { i18n } from '../src/i18n/index.js';
-import { DEFAULT_SCOPE_OPTIONS } from '@atcsims-radar/scope';
+import { DEFAULT_SCOPE_OPTIONS, DEFAULT_SCOPE_PRESENTATION } from '@atcsims-radar/scope';
 
 const frame: ScopeFrame = {
   step: 400,
@@ -141,7 +141,15 @@ describe('panel de pistas y planes', () => {
       const settings = textOf(
         renderToStaticMarkup(
           <>
-            <ScopeSettings options={DEFAULT_SCOPE_OPTIONS} onChange={() => undefined} />
+            <ScopeSettings
+              theme="dark"
+              options={DEFAULT_SCOPE_OPTIONS}
+              presentation={DEFAULT_SCOPE_PRESENTATION}
+              onTheme={() => undefined}
+              onOptions={() => undefined}
+              onPresentation={() => undefined}
+              onReset={() => undefined}
+            />
             <ScopeLegend />
           </>,
         ),

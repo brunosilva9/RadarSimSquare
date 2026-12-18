@@ -580,8 +580,9 @@ puntos 1, 2, 3, 6 y 7 no la necesitan. Conviene hacer N-16 antes.
 
 ### N-18 · Tema claro y ajustes de presentación del scope
 
-**Estado.** Listo — no necesita datos ni nada de ATCsimS; sus dos decisiones pendientes tienen
-propuesta.
+**Estado.** En verificación — los siete puntos del alcance están hechos, con sus pruebas en verde en
+Node y en Firefox. Falta que el ATC lo mire en el proyector de la sala y la medición a mano de
+RNF-03 en el portátil de 1366×768, que es la misma sesión que piden N-05 y N-15.
 
 **Cubre.** CU-01, CU-05, CU-06; RNF-06, y el contraste mínimo de la skill `interfaz-radar`.
 
@@ -631,14 +632,44 @@ skill se actualiza en el mismo commit que implemente el ítem.
 - Con el texto en su tamaño mayor se cumple RNF-03, medido en Firefox sin GPU.
 - El ATC confirma en el proyector de la sala que distingue blancos, estelas y etiquetas.
 
-**Decisiones pendientes.**
+**Decisiones tomadas.** Las dos, por el usuario, el 18 de diciembre de 2026.
 
-- Si el tema del scope sigue al del chrome o se elige aparte. Propuesta: aparte, porque lo decide la
-  sala y no el sistema operativo.
-- Si los ajustes son del puesto o del ejercicio. Propuesta: del puesto, como el resto de
-  `ScopeOptions`: no viajan a la sesión ni cambian lo que calcula el motor.
+- El tema del scope se elige aparte del de la aplicación, con `data-scope-theme` en la raíz: lo
+  decide la sala y no el sistema operativo.
+- Los ajustes son del puesto, como el resto de `ScopeOptions`: no viajan a la sesión ni cambian lo
+  que calcula el motor.
 
 **Depende de.** Nada.
+
+**Avance.** Hechos los siete puntos el 18 de diciembre de 2026.
+
+El tema vive en `data-scope-theme` de la raíz y el dibujo relee los tokens con `setPalette` sin
+recrear la sesión: el ejercicio en curso no se pierde al cambiarlo. Los dos ajustes de color son el
+mismo cálculo (`presentation.ts`): un factor que mueve el token entre el fondo y la tinta máxima del
+tema, un token nuevo (`--scope-ink-max`) que es blanco en el oscuro y negro en el claro. No se hizo
+con opacidad porque la opacidad se detiene en 1 y no hay forma de pedir más que el token, que es
+justo lo que necesita un proyector. Los colores con significado —alerta, IDENT, advertencia,
+selección y transferencia— quedan fuera del ajuste: una alerta no se puede apagar. El tamaño del
+texto rearma la fuente de mapa de bits con nombre nuevo y desinstala la anterior recién cuando ya
+ningún texto la usa.
+
+Dos cosas que el ítem daba por ciertas y no lo eran:
+
+- El criterio del contraste decía «igual que los del oscuro», pero no existía ninguna prueba de
+  contraste. Ahora están los dos temas en `apps/radar/test/tokens.test.ts`, que lee `tokens.css` y
+  mide cada token: 4.5:1 el texto, 3:1 lo que informa con una forma, y las líneas del mapa de video
+  solo tienen que distinguirse del fondo sin competir con el texto.
+- El punto 3 se cumple en lo que depende del tamaño: la caja de cada etiqueta crece con su texto y
+  los rótulos del mapa siguen descartando los que se encimarían. Lo que no existe, y no existía
+  antes tampoco a 13 px, es la separación automática entre las etiquetas de dos aeronaves cercanas:
+  hoy se arrastran a mano (CU-06). Queda registrado como M-13.
+
+Pruebas: el cálculo de color, el saneamiento de lo guardado y los rótulos a 19 px en
+`packages/scope/test/presentation.test.ts`; el guardado por tema, el saneamiento y la falta de
+`localStorage` en `apps/radar/test/scopeSettings.test.ts`; el panel, el guardado por tema y «Valores
+de fábrica» en Firefox en `apps/radar/test/scopeSettings.browser.test.tsx`; y el dibujo en tema
+claro con el texto en su tamaño mayor, dentro del presupuesto de RNF-03, en
+`packages/scope/test/render.browser.test.ts`.
 
 ### N-19 · Registro de ítems cerrados y su lectura en la pantalla del backlog
 
@@ -733,3 +764,10 @@ La fraseología ATC en español es escasa en código abierto; publicarla sin dat
 ### M-12 · Modo individual sin conexión
 Caché persistente de Firestore y service worker para practicar en una sala sin red después de la
 primera carga (RNF-07).
+
+### M-13 · Separación automática de las etiquetas
+Las etiquetas de dos aeronaves cercanas se enciman y hay que separarlas a mano arrastrándolas
+(CU-06). El scope ya descarta los rótulos del mapa que se pisarían (`placeWithoutOverlap`), pero las
+etiquetas de las pistas se dibujan en su posición y nada las acomoda. Se nota más con el texto
+grande del tema claro (N-18) y en el momento en que más estorba: varias aeronaves juntas en la
+final. Una posición real las coloca sola y deja que el controlador corrija.

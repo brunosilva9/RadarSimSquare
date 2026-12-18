@@ -556,6 +556,16 @@ export const en: Messages = {
   },
   display: {
     title: 'Display',
+    theme: 'Radar theme',
+    themes: { dark: 'Dark', light: 'Light (projector)' },
+    mapBrightness: 'Map brightness',
+    contrast: 'Target contrast',
+    strokeWidth: 'Line width',
+    labelFontPx: 'Text size',
+    percent: '{{value}}%',
+    times: '×{{value}}',
+    pixels: '{{value}} px',
+    reset: 'Factory values',
     layers: 'Layers',
     layer: {
       RINGS: 'Range rings',

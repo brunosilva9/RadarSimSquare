@@ -19,6 +19,11 @@ export const SCOPE_TOKENS = {
   alert: '--scope-alert',
   ident: '--scope-ident',
   transfer: '--scope-transfer',
+  /**
+   * Tinta de máximo contraste del tema: blanco en el oscuro, negro en el claro. No se dibuja con
+   * ella; es el extremo hacia el que lleva el ajuste de contraste (N-18, `presentation.ts`).
+   */
+  inkMax: '--scope-ink-max',
 } as const;
 
 export type ScopePalette = { readonly [K in keyof typeof SCOPE_TOKENS]: number };

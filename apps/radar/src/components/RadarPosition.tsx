@@ -8,13 +8,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { DEFAULT_SCOPE_OPTIONS, type Box, type LabelField, type ScopeFrame, type ScopeOptions } from '@atcsims-radar/scope';
+import type { Box, LabelField, ScopeFrame } from '@atcsims-radar/scope';
 import type { ScopeController } from '@atcsims-radar/scope/render';
 
 import { callsignOfTrack } from '../comms/controller.js';
 import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import type { useRadio } from '../comms/useRadio.js';
 import { useFullScreen } from '../lib/fullscreen.js';
+import { useScopeSettings } from '../lib/scopeSettings.js';
 import type { RadarWorld } from '../world/build.js';
 import { CommsPanel } from './CommsPanel.js';
 import { LabelMenu } from './LabelMenu.js';
@@ -68,7 +69,8 @@ interface OpenMenu {
 export function RadarPosition(props: RadarPositionProps) {
   const { world, frame, selected, onSelect, radio } = props;
   const { t } = useTranslation();
-  const [options, setOptions] = useState<ScopeOptions>(DEFAULT_SCOPE_OPTIONS);
+  // Tema y ajustes del puesto, guardados por tema y aplicados sin recrear la sesión (N-18).
+  const scope = useScopeSettings();
   const [measureMode, setMeasureMode] = useState(false);
   const [range, setRange] = useState(INITIAL_RANGE_NM);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -169,7 +171,9 @@ export function RadarPosition(props: RadarPositionProps) {
             <ScopeView
               frame={frame}
               videoMap={world.videoMap}
-              options={options}
+              options={scope.options}
+              presentation={scope.presentation}
+              theme={scope.theme}
               selected={selected}
               variationDeg={world.variationDeg}
               measureMode={measureMode}
@@ -208,7 +212,15 @@ export function RadarPosition(props: RadarPositionProps) {
         <aside className={props.widePanel === true ? styles.panelWide : styles.panel} aria-label={t('individual.panel')}>
           {props.panelTop}
           <TrackPanel frame={frame} selected={selected} onSelect={props.onPanelSelect ?? onSelect} />
-          <ScopeSettings options={options} onChange={setOptions} />
+          <ScopeSettings
+            theme={scope.theme}
+            options={scope.options}
+            presentation={scope.presentation}
+            onTheme={scope.setTheme}
+            onOptions={scope.setOptions}
+            onPresentation={scope.setPresentation}
+            onReset={scope.reset}
+          />
           <ScopeLegend />
         </aside>
       </div>

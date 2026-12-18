@@ -560,6 +560,16 @@ export const es = {
   },
   display: {
     title: 'Presentación',
+    theme: 'Tema del radar',
+    themes: { dark: 'Oscuro', light: 'Claro (proyector)' },
+    mapBrightness: 'Iluminación del mapa',
+    contrast: 'Contraste de blancos',
+    strokeWidth: 'Ancho de trazo',
+    labelFontPx: 'Tamaño del texto',
+    percent: '{{value}} %',
+    times: '×{{value}}',
+    pixels: '{{value}} px',
+    reset: 'Valores de fábrica',
     layers: 'Capas',
     layer: {
       RINGS: 'Anillos',

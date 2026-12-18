@@ -1,29 +1,110 @@
 /**
- * Ajustes de la presentación (capas, historia, vector y etiqueta) y la leyenda de símbolos.
- * Son estado de la interfaz: no cambian lo que calcula el motor.
+ * Ajustes de la presentación y la leyenda de símbolos. Son estado de la interfaz: no cambian lo que
+ * calcula el motor.
+ *
+ * Dos clases de ajuste. Qué se dibuja: capas, historia, vector y etiqueta. Y cómo se ve (N-18):
+ * tema oscuro o claro, iluminación del mapa de video, contraste de blancos y etiquetas, ancho de los
+ * trazos y tamaño del texto, para que el ATC deje la pantalla legible en la sala que le toque —en un
+ * proyector con luz, el tema oscuro no se lee—. Lo elegido se guarda por tema; «Valores de fábrica»
+ * devuelve el tema activo a los suyos y no toca el otro.
  */
 
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { HISTORY_CHOICES, MAP_LAYERS, VECTOR_CHOICES, type ScopeOptions, type TargetSymbol } from '@atcsims-radar/scope';
+import {
+  HISTORY_CHOICES,
+  MAP_LAYERS,
+  PRESENTATION_RANGES,
+  SCOPE_THEMES,
+  VECTOR_CHOICES,
+  type PresentationSetting,
+  type ScopeOptions,
+  type ScopePresentation,
+  type ScopeTheme,
+  type TargetSymbol,
+} from '@atcsims-radar/scope';
 
 import styles from './ScopeSettings.module.css';
 
 export interface ScopeSettingsProps {
+  readonly theme: ScopeTheme;
   readonly options: ScopeOptions;
-  readonly onChange: (options: ScopeOptions) => void;
+  readonly presentation: ScopePresentation;
+  readonly onTheme: (theme: ScopeTheme) => void;
+  readonly onOptions: (options: ScopeOptions) => void;
+  readonly onPresentation: (presentation: ScopePresentation) => void;
+  readonly onReset: () => void;
 }
 
-export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
+/** Cómo se lee el valor de cada ajuste: los dos de color en por ciento, el trazo en veces, el texto en píxeles. */
+const SETTING_FORMAT: Readonly<Record<PresentationSetting, 'percent' | 'times' | 'pixels'>> = {
+  mapBrightness: 'percent',
+  contrast: 'percent',
+  strokeWidth: 'times',
+  labelFontPx: 'pixels',
+};
+
+const SETTINGS: readonly PresentationSetting[] = ['mapBrightness', 'contrast', 'strokeWidth', 'labelFontPx'];
+
+export function ScopeSettings({ theme, options, presentation, onTheme, onOptions, onPresentation, onReset }: ScopeSettingsProps) {
   const { t } = useTranslation();
   const historyId = useId();
   const vectorId = useId();
+  const sliderId = useId();
+
+  const valueText = (setting: PresentationSetting): string => {
+    const value = presentation[setting];
+    switch (SETTING_FORMAT[setting]) {
+      case 'percent':
+        return t('display.percent', { value: Math.round(value * 100) });
+      case 'times':
+        return t('display.times', { value });
+      case 'pixels':
+        return t('display.pixels', { value });
+    }
+  };
+
   return (
     <section aria-labelledby="settings-title" className={styles.settings}>
       <h3 id="settings-title" className={styles.title}>
         {t('display.title')}
       </h3>
+
+      <fieldset className={styles.group}>
+        <legend>{t('display.theme')}</legend>
+        {SCOPE_THEMES.map((option) => (
+          <label key={option} className={styles.check}>
+            <input type="radio" name="scope-theme" value={option} checked={theme === option} onChange={() => onTheme(option)} />
+            {t(`display.themes.${option}`)}
+          </label>
+        ))}
+      </fieldset>
+
+      {SETTINGS.map((setting) => {
+        const range = PRESENTATION_RANGES[setting];
+        const id = `${sliderId}-${setting}`;
+        return (
+          <div key={setting} className={styles.row}>
+            <label htmlFor={id}>{t(`display.${setting}`)}</label>
+            <input
+              id={id}
+              className={styles.slider}
+              type="range"
+              min={range.min}
+              max={range.max}
+              step={range.step}
+              value={presentation[setting]}
+              aria-describedby={`${id}-value`}
+              onChange={(e) => onPresentation({ ...presentation, [setting]: Number(e.target.value) })}
+            />
+            <span id={`${id}-value`} className={styles.value}>
+              {valueText(setting)}
+            </span>
+          </div>
+        );
+      })}
+
       <fieldset className={styles.group}>
         <legend>{t('display.layers')}</legend>
         {MAP_LAYERS.map((layer) => (
@@ -31,7 +112,7 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
             <input
               type="checkbox"
               checked={options.layers[layer]}
-              onChange={(e) => onChange({ ...options, layers: { ...options.layers, [layer]: e.target.checked } })}
+              onChange={(e) => onOptions({ ...options, layers: { ...options.layers, [layer]: e.target.checked } })}
             />
             {t(`display.layer.${layer}`)}
           </label>
@@ -42,7 +123,7 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
         <select
           id={historyId}
           value={options.historyLength}
-          onChange={(e) => onChange({ ...options, historyLength: Number(e.target.value) })}
+          onChange={(e) => onOptions({ ...options, historyLength: Number(e.target.value) })}
         >
           {HISTORY_CHOICES.map((n) => (
             <option key={n} value={n}>
@@ -56,7 +137,7 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
         <select
           id={vectorId}
           value={options.vectorMinutes}
-          onChange={(e) => onChange({ ...options, vectorMinutes: Number(e.target.value) })}
+          onChange={(e) => onOptions({ ...options, vectorMinutes: Number(e.target.value) })}
         >
           {VECTOR_CHOICES.map((n) => (
             <option key={n} value={n}>
@@ -71,7 +152,7 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
           <input
             type="checkbox"
             checked={options.label.code === 'ALWAYS'}
-            onChange={(e) => onChange({ ...options, label: { ...options.label, code: e.target.checked ? 'ALWAYS' : 'WHEN_NEEDED' } })}
+            onChange={(e) => onOptions({ ...options, label: { ...options.label, code: e.target.checked ? 'ALWAYS' : 'WHEN_NEEDED' } })}
           />
           {t('display.codeAlways')}
         </label>
@@ -79,11 +160,15 @@ export function ScopeSettings({ options, onChange }: ScopeSettingsProps) {
           <input
             type="checkbox"
             checked={options.label.aircraftType}
-            onChange={(e) => onChange({ ...options, label: { ...options.label, aircraftType: e.target.checked } })}
+            onChange={(e) => onOptions({ ...options, label: { ...options.label, aircraftType: e.target.checked } })}
           />
           {t('display.aircraftType')}
         </label>
       </fieldset>
+
+      <button type="button" className={styles.reset} onClick={onReset}>
+        {t('display.reset')}
+      </button>
     </section>
   );
 }

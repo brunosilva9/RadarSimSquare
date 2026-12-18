@@ -16,6 +16,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import tokens from '../../../apps/radar/src/styles/tokens.css?raw';
 import {
   DEFAULT_SCOPE_OPTIONS,
+  DEFAULT_SCOPE_PRESENTATION,
+  PRESENTATION_RANGES,
   readPalette,
   type ScopeFrame,
   type ScopePlan,
@@ -255,5 +257,59 @@ describe('scope en el navegador', () => {
     const stopped = controller.stats().pulses;
     for (let i = 0; i < 10; i++) await nextFrame();
     expect(controller.stats().pulses).toBe(stopped);
+  });
+
+  /**
+   * Lo que va a la sala con proyector (N-18): tema claro, texto en su tamaño mayor y trazo grueso.
+   * El tamaño rearma la fuente de mapa de bits y rehace todas las etiquetas, así que es el caso que
+   * más trabajo da; aun así tiene que cumplir RNF-03 y los rótulos del mapa no pueden encimarse.
+   */
+  it('en tema claro, con el texto en su tamaño mayor, sigue dentro del presupuesto del cuadro', async () => {
+    const controller = scope as ScopeController;
+    const computed = getComputedStyle(document.documentElement);
+    const read = () => readPalette((t) => computed.getPropertyValue(t));
+    const darkBg = read().bg;
+
+    document.documentElement.dataset.scopeTheme = 'light';
+    const lightPalette = read();
+    // El bloque del tema claro se aplica de verdad: si no, lo demás no probaría nada.
+    expect(lightPalette.bg).not.toBe(darkBg);
+    expect(lightPalette.inkMax).not.toBe(read().bg);
+    controller.setPalette(lightPalette);
+    controller.setPresentation({
+      ...DEFAULT_SCOPE_PRESENTATION,
+      labelFontPx: PRESENTATION_RANGES.labelFontPx.max,
+      strokeWidth: 2,
+      contrast: PRESENTATION_RANGES.contrast.max,
+    });
+    controller.setVideoMap(videoMap());
+    controller.setOptions(DEFAULT_SCOPE_OPTIONS);
+    controller.setFrame(frame());
+    controller.setSelected(5);
+    controller.setRange(40);
+    controller.centerOn({ x: 0, y: 0 });
+    await nextFrame();
+    await nextFrame();
+
+    const canvas = host.querySelector('canvas') as HTMLCanvasElement;
+    const ownCode: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      canvas.dispatchEvent(
+        new WheelEvent('wheel', { deltaY: i % 20 < 10 ? -100 : 100, clientX: 300 + i, clientY: 250, bubbles: true, cancelable: true }),
+      );
+      await nextFrame();
+      const stats = controller.stats();
+      ownCode.push(stats.lastPhasesMs.map + stats.lastPhasesMs.tracks);
+    }
+    const mean = ownCode.reduce((a, b) => a + b, 0) / ownCode.length;
+    console.info(`RNF-03 · tema claro con texto de ${PRESENTATION_RANGES.labelFontPx.max} px: código propio ${mean.toFixed(2)} ms de media`);
+    expect(mean).toBeLessThan(5);
+    await page.screenshot({ path: '__screenshots__/scope-claro-texto-grande.png' });
+
+    // Se deja como estaba, por si se agregan pruebas después de esta.
+    Reflect.deleteProperty(document.documentElement.dataset, 'scopeTheme');
+    controller.setPalette(read());
+    controller.setPresentation(DEFAULT_SCOPE_PRESENTATION);
+    await nextFrame();
   });
 });

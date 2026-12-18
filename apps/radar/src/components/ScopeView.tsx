@@ -17,6 +17,8 @@ import {
   type Measurement,
   type ScopeFrame,
   type ScopeOptions,
+  type ScopePresentation,
+  type ScopeTheme,
   type VideoMap,
 } from '@atcsims-radar/scope';
 import type { ScopeController } from '@atcsims-radar/scope/render';
@@ -27,6 +29,10 @@ export interface ScopeViewProps {
   readonly frame: ScopeFrame | null;
   readonly videoMap: VideoMap;
   readonly options: ScopeOptions;
+  /** Iluminación, contraste, ancho de trazo y tamaño del texto (N-18). */
+  readonly presentation: ScopePresentation;
+  /** Solo para releer los tokens al cambiar: el tema vive en `data-scope-theme` de la raíz. */
+  readonly theme: ScopeTheme;
   readonly selected: number | null;
   readonly variationDeg: number | null;
   readonly measureMode: boolean;
@@ -62,7 +68,7 @@ export function ScopeView(props: ScopeViewProps) {
       const style = getComputedStyle(document.documentElement);
       const palette = readPalette((token) => style.getPropertyValue(token));
       const fontFamily = style.getPropertyValue('--font-data').trim();
-      // La fuente de mapa de bits se arma una vez: tiene que estar cargada antes.
+      // La fuente de mapa de bits se arma con la familia ya cargada; el tamaño no cambia cuál es.
       await document.fonts.load(`13px ${fontFamily}`).catch(() => undefined);
       const { createScope } = await import('@atcsims-radar/scope/render');
       if (cancelled) return;
@@ -70,6 +76,7 @@ export function ScopeView(props: ScopeViewProps) {
         host: element,
         palette,
         fontFamily,
+        presentation: latest.current.presentation,
         initialRangeNm: latest.current.initialRangeNm,
         variationDeg: latest.current.variationDeg,
         ariaLabel: t('scope.canvasLabel'),
@@ -113,6 +120,16 @@ export function ScopeView(props: ScopeViewProps) {
   useEffect(() => {
     if (ready) controller?.setOptions(props.options);
   }, [ready, controller, props.options]);
+  useEffect(() => {
+    if (ready) controller?.setPresentation(props.presentation);
+  }, [ready, controller, props.presentation]);
+  // Cambió el tema: la raíz ya tiene los tokens del nuevo, así que se releen y se le pasan al
+  // dibujo. No se recrea el scope, para no perder el ejercicio en curso ni la vista.
+  useEffect(() => {
+    if (!ready || controller === null) return;
+    const style = getComputedStyle(document.documentElement);
+    controller.setPalette(readPalette((token) => style.getPropertyValue(token)));
+  }, [ready, controller, props.theme]);
   useEffect(() => {
     if (ready && props.frame !== null) controller?.setFrame(props.frame);
   }, [ready, controller, props.frame]);

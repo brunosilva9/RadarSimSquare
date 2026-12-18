@@ -34,6 +34,7 @@ import {
 import { measure, type Measurement } from '../measure.js';
 import { DEFAULT_SCOPE_OPTIONS, type ScopeOptions } from '../options.js';
 import type { ScopePalette } from '../palette.js';
+import { applyPresentation, DEFAULT_SCOPE_PRESENTATION, mapFontPx, type ScopePresentation } from '../presentation.js';
 import { identPulse } from '../pulse.js';
 import { EMPTY_VIDEO_MAP, type VideoMap } from '../videomap.js';
 import {
@@ -57,8 +58,6 @@ import {
 let fontCounter = 0;
 /** Glifos de la fuente de mapa de bits: ASCII imprimible y las flechas de tendencia. */
 const FONT_CHARS = [[' ', '~'], '↑↓°·'];
-const LABEL_FONT_PX = 13;
-const MAP_FONT_PX = 11;
 const SYMBOL_PX = 6;
 /** Cuánto acerca o aleja cada paso de la rueda. */
 const WHEEL_FACTOR = 1.2;
@@ -83,6 +82,8 @@ export interface ScopeInit {
   readonly palette: ScopePalette;
   /** Familia de `--font-data`, ya cargada (`document.fonts.load`). */
   readonly fontFamily: string;
+  /** Iluminación, contraste, ancho de trazo y tamaño del texto; sin ellos, los de fábrica (N-18). */
+  readonly presentation?: ScopePresentation;
   readonly initialRangeNm: number;
   /** Variación magnética de la base; null mide en verdadero. */
   readonly variationDeg: number | null;
@@ -108,6 +109,10 @@ export interface ScopeController {
   setFrame(frame: ScopeFrame): void;
   setVideoMap(map: VideoMap): void;
   setOptions(options: ScopeOptions): void;
+  /** Los tokens del tema activo, releídos del CSS al cambiar de tema (N-18). */
+  setPalette(palette: ScopePalette): void;
+  /** Iluminación, contraste, ancho de trazo y tamaño del texto. Rearma la fuente si cambió. */
+  setPresentation(presentation: ScopePresentation): void;
   setSelected(trackId: number | null): void;
   setRange(rangeNm: number): void;
   /** 1: siguiente escala con más alcance; −1: con menos. */
@@ -143,7 +148,12 @@ interface LabelView {
 }
 
 export async function createScope(init: ScopeInit): Promise<ScopeController> {
-  const { host, palette } = init;
+  const { host } = init;
+  /** Los tokens del tema, tal como están en el CSS. */
+  let basePalette = init.palette;
+  let presentation = init.presentation ?? DEFAULT_SCOPE_PRESENTATION;
+  /** Con la que se dibuja: los tokens con la iluminación y el contraste elegidos. */
+  let palette = applyPresentation(basePalette, presentation);
   const app = new Application();
   await app.init({
     width: Math.max(1, host.clientWidth),
@@ -165,20 +175,40 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   canvas.style.touchAction = 'none';
   host.appendChild(canvas);
 
-  const FONT_NAME = `ScopeData${++fontCounter}`;
-  BitmapFont.install({
-    name: FONT_NAME,
-    style: { fontFamily: init.fontFamily, fontSize: LABEL_FONT_PX, fill: 0xffffff },
-    chars: FONT_CHARS,
-    resolution: Math.max(2, globalThis.devicePixelRatio || 1),
-  });
-  const probe = new BitmapText({ text: '0000000000', style: { fontFamily: FONT_NAME, fontSize: LABEL_FONT_PX } });
-  const labelMetrics: TextMetrics = { charWidth: probe.width / 10, lineHeight: Math.ceil(LABEL_FONT_PX * 1.2) };
-  const mapMetrics: TextMetrics = {
-    charWidth: (labelMetrics.charWidth * MAP_FONT_PX) / LABEL_FONT_PX,
-    lineHeight: Math.ceil(MAP_FONT_PX * 1.2),
-  };
-  probe.destroy();
+  /**
+   * La fuente de mapa de bits se arma al tamaño elegido: un `BitmapText` a otro tamaño escala los
+   * glifos y se ve borroso. Al cambiar el tamaño se instala otra con nombre nuevo y la anterior se
+   * desinstala cuando ya ningún texto la usa.
+   */
+  let labelFontPx = presentation.labelFontPx;
+  let mapFont = mapFontPx(labelFontPx);
+  let labelMetrics: TextMetrics = { charWidth: 0, lineHeight: 0 };
+  let mapMetrics: TextMetrics = { charWidth: 0, lineHeight: 0 };
+
+  function installFont(): string {
+    const name = `ScopeData${++fontCounter}`;
+    BitmapFont.install({
+      name,
+      style: { fontFamily: init.fontFamily, fontSize: labelFontPx, fill: 0xffffff },
+      chars: FONT_CHARS,
+      resolution: Math.max(2, globalThis.devicePixelRatio || 1),
+    });
+    const probe = new BitmapText({ text: '0000000000', style: { fontFamily: name, fontSize: labelFontPx } });
+    labelMetrics = { charWidth: probe.width / 10, lineHeight: Math.ceil(labelFontPx * 1.2) };
+    mapMetrics = { charWidth: (labelMetrics.charWidth * mapFont) / labelFontPx, lineHeight: Math.ceil(mapFont * 1.2) };
+    probe.destroy();
+    return name;
+  }
+
+  let fontName = installFont();
+
+  /**
+   * Ancho de un trazo con el factor elegido. Con el factor de fábrica, las líneas de un píxel se
+   * dibujan como tales a cualquier escala (`pixelLine`); engrosadas ya no pueden serlo.
+   */
+  function stroke(base = 1): { width: number; pixelLine: boolean } {
+    return { width: base * presentation.strokeWidth, pixelLine: base === 1 && presentation.strokeWidth === 1 };
+  }
 
   const mapGraphics = new Graphics();
   const mapLabels = new Container();
@@ -187,9 +217,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   const identGraphics = new Graphics();
   const labelLayer = new Container();
   const toolGraphics = new Graphics();
-  const toolText = new BitmapText({ text: '', style: { fontFamily: FONT_NAME, fontSize: LABEL_FONT_PX } });
-  toolText.tint = palette.selected;
+  let toolText = newToolText();
   app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, labelLayer, toolGraphics, toolText);
+
+  function newToolText(): BitmapText {
+    const text = new BitmapText({ text: '', style: { fontFamily: fontName, fontSize: labelFontPx } });
+    text.tint = palette.selected;
+    text.visible = false;
+    return text;
+  }
   // Con «reducir movimiento» el IDENT se ve en rojo fijo mientras dura, sin pulsar.
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -252,20 +288,20 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       const spacing = ringSpacingNm(view);
       const farthest = Math.hypot(w, h) * view.nmPerPx;
       for (let r = spacing; r <= farthest + spacing; r += spacing) g.circle(center.sx, center.sy, r / view.nmPerPx);
-      g.stroke({ width: 1, color: palette.rangeRing, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.rangeRing });
     }
     if (layers.AREAS) {
       for (const area of videoMap.areas) polyline(area.points, true);
-      g.stroke({ width: 1, color: palette.map, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.map });
     }
     for (const kind of ['STAR', 'SID'] as const) {
       if (!layers[kind]) continue;
       for (const procedure of videoMap.procedures) if (procedure.kind === kind) polyline(procedure.points, false);
-      g.stroke({ width: 1, color: palette.map, alpha: kind === 'SID' ? 0.8 : 1, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.map, alpha: kind === 'SID' ? 0.8 : 1 });
     }
     if (layers.RUNWAYS) {
       for (const runway of videoMap.runways) polyline([runway.from, runway.to], false);
-      g.stroke({ width: 3, color: palette.mapLabel });
+      g.stroke({ ...stroke(3), color: palette.mapLabel });
     }
     if (layers.FIXES) {
       for (const fix of videoMap.fixes) {
@@ -273,7 +309,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         if (s.sx < -5 || s.sx > w + 5 || s.sy < -5 || s.sy > h + 5) continue;
         g.poly([s.sx, s.sy - 3.5, s.sx + 3, s.sy + 2, s.sx - 3, s.sy + 2], true);
       }
-      g.stroke({ width: 1, color: palette.mapLabel, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.mapLabel });
     }
     if (layers.SENSORS && frame !== null) {
       for (const sensor of frame.sensors) {
@@ -281,9 +317,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         g.rect(s.sx - 3, s.sy - 3, 6, 6);
         g.moveTo(s.sx - 6, s.sy).lineTo(s.sx + 6, s.sy);
         g.moveTo(s.sx, s.sy - 6).lineTo(s.sx, s.sy + 6);
-        g.stroke({ width: 1, color: palette.mapLabel, alpha: sensor.enabled ? 1 : 0.4, pixelLine: true });
+        g.stroke({ ...stroke(), color: palette.mapLabel, alpha: sensor.enabled ? 1 : 0.4 });
         g.circle(s.sx, s.sy, sensor.rangeNm / view.nmPerPx);
-        g.stroke({ width: 1, color: palette.rangeRing, alpha: sensor.enabled ? 1 : 0.4, pixelLine: true });
+        g.stroke({ ...stroke(), color: palette.rangeRing, alpha: sensor.enabled ? 1 : 0.4 });
       }
     }
 
@@ -312,12 +348,46 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     for (const label of fixLabels.values()) label.destroy();
     fixLabels = new Map();
     for (const fix of videoMap.fixes) {
-      const label = new BitmapText({ text: fix.ident, style: { fontFamily: FONT_NAME, fontSize: MAP_FONT_PX } });
+      const label = new BitmapText({ text: fix.ident, style: { fontFamily: fontName, fontSize: mapFont } });
       label.tint = palette.mapLabel;
       label.visible = false;
       mapLabels.addChild(label);
       fixLabels.set(fix.ident, label);
     }
+  }
+
+  /**
+   * Cambió el tema o un ajuste de color: se recalcula la paleta efectiva y se redibuja. Las celdas
+   * de la etiqueta toman su color en cada dibujo; el fondo, los rótulos del mapa y el texto de la
+   * medición hay que volver a teñirlos aquí.
+   */
+  function repaint(): void {
+    palette = applyPresentation(basePalette, presentation);
+    app.renderer.background.color = palette.bg;
+    for (const label of fixLabels.values()) label.tint = palette.mapLabel;
+    toolText.tint = palette.selected;
+    mapDirty = true;
+    requestDraw();
+  }
+
+  /**
+   * Cambió el tamaño del texto: se instala la fuente nueva, se rehacen los textos que usaban la
+   * anterior y recién entonces se la desinstala, para no dejar a ninguno sin sus glifos. Las
+   * etiquetas se vuelven a crear solas en el dibujo siguiente, con las medidas nuevas.
+   */
+  function rebuildFont(): void {
+    const previous = fontName;
+    labelFontPx = presentation.labelFontPx;
+    mapFont = mapFontPx(labelFontPx);
+    fontName = installFont();
+    rebuildFixLabels();
+    for (const entry of labelViews.values()) entry.container.destroy({ children: true });
+    labelViews.clear();
+    const old = toolText;
+    toolText = newToolText();
+    app.stage.addChild(toolText);
+    old.destroy();
+    BitmapFont.uninstall(previous);
   }
 
   // ── Pistas ───────────────────────────────────────────────────────────────────────────────────
@@ -365,7 +435,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       for (const cell of line) {
         let text = entry.cells[used];
         if (text === undefined) {
-          text = new BitmapText({ text: '', style: { fontFamily: FONT_NAME, fontSize: LABEL_FONT_PX } });
+          text = new BitmapText({ text: '', style: { fontFamily: fontName, fontSize: labelFontPx } });
           entry.container.addChild(text);
           entry.cells.push(text);
         }
@@ -406,9 +476,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     if (!identActive) return;
     // En PixiJS v8 cada `stroke` consume el trazado pendiente: el halo y el trazo se dibujan aparte.
     for (const { track, sx, sy } of identified) drawSymbol(g, track, sx, sy);
-    g.stroke({ width: 5, color: palette.ident, alpha: 0.35 });
+    g.stroke({ ...stroke(5), color: palette.ident, alpha: 0.35 });
     for (const { track, sx, sy } of identified) drawSymbol(g, track, sx, sy);
-    g.stroke({ width: 2, color: palette.ident });
+    g.stroke({ ...stroke(2), color: palette.ident });
   }
 
   function drawTracks(): void {
@@ -459,21 +529,21 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         if (isSelected) selectionBoxes.push(box);
         layouts.push({ trackId: track.id, sx, sy, label: box, cells: labelCellBoxes(box, lines, labelMetrics) });
       }
-      g.stroke({ width: 1, color: palette.target, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.target });
 
       for (let i = 0; i < leaders.length; i += 4) {
         g.moveTo(leaders[i] as number, leaders[i + 1] as number).lineTo(leaders[i + 2] as number, leaders[i + 3] as number);
       }
-      g.stroke({ width: 1, color: palette.label, alpha: 0.55, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.label, alpha: 0.55 });
 
       for (const b of warnBoxes) g.rect(b.x, b.y, b.w, b.h);
-      g.stroke({ width: 1, color: palette.warn, pixelLine: true });
+      g.stroke({ ...stroke(), color: palette.warn });
 
       const chosen = layouts.find((l) => l.trackId === selected);
       if (chosen !== undefined) {
         g.circle(chosen.sx, chosen.sy, SYMBOL_PX + 5);
         for (const b of selectionBoxes) g.rect(b.x, b.y, b.w, b.h);
-        g.stroke({ width: 1, color: palette.selected, pixelLine: true });
+        g.stroke({ ...stroke(), color: palette.selected });
       }
     }
     for (const [id, entry] of labelViews) {
@@ -516,7 +586,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     const sb = toScreen(view, b.x, b.y);
     g.moveTo(sa.sx, sa.sy).lineTo(sb.sx, sb.sy);
     g.circle(sa.sx, sa.sy, 3);
-    g.stroke({ width: 1, color: palette.selected, pixelLine: true });
+    g.stroke({ ...stroke(), color: palette.selected });
     toolText.text = init.formatMeasurement(m);
     toolText.visible = true;
     toolText.position.set(sb.sx + 8, sb.sy + 4);
@@ -775,6 +845,16 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       mapDirty = true;
       requestDraw();
     },
+    setPalette(next) {
+      basePalette = next;
+      repaint();
+    },
+    setPresentation(next) {
+      const resize = next.labelFontPx !== presentation.labelFontPx;
+      presentation = next;
+      if (resize) rebuildFont();
+      repaint();
+    },
     setSelected(trackId) {
       select(trackId);
     },
@@ -811,7 +891,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       canvas.removeEventListener('keydown', onKeyDown);
       canvas.removeEventListener('contextmenu', preventMenu);
       app.destroy({ removeView: true }, { children: true });
-      BitmapFont.uninstall(FONT_NAME);
+      BitmapFont.uninstall(fontName);
     },
   };
 }
