@@ -14,8 +14,14 @@ el orden, en [PLAN.md](PLAN.md).
 
 - Cada ítem tiene un identificador estable (`N-xx` para Next, `M-xx` para Maybe). Si un ítem pasa
   de Maybe a Next, recibe un identificador `N-xx` nuevo y conserva el anterior entre paréntesis.
-- Un ítem de Next se describe con contexto, alcance, criterios de aceptación y decisiones
+- Un ítem de Next se describe con estado, contexto, alcance, criterios de aceptación y decisiones
   pendientes. Un ítem de Maybe basta con el problema y el valor esperado.
+- **Estado** abre cada ítem de Next y dice si se puede empezar: «Listo» (nada lo bloquea), «Listo en
+  parte» (algunos puntos del alcance esperan un dato o una decisión, y dice cuáles) o «En
+  verificación» (el código está hecho y falta comprobarlo en pantalla o con el ATC, y dice qué).
+  Se actualiza en el mismo commit que cambia lo que dice. Los ítems de Maybe no lo llevan: no están
+  comprometidos. El cuadro completo sale con
+  `grep -n "^### \|^\*\*Estado" docs/BACKLOG.md`.
 - Al cerrar un ítem se elimina de este archivo y se cita su identificador en el mensaje del commit
   que lo completa, que es donde queda el registro.
 - Un ítem de ATCsimS se cita con prefijo: `ATCsimS N-xx`. El anexo A de PLAN.md lista los que pidió
@@ -29,6 +35,9 @@ Corresponde a la Etapa 1 de REQUISITOS.md §11: simulador radar funcional básic
 PLAN.md §3.
 
 ### N-01 · Estructura del repositorio y conexión con ATCsimS
+
+**Estado.** En verificación — los ocho puntos del alcance están hechos y CI publica en Pages; falta
+entrar con una cuenta de ATCsimS y mirar «Datos» en tema claro y oscuro.
 
 **Cubre.** §15–§16 de REQUISITOS.md; RNF-08, RNF-14, RNF-15.
 
@@ -100,6 +109,9 @@ existen).
 
 ### N-05 · Presentación radar básica
 
+**Estado.** En verificación — la pantalla está hecha y RNF-03 medido en Firefox; faltan la revisión
+de un controlador (CU-04) y la medición a mano en el portátil de 1366×768.
+
 **Cubre.** CU-01, CU-06 (visualización); EO-01 a EO-03; RNF-03, RNF-12.
 
 **Contexto.** Primera pantalla de la posición radar, que dibuja solo lo que entrega el RDP (skill
@@ -158,6 +170,9 @@ portátil de 1366×768 y que un controlador verifique el criterio de CU-04.
 
 ### N-09 · Sesiones multipuesto por eventos
 
+**Estado.** En verificación — los cinco puntos están hechos y el panel del instructor mide los
+criterios; falta la corrida de 30 minutos con tres navegadores y anotar las cifras.
+
 **Cubre.** CU-15, CU-16 (básico); §7.2, §20.3; RNF-04, RNF-05.
 
 **Contexto.** Controlador, pseudopiloto e instructor trabajan en equipos distintos con el mismo
@@ -210,6 +225,10 @@ tres navegadores y anotar esas cifras. La preparación del instructor ya importa
 ATCsimS (enlace, archivo o receta del banco).
 
 ### N-13 (M-03) · STCA y alerta de discrepancia de nivel
+
+**Estado.** Listo — comprobado el 2026-12-18 contra el código y la base: nada lo bloquea. Los
+umbrales arrancan con los provisionales declarados, y las mínimas de aproximación quedan fuera hasta
+que el ejercicio sepa decir SIVIGATS, LVP y salidas.
 
 **Cubre.** CU-12.1, CU-12.4, CU-12.5 (STCA predictivo); EO-07, EO-08, EO-12; §13 punto 4.
 
@@ -321,6 +340,9 @@ radar no usa esas mínimas.
 
 ### N-14 · Backlog en la aplicación, con sugerencias y errores del ATC
 
+**Estado.** En verificación — los siete puntos están hechos; faltan los dos criterios que dependen
+del ATC: que deje una entrada de cada tipo y que una cuenta sin rol admin no vea la pantalla.
+
 **Cubre.** Ningún caso de uso: es el canal del ATC con el proyecto, el mismo que tiene ATCsimS en
 `/backlog` (su N-09 y N-22). Sirve a las verificaciones que piden un controlador (N-05, CU-04;
 N-13, §13 punto 4).
@@ -375,6 +397,10 @@ rol admin no ve la pantalla.
 
 ### N-15 · Pantalla completa de la posición radar
 
+**Estado.** En verificación — los cinco puntos están hechos y la prueba en Firefox cubre el tercer
+criterio; falta mirarlo en 1920×1080 y en 1366×768, en Chrome y en Firefox, y decidir si la
+preferencia viene encendida de fábrica.
+
 **Cubre.** CU-01, CU-06 (visualización); RNF-06, RNF-15.
 
 **Contexto.** La posición ocupa toda la ventana bajo la cabecera de la aplicación (`FULL_SCREEN` en
@@ -417,6 +443,8 @@ entra y sale, y la casilla de la preparación guarda la elección. Los dos prime
 cuarto piden mirarlos en pantalla.
 
 ### N-16 · Nivel de entrada de las llegadas de un ejercicio de ATCsimS
+
+**Estado.** Listo — el dato está comprobado en la base y no necesita nada de ATCsimS.
 
 **Cubre.** CU-10, CU-13, CU-16; EO-11.
 
@@ -485,6 +513,11 @@ primero: N-17 parte del nivel con el que la aeronave entra.
 
 ### N-17 (M-02) · SID, STAR y aproximaciones instrumentales
 
+**Estado.** Listo en parte — los puntos 1, 2, 3, 6 y 7 se pueden hacer con los 22 procedimientos de
+la base; los puntos 4 y 5 esperan la geometría de esperas y aproximaciones (ATCsimS M-11, todavía en
+Maybe allá). Antes de escribir código hay que decidir con el ATC si la aeronave desciende sola por la
+STAR.
+
 **Cubre.** CU-10, CU-13; EO-11 de REQUISITOS.md.
 
 **Contexto.** Decisión del usuario del 17 de diciembre de 2026, a partir del comentario del ATC en
@@ -547,6 +580,9 @@ puntos 1, 2, 3, 6 y 7 no la necesitan. Conviene hacer N-16 antes.
 
 ### N-18 · Tema claro y ajustes de presentación del scope
 
+**Estado.** Listo — no necesita datos ni nada de ATCsimS; sus dos decisiones pendientes tienen
+propuesta.
+
 **Cubre.** CU-01, CU-05, CU-06; RNF-06, y el contraste mínimo de la skill `interfaz-radar`.
 
 **Contexto.** Sugerencia del ATC del 17 de diciembre de 2026 en «Sugerencias y errores»: «Mejorar
@@ -605,6 +641,8 @@ skill se actualiza en el mismo commit que implemente el ítem.
 **Depende de.** Nada.
 
 ### N-19 · Registro de ítems cerrados y su lectura en la pantalla del backlog
+
+**Estado.** Listo — nada lo bloquea.
 
 **Cubre.** Ningún caso de uso: es el canal del ATC con el proyecto, como N-14.
 

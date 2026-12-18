@@ -11,6 +11,10 @@ Es el mismo método que usa ATCsimS, para que los dos proyectos se lean igual.
 ## Reglas
 
 - Dos niveles: **Next** (comprometido) y **Maybe** (evaluado, no comprometido).
+- Cada ítem de Next abre con **Estado**, que dice si se puede empezar: «Listo», «Listo en parte»
+  (con los puntos del alcance que sí se pueden hacer) o «En verificación» (el código está hecho y
+  falta comprobarlo). Se revisa cuando cambia lo que dice, en el mismo commit. Para ver el cuadro de
+  todos: `grep -n "^### \|^\*\*Estado" docs/BACKLOG.md`.
 - Identificadores estables: `N-xx` en Next y `M-xx` en Maybe, correlativos. Nunca se reutiliza un
   identificador, aunque el ítem se haya cerrado o eliminado: antes de asignar uno nuevo, revisar el
   historial con `git log --all --oneline | grep -E "N-[0-9]+|M-[0-9]+"`.
@@ -25,6 +29,9 @@ Es el mismo método que usa ATCsimS, para que los dos proyectos se lean igual.
 
 ```markdown
 ### N-xx · Título breve en sustantivo
+
+**Estado.** Listo | Listo en parte | En verificación — qué falta, de quién depende y, si es parcial,
+qué puntos del alcance sí se pueden hacer.
 
 **Cubre.** CU-xx, EO-xx de docs/REQUISITOS.md.
 
@@ -86,6 +93,9 @@ Maybe.
    de las decisiones D-xx de `docs/REQUISITOS.md` §23, también allá).
 
 ## Cerrar un ítem
+
+Un ítem con el código completo pero con criterios sin comprobar no se cierra: su **Estado** pasa a
+«En verificación» y dice qué falta y quién lo hace (el usuario en pantalla, el ATC en la sala).
 
 1. Comprobar cada criterio de aceptación y decirle al usuario cuáles se cumplen.
 2. Eliminar el ítem de `docs/BACKLOG.md` en el mismo commit que completa el trabajo.
