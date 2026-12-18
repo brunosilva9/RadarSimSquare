@@ -398,6 +398,67 @@ advertencia dentro, no la pide sin la preferencia ni sin el gesto del usuario, e
 entra y sale, y la casilla de la preparación guarda la elección. Los dos primeros criterios y el
 cuarto piden mirarlos en pantalla.
 
+### N-16 · Nivel de entrada de las llegadas de un ejercicio de ATCsimS
+
+**Cubre.** CU-10, CU-13, CU-16; EO-11.
+
+**Contexto.** Error informado por el ATC el 17 de diciembre de 2026: un ejercicio guardado del banco
+de ATCsimS tiene una llegada a FL240 y, al comenzar la simulación, la aeronave aparece a 10000 ft y
+nivelada.
+
+Las dos cifras son datos distintos del mismo vuelo. FL240 es el **nivel de crucero**
+(`cruiseLevelFt`), el que eligió el instructor; 10000 ft es el **nivel al cruzar el primer fix de la
+STAR** que calculó ATCsimS (`legs[0].levelFt`). Al importar un escenario, el radar toma el segundo
+para las llegadas y los sobrevuelos, y el de crucero solo para las salidas (`fromScenario` en
+`apps/radar/src/world/exercise.ts`). Con ese nivel nace la aeronave, sin `targetAltFt`, o sea
+nivelada (`placeFlights`: `pressureAltFt = flight.levelFt`), y el plan se crea con
+`requestedLevelFt` y `clearedLevelFt` en el mismo valor, así que el FDP la da por autorizada ahí y
+tampoco hay discrepancia de nivel que mirar.
+
+El 10000 lo calcula `computeFlightPlan` de `core`: el primer fix del perfil queda en
+`clamp(cruiseLevelFt, bounds[0])`, y el techo de ese fix es el menor entre su `maxAltFt` publicado
+en la planilla y la «descent gate», que es el nivel más bajo de la tabla de performance cuya fila
+menciona ese fix (`arrivalProfile`, `boundsAt` y `descentGates` en `core`). Es correcto para el
+ejercicio de fichas, que pregunta a qué nivel cruza cada fix, y es lo contrario de lo que necesita
+una posición radar: el descenso lo autoriza el controlador (CU-10), así que una llegada entra al TMA
+a su nivel de crucero y baja cuando se lo instruyan. Hoy entra ya descendida y el ejercicio se queda
+sin trabajo vertical.
+
+Además queda a medias: el radar aplica la restricción del primer fix y ninguna de las siguientes,
+porque las ventanas de altitud de los procedimientos son M-02, en Maybe.
+
+**Alcance.**
+
+1. Una llegada o un sobrevuelo importado de ATCsimS entra a su nivel de crucero, el que eligió el
+   instructor; la salida sigue subiendo hasta ese mismo nivel, como hasta ahora.
+2. El plan nace autorizado a ese nivel (`requestedLevelFt` y `clearedLevelFt`), para que la
+   discrepancia de nivel del FDP mida contra lo que el controlador autorizó.
+3. Si el perfil de ATCsimS recortaba el nivel del primer fix, se declara como supuesto junto al
+   vuelo, con el fix y el valor recortado, igual que `CLIMBS_TO_REQUESTED_LEVEL` en las salidas: el
+   instructor ve que en el ejercicio de fichas ese vuelo cruzaba más bajo.
+4. La columna «Nivel» de la preparación muestra el nivel con el que la aeronave va a entrar.
+5. Pruebas con un escenario cuyo primer fix tiene techo: la aeronave entra al nivel de crucero, el
+   plan queda autorizado ahí y el supuesto aparece una sola vez.
+
+**Criterios de aceptación.**
+
+- Con el ejercicio del banco que informó el ATC, la llegada entra a FL240 y solo desciende cuando se
+  le instruye.
+- Prueba automática en verde del punto 5, determinista con la misma semilla.
+- La preparación anuncia el mismo nivel que después muestra la etiqueta.
+
+**Decisiones pendientes.**
+
+- Si además hace falta una casilla en la preparación para entrar con el perfil de ATCsimS en vez del
+  nivel de crucero. Mientras no se decida, solo el nivel de crucero.
+- El tránsito del generador no cambia con este ítem: ATCsimS le asigna como nivel de crucero la
+  restricción publicada del primer fix cuando existe (`entryLevelFl` de `core`), así que una llegada
+  generada puede entrar igual de baja. Si eso también molesta, el cambio es del generador de
+  ATCsimS y se redacta como ítem para allá.
+
+**Depende de.** Nada. M-02 (ventanas de altitud de SID y STAR) completa el cuadro, pero este ítem no
+la necesita.
+
 ---
 
 ## Maybe
