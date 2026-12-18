@@ -91,52 +91,12 @@ polígono del TMA y 36 operadores sin designador. La primera corrida de CI pasó
 build y publicación en Pages) instalando los paquetes con el token del workflow. Falta entrar con
 un usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
 
-### N-02 · Datos de vigilancia en ATCsimS
-
-**Cubre.** CU-01, CU-02, CU-03; §21 de REQUISITOS.md.
-
-**Contexto.** Los datos de navegación son de ATCsimS y se cargan en su `/admin`. El 2026-12-08
-faltaban las coordenadas de las 3 antenas (sin ellas no hay blancos), las de SCEL y sus umbrales,
-la variación magnética y 18 de los 51 fixes de los procedimientos SUR; además, TOY tiene la
-longitud igual a su latitud.
-
-**Alcance.**
-
-1. Seguir los ítems pedidos a ATCsimS, que ya están en su backlog: ATCsimS N-03 (filas de TOY y
-   EL449), N-13 (datos de vigilancia) y N-15 (designador radiotelefónico).
-2. Mientras se cargan, el radar funciona con lo que haya y lo informa en `#/datos` (N-01).
-3. Cuando ATCsimS publique una versión de `core` con los tipos de ATCsimS N-14, actualizar la
-   versión fija y retirar los tipos locales de la capa de carga.
-
-**Criterios de aceptación.**
-
-- Los 3 radares, SCEL y sus umbrales tienen coordenadas y elevación en Firestore.
-- Los fixes de las SID y STAR de la configuración SUR tienen posición en Firestore.
-
-**Depende de.** ATCsimS N-03, N-13 y N-15 (los datos). ATCsimS N-14 está cerrado.
-
-**Avance.** El punto 3 está hecho: con `core` 0.3.0 el radar lee radares, aeródromos, pistas,
-operadores, aproximaciones, bloques SSR y el documento `tma` con los tipos de ATCsimS; quedan
-locales el ID de cada sensor, el `rpn` de los radares sin migrar y `airspaces`, que ATCsimS no
-tiene. ATCsimS N-13 dejó en su `/admin` todos los campos que el radar lee, con los mismos nombres,
-y decidió que la variación magnética va en el aeródromo: el radar ya no la busca en `tma`. Un
-punto DME (D25AMB y los demás) toma su posición al guardarlo, calculada con la declinación de su
-VOR.
-
-Estado de Firestore el 2026-12-10: SCEL tiene latitud, longitud y elevación, tomadas de OurAirports
-(`positionSource: 'ourairports'`) por el importador de ATCsimS N-05, junto con otros 166
-aeródromos. Faltan las antenas de los 3 radares, los 4 umbrales, la variación magnética de SCEL,
-los 7 waypoints y los 10 puntos DME de los procedimientos SUR, con la declinación de sus VOR.
-Hay 10 de 36 operadores con designador radiotelefónico, y 7 de ellos repiten el prefijo OACI
-(AAL, ACA, AFR, AMX, ARG, AVA, BAW) en lugar del designador.
-
-Estado de Firestore el 2026-12-11: el ATC cargó en el `/admin` de ATCsimS las antenas de los 3
-radares (posición, elevación y `rpm`, ya sin `rpn`), los umbrales de las 4 pistas, 35R incluido,
-la variación magnética de SCEL (0,9°), los 7 waypoints y los 10 puntos DME de los procedimientos
-SUR; los 54 fixes de esos procedimientos tienen posición, salvo el punto de altitud 4000FT. Hay 35
-de 37 operadores con designador radiotelefónico. Los dos criterios de aceptación se cumplen en la
-base; falta verlo en «Datos» con un usuario de ATCsimS (N-01). En ATCsimS siguen abiertos N-13 por
-esa revisión y N-15 por los operadores LAP, QTR, THY, UPS y FAU, que no existen.
+Estado de la base el 2026-12-17, leído con la credencial de administrador: las 3 antenas tienen
+posición y elevación, SCEL también y con variación magnética 0,9°, las 4 pistas tienen umbral, y
+ninguno de los 376 fixes está sin coordenadas, incluido el punto de altitud 4000FT. Con eso se
+cumplieron los dos criterios de N-02, que esta entrega cierra; lo que queda de aquel ítem es esta
+revisión en pantalla y, en ATCsimS, su N-15 (los operadores LAP, QTR, THY, UPS y FAU, que no
+existen).
 
 ### N-05 · Presentación radar básica
 
@@ -174,19 +134,22 @@ esa revisión y N-15 por los operadores LAP, QTR, THY, UPS y FAU, que no existen
 - D-05: fondo con MapLibre o solo mapa de video. Adoptada en N-05 de forma provisional: solo mapa
   de video.
 
-**Depende de.** Para ver los blancos de los sensores de Santiago: coordenadas y elevación de las
-antenas (N-02). Sin ellas, los sensores no se crean y la pantalla lo dice (`sensorFromRadar`).
+**Depende de.** Nada. Las coordenadas y la elevación de las tres antenas están en la base desde el
+2026-12-11 (ATCsimS N-13, comprobado en Firestore el 2026-12-17), así que los sensores de Santiago
+se arman con datos reales; sin ellas la pantalla lo avisa y ofrece sensores de prueba
+(`sensorFromRadar`).
 
 **Avance.** Hecha la pantalla `#/individual` con los puntos 1 a 6 del alcance: `packages/scope`
 arma el cuadro, la etiqueta, la vista, la medición y los rótulos sin encimarse, y lo dibuja con
 PixiJS cargado bajo demanda; la sesión corre en un Web Worker y manda solo lo observado y lo
 autorizado. Con ella se hizo la parte de pantalla de N-06. Límites de hoy:
 
-- La base no tiene antenas: la pantalla lo avisa y ofrece sensores de prueba en el centro del plano,
-  declarados mientras se usan. El tránsito de demostración, separado 5 NM, queda como opción de
-  la preparación para revisar los símbolos; el del generador llegó con N-08.
-- El mapa dibuja los límites del TMA y las pistas cuando ATCsimS cargue el polígono y los umbrales
-  (ATCsimS N-05 y N-13).
+- Los sensores de prueba en el centro del plano, declarados mientras se usan, quedan de respaldo
+  para cuando falte una antena; con la base de hoy la posición arma los tres sensores reales y falta
+  verlo en pantalla. El tránsito de demostración, separado 5 NM, queda como opción de la preparación
+  para revisar los símbolos; el del generador llegó con N-08.
+- Las cuatro pistas tienen umbral desde el 2026-12-11 (ATCsimS N-13); el mapa dibujará los límites
+  del TMA cuando ATCsimS cargue el polígono (ATCsimS N-05).
 
 Criterios: las pruebas de la etiqueta están en verde. RNF-03 medido en Firefox sin GPU con 30
 pistas, un mapa de 300 fixes y etiquetas (`npm run test:browser -w @atcsims-radar/scope`): 6 ms de
@@ -341,6 +304,9 @@ colección nueva se declara allá (ATCsimS N-22).
 4. Textos en español e inglés; el cuerpo de los ítems queda en español y la pantalla lo avisa.
 5. `tools/backlog-comments.mjs` (solo lectura) y la skill `backlog` dicen cuándo leerlos.
 6. Pruebas de la separación, la agrupación y la pantalla, y de las reglas contra el emulador.
+7. `tools/backlog-comments.mjs` distingue lo que no se ha leído: guarda la fecha de la última
+   lectura en un archivo local no versionado, marca «NUEVO» cada entrada creada o editada después y
+   acepta `--nuevos` para ver solo esas. Sigue siendo de solo lectura: no escribe en Firestore.
 
 **Criterios de aceptación.**
 
@@ -348,10 +314,17 @@ colección nueva se declara allá (ATCsimS N-22).
   de cada tipo y un comentario en un ítem, y los ve después de recargar.
 - Una cuenta sin rol admin no ve la entrada «Backlog» ni puede leer la colección.
 - `node tools/backlog-comments.mjs` muestra lo que dejó el ATC, con el tipo de cada entrada.
+- `node tools/backlog-comments.mjs --nuevos` no repite lo ya leído y vuelve a mostrar una entrada si
+  el ATC la edita.
 
 **Avance.** El 11 de diciembre de 2026 quedaron hechos los seis puntos del alcance: pruebas
-unitarias y del emulador en verde con el `firestore.rules` local de ATCsimS. Falta publicar ese
-archivo en Consola Firebase › Firestore › Reglas y que el ATC deje las primeras entradas.
+unitarias y del emulador en verde con el `firestore.rules` local de ATCsimS.
+
+El 17 de diciembre de 2026 el ATC dejó las primeras entradas con su cuenta admin, así que ese
+archivo está publicado y la dependencia se cumplió: una sugerencia en «Sugerencias y errores» y un
+comentario en M-01, en M-02 y en N-02, los tres atendidos en la misma entrega que cierra N-02 y
+promueve M-02. Faltan dos criterios, una entrada de cada tipo (solo dejó una sugerencia) y
+comprobar que una cuenta sin rol admin no ve la pantalla, y el punto 7 del alcance.
 
 **Depende de.** ATCsimS N-22 (regla de `radarBacklogComments`, publicada en la consola).
 
@@ -424,8 +397,14 @@ una posición radar: el descenso lo autoriza el controlador (CU-10), así que un
 a su nivel de crucero y baja cuando se lo instruyan. Hoy entra ya descendida y el ejercicio se queda
 sin trabajo vertical.
 
-Además queda a medias: el radar aplica la restricción del primer fix y ninguna de las siguientes,
-porque las ventanas de altitud de los procedimientos son M-02, en Maybe.
+Comprobado en Firestore el 2026-12-17: la llegada del ejercicio entra por EROLO o por VTN. Las tres
+STAR de EROLO publican 24000 o 25000 de techo sobre ese fix, pero la fila de 10000 ft de la tabla de
+performance lo nombra, así que la «descent gate» manda y el primer fix queda en 10000; por VTN pasa
+lo mismo con la fila de 9500 ft. Por UMKAL no ocurre: su ventana es 24000/24000 y su gate es FL240,
+así que esa llegada sí nace a FL240.
+
+Además queda a medias: el radar aplica la restricción del primer fix y ninguna de las siguientes.
+Las ventanas de altitud de los procedimientos las vuela N-17 (M-02).
 
 **Alcance.**
 
@@ -456,23 +435,135 @@ porque las ventanas de altitud de los procedimientos son M-02, en Maybe.
   generada puede entrar igual de baja. Si eso también molesta, el cambio es del generador de
   ATCsimS y se redacta como ítem para allá.
 
-**Depende de.** Nada. M-02 (ventanas de altitud de SID y STAR) completa el cuadro, pero este ítem no
-la necesita.
+**Depende de.** Nada. N-17 (M-02) completa el cuadro, pero este ítem no la necesita. Conviene hacerlo
+primero: N-17 parte del nivel con el que la aeronave entra.
+
+### N-17 (M-02) · SID, STAR y aproximaciones instrumentales
+
+**Cubre.** CU-10, CU-13; EO-11 de REQUISITOS.md.
+
+**Contexto.** Decisión del usuario del 17 de diciembre de 2026, a partir del comentario del ATC en
+M-02: «modificadas las SIDs y Stars con los niveles minimos de cruce, pasar a NEXT». Con eso llegó el
+dato que faltaba: los 22 procedimientos SUR traen ventana de altitud en sus tramos (comprobado en
+Firestore el 2026-12-17; en UMKAL7C, por ejemplo, UMKAL 24000/24000, LOSAN 18000, EL449 14000/17000,
+SAFEL 11000, UGOLA 8000, EL220 7000, PUMAR 6500 y TEGEB 5000/8000).
+
+Hoy el motor vuela solo la ruta lateral: `AircraftState.route` es una lista de fixes y
+`dynamics.ts` pasa al siguiente al cruzarlo. No hay ventanas de altitud, ni velocidades máximas, ni
+tramos que terminan en una altitud, ni esperas, ni intercepción del ILS
+(`packages/sim/src/instructions.ts`). El nivel que ATCsimS calculó para cada fix solo se usa al
+nacer la aeronave, y eso lo corrige N-16.
+
+Lo que la base ya tiene, comprobado el 2026-12-17: 145 tramos, 18 de ellos con `maxSpeedKt`; nueve
+esperas (DABIT, IVANN, KADAK, MORPA, PADOP, PEFOR, TBN, TEGEB, UGOLA) con nivel inferior, superior y
+`mclFt`, pero sin geometría —rumbo de acercamiento, sentido del viraje, tiempo o distancia del
+tramo—; nueve aproximaciones con tipo, IAF, DA/MDA y pista, sin geometría del tramo final; y un
+punto de altitud, 4000FT de la SID DONTI5B, con `type: 'ALTITUDE_POINT'` y posición calculada. Las
+pistas 17L y 17R tienen umbral, rumbo magnético e ILS, así que la intercepción del localizador se
+arma con lo que hay.
+
+**Alcance.**
+
+1. El plan lleva las restricciones de cada fix (altitud mínima y máxima, velocidad máxima) y el
+   piloto las cumple mientras vuela el procedimiento, sin que el controlador las repita. Una
+   autorización del controlador manda sobre la restricción (CU-10) y queda registrada como tal.
+2. Tramos que terminan en una altitud: el viraje ocurre al alcanzarla, no al cruzar una posición
+   (4000FT en DONTI5B).
+3. Velocidades máximas publicadas, en los tramos que las traen.
+4. Esperas publicadas: entrada, circuito y salida cuando el controlador lo instruye.
+5. Aproximación: autorización, intercepción del localizador de 17L y 17R con el umbral y el rumbo
+   magnético de la base, descenso por la senda y entrega a torre.
+6. El scope muestra el procedimiento activo de cada vuelo y sus restricciones; las capas SID y STAR
+   ya existen.
+7. Pruebas contra el motor, deterministas: un vuelo por la STAR cruza cada fix dentro de su ventana,
+   una autorización del controlador la levanta, el circuito de espera da vueltas del mismo tiempo y
+   la intercepción del ILS queda dentro de los límites.
+
+**Criterios de aceptación.**
+
+- Una llegada autorizada a volar la STAR cruza cada fix dentro de la ventana publicada, con prueba
+  automática contra el motor y la misma semilla.
+- Una autorización de nivel del controlador prevalece sobre la ventana y el vuelo la sigue.
+- La aeronave autorizada a la aproximación intercepta el localizador y desciende por la senda hasta
+  la entrega a torre.
+- El ATC verifica en pantalla que el procedimiento se vuela como en la dependencia.
+
+**Decisiones pendientes.**
+
+- Si la aeronave desciende sola por la STAR o solo cuando el controlador la autoriza. Propuesta: lo
+  segundo, que es lo real en una posición radar («descienda por la llegada»); las ventanas limitan
+  el descenso autorizado, no lo inician. Es la decisión que más cambia el ejercicio y conviene
+  tomarla con el ATC antes de escribir código.
+- Velocidades máximas: solo 18 de 145 tramos las traen. Si el ATC las quiere completas, el dato se
+  carga en el `/admin` de ATCsimS y se redacta como ítem para allá.
+
+**Depende de.** ATCsimS M-11 (geometría de esperas y aproximaciones) para los puntos 4 y 5; los
+puntos 1, 2, 3, 6 y 7 no la necesitan. Conviene hacer N-16 antes.
+
+### N-18 · Tema claro y ajustes de presentación del scope
+
+**Cubre.** CU-01, CU-05, CU-06; RNF-06, y el contraste mínimo de la skill `interfaz-radar`.
+
+**Contexto.** Sugerencia del ATC del 17 de diciembre de 2026 en «Sugerencias y errores»: «Mejorar
+contraste u opción dia/noche para el caso de que se utilice un proyector». El usuario la precisó el
+mismo día: la sala proyecta en un ambiente bien iluminado, donde el scope oscuro no se lee, así que
+hacen falta tema claro y oscuro y, sobre todo, que el ATC controle cómo se ve el radar —contraste,
+iluminación, ancho de los trazos, tamaño de las etiquetas—, con lo elegido guardado por tema y una
+vuelta a los valores de fábrica.
+
+Hoy los tokens `--scope-*` se definen una sola vez en `apps/radar/src/styles/tokens.css`, con el
+comentario «Scope: constante en ambos temas»; `ScopeView.tsx` lee la paleta con `readPalette` al
+crear el scope y no la vuelve a leer; el tamaño del texto es fijo (`LABEL_FONT_PX = 13` y
+`MAP_FONT_PX = 11` en `packages/scope/src/render/scope.ts`, con la fuente de mapa de bits armada una
+vez a ese tamaño); los trazos se dibujan con `width: 1` y `pixelLine: true`; y `ScopeOptions`
+—capas, estela, vector, etiqueta— vive en el estado de React (`RadarPosition.tsx`) sin guardarse, así
+que al recargar vuelve a `DEFAULT_SCOPE_OPTIONS`.
+
+Esto cambia una regla de la skill `interfaz-radar`: «Scope: siempre oscuro, no cambia con el tema
+del sistema». La decisión del usuario del 17 de diciembre de 2026 la reemplaza: el scope tiene tema
+oscuro, que sigue siendo el de fábrica, y tema claro para proyección, y el ATC ajusta el resto. La
+skill se actualiza en el mismo commit que implemente el ítem.
+
+**Alcance.**
+
+1. Juego completo de tokens `--scope-*` del tema claro, y el scope los relee al cambiar de tema sin
+   recrear la sesión ni perder el ejercicio en curso.
+2. Ajustes del ATC, cada uno con su rango y su valor de fábrica: iluminación del mapa de video,
+   contraste de blancos y etiquetas, ancho de los trazos y tamaño del texto de las etiquetas y de
+   los rótulos del mapa.
+3. Las etiquetas crecen con el tamaño elegido sin encimarse: la fuente de mapa de bits se rearma al
+   cambiarlo.
+4. Lo elegido se guarda en `localStorage` con el prefijo `radar.`, separado por tema, y abarca
+   también las opciones de presentación que hoy se pierden al recargar (capas, estela, vector,
+   etiqueta).
+5. «Valores de fábrica» devuelve el tema activo a los suyos y no toca el otro.
+6. Panel de ajustes en la posición, en español e inglés, con foco visible en cada control.
+7. Pruebas: el contraste de cada token del tema claro, el guardado y la restauración por tema, el
+   reset, y en Firefox el dibujo con el texto en su tamaño mayor sin rótulos encimados.
+
+**Criterios de aceptación.**
+
+- Cada token de texto del tema claro supera 4.5:1 sobre su fondo, con prueba automática, igual que
+  los del oscuro.
+- Recargar la página conserva tema y ajustes; cambiar de tema trae los del otro; el reset devuelve
+  los de fábrica sin tocar el tema inactivo.
+- Con el texto en su tamaño mayor se cumple RNF-03, medido en Firefox sin GPU.
+- El ATC confirma en el proyector de la sala que distingue blancos, estelas y etiquetas.
+
+**Decisiones pendientes.**
+
+- Si el tema del scope sigue al del chrome o se elige aparte. Propuesta: aparte, porque lo decide la
+  sala y no el sistema operativo.
+- Si los ajustes son del puesto o del ejercicio. Propuesta: del puesto, como el resto de
+  `ScopeOptions`: no viajan a la sesión ni cambian lo que calcula el motor.
+
+**Depende de.** Nada.
 
 ---
 
 ## Maybe
 
 Corresponde a las Etapas 2 y 3 de REQUISITOS.md §11.
-
-### M-01 · Handover entre sectores
-Transferencia de identificación, comunicaciones y control, con aceptación y rechazo (CU-11, EO-10).
-Requiere los polígonos de sectores en ATCsimS (ATCsimS M-14).
-
-### M-02 · SID, STAR y aproximaciones instrumentales
-FMS que vuela los procedimientos completos (ventanas de altitud, velocidades máximas, tramos que
-terminan en una altitud, puntos DME, esperas) e intercepta el ILS (CU-10, EO-11). Requiere la
-geometría de esperas y aproximaciones en ATCsimS (ATCsimS M-11).
 
 ### M-04 · MSAW y enmascaramiento por terreno
 Grilla de altitudes mínimas preprocesada desde Copernicus DEM, altitudes mínimas por área

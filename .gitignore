@@ -5,8 +5,10 @@ dist/
 .env
 
 # Credencial de administrador de Firebase para herramientas de diagnóstico. Es una clave real con
-# permisos de escritura total sobre la base compartida con ATCsimS: nunca se versiona.
+# permisos de escritura total sobre la base compartida con ATCsimS: nunca se versiona. El nombre
+# largo con que la descarga la consola también se ignora, por si alguien la deja sin renombrar.
 tools/serviceAccountKey.json
+*-firebase-adminsdk-*.json
 
 # Terreno descargado (Copernicus DEM / SRTM). Pesa cientos de MB; lo versionado es la grilla de
 # altitudes mínimas que genera tools/ a partir de él.

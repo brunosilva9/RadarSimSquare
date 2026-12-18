@@ -69,6 +69,26 @@ enlace, el archivo `.json` o, con cuenta de instructor, una receta del banco. Co
 aparece además **Backlog** (`#/backlog`): lo planificado, con los comentarios de cada ítem y la
 sección «Sugerencias y errores», donde el ATC deja recomendaciones, sugerencias y errores.
 
+### 5. Credencial de administrador (opcional)
+
+Solo para las herramientas de diagnóstico de `tools/`, como los comentarios del backlog. En
+Consola Firebase › Configuración del proyecto › **Cuentas de servicio** › Generar nueva clave
+privada, y el `.json` que descarga se guarda tal cual como `tools/serviceAccountKey.json`, sin
+abrirlo ni editarlo ni completarlo a mano. El repositorio no trae un ejemplo de ese archivo: el
+análisis de secretos de GitHub bloquea el push de cualquier JSON con esa forma, aunque sus valores
+sean de relleno. No es la config del SDK web (`VITE_FIREBASE_*`) ni la cuenta con
+la que se entra a la aplicación: es una identidad de máquina con permisos totales sobre la base
+compartida, que no pasa por `firestore.rules`. No se versiona (el `.gitignore` la cubre) y se
+revoca en esa misma pantalla.
+
+```bash
+node tools/backlog-comments.mjs            # todo: «Sugerencias y errores» y cada ítem
+node tools/backlog-comments.mjs N-13       # solo los de un ítem
+```
+
+Lee `radarBacklogComments` y no escribe nada. Lo mismo se ve sin credencial en `#/backlog` con la
+cuenta admin.
+
 ## Comandos
 
 ```bash

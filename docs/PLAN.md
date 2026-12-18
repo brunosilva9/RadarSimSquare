@@ -223,7 +223,7 @@ la corrige por QNH para mostrarla bajo el nivel de transición.
 plan o la del procedimiento), solo con fixes que tienen coordenadas. Un punto DME o un punto de
 altitud de la ruta se salta y se declara. Las ventanas de altitud, las velocidades máximas por fix,
 los tramos que terminan en una altitud, las esperas y la intercepción del ILS son de la etapa 2
-(M-02).
+(N-17, M-02).
 
 **Piloto.** Toda instrucción del controlador pasa por el piloto, que es lo que separa el nivel
 autorizado del nivel que mantiene la aeronave (CU-10):
@@ -330,7 +330,7 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   fuera de RVSM; a confirmar). Se distingue la aeronave que se quedó en otro nivel de la que se aleja
   del autorizado; la que va hacia él no avisa, y tampoco en los 30 s siguientes a la autorización.
   La tendencia sale del modo C en una ventana de 20 s. En la etapa 1 resalta la etiqueta; la alerta
-  configurable es de la etapa 2 (M-03).
+  configurable es de la etapa 2 (N-13, M-03).
 
 ### 4.8. Comunicaciones (`comms`)
 
@@ -570,7 +570,8 @@ entregarlo, y la pantalla de cierre dice si llega al mismo estado.
 - **Posiciones.** Las únicas que contiene el registro son las de partida de cada aeronave (y la de
   entrada de las que entran después), que son parte del escenario. Las de la corrida no se guardan.
 - **Resumen.** Duración, aeronaves, instrucciones, colaciones, instrucciones no cumplidas y pistas
-  perdidas. Las alertas y las transferencias se suman con M-03 y M-01.
+  perdidas. Las alertas se suman con N-13 (M-03). Las transferencias quedaron sin ítem: el ATC
+  descartó M-01 el 17 de diciembre de 2026 («no se considera necesario»).
 
 ---
 
@@ -598,8 +599,8 @@ Criterios de aceptación de REQUISITOS.md §10:
 | 6 | Ascenso y descenso | N-03 | `sim`: llega al nivel con el régimen de su tipo |
 | 7 | Correlación de planes | N-06 | `fdp` |
 | 8 | Ver y modificar etiquetas | N-05, N-07 | `apps/radar`: nivel, código e IDENT dados por radio se ven en la etiqueta; `scope`: contenido y campos de la etiqueta; manual: arrastre y formato |
-| 9 | Transferencia | M-01 | Etapa 2 |
-| 10 | Safety nets | M-03 | Etapa 2 (en la etapa 1, discrepancia de nivel) |
+| 9 | Transferencia | — | Sin ítem: el ATC descartó M-01 el 2026-12-17; CU-11 queda sin planificar |
+| 10 | Safety nets | N-13 (M-03) | Etapa 2 (en la etapa 1, discrepancia de nivel) |
 | 11 | El instructor genera y modifica escenarios | N-08, N-12, N-09 | `session`: eventos del instructor |
 | 12 | Registro y repetición | N-08 | `session`: repetir el registro da el mismo estado final que la sesión |
 
@@ -665,8 +666,8 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-3 | N-14 (cerrado) | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
 | A-4 | N-16 (cerrado) | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
-| A-6 | M-11 | Geometría de esperas y aproximaciones | M-02 |
-| A-7 | N-23 (M-12) y M-14 | Altitudes mínimas de vigilancia y áreas restringidas (N-23); sectores de control (M-14) | M-04 y M-05 (N-23); M-01 (M-14) |
+| A-6 | M-11 | Geometría de esperas y aproximaciones | N-17 (M-02), puntos 4 y 5 |
+| A-7 | N-23 (M-12) y M-14 | Altitudes mínimas de vigilancia y áreas restringidas (N-23); sectores de control (M-14) | M-04 y M-05 (N-23); M-14 quedó sin uso al descartarse M-01 |
 | A-8 | N-18 (cerrado) | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
 | A-9 | N-21 | Elegir la mínima de aproximación según haya salidas (`withDepartures` de `separation`) | N-13 (STCA) |
 | A-10 | N-22 | Regla de `radarBacklogComments` y la sección «Sugerencias y errores» (`kind`) | N-14 (backlog en la aplicación) |
