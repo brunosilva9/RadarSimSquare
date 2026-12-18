@@ -214,49 +214,80 @@ ATCsimS (enlace, archivo o receta del banco).
 **Cubre.** CU-12.1, CU-12.4, CU-12.5 (STCA predictivo); EO-07, EO-08, EO-12; §13 punto 4.
 
 **Contexto.** El radar no tiene ninguna red de seguridad: dos pistas pueden perder la separación sin
-que la pantalla lo avise. Lo único parecido es la discrepancia de nivel del FDP (N-06): marca la
-etiqueta cuando el modo C se aparta más de 300 ft del nivel autorizado
-(`packages/fdp/src/provisional.ts`), sin alerta, tiempo de activación ni registro. El parpadeo de
-alerta ya existe en `packages/scope/src/pulse.ts` (D-09). El usuario pasó el ítem a Next el
-2026-12-11.
+que la pantalla lo avise. Lo único parecido es la discrepancia de nivel del FDP (N-06, cerrado):
+`levelDiscrepancy` compara el modo C con el nivel autorizado llevado a altitud de presión con el
+QNH, tolera 300 ft (`LEVEL_TOLERANCE_FT`), calla los primeros 30 s después de la autorización
+(`CLEARANCE_GRACE_S`) y separa la aeronave que se quedó fuera del nivel (`NOT_AT_LEVEL`) de la que
+se aleja (`MOVING_AWAY`); se ve resaltada en la etiqueta y en el panel de la pista. Le falta para
+ser una alerta: valores configurables, decir si el ascenso o el descenso no autorizado va hacia
+arriba o hacia abajo, estados propios y tiempo de activación aparte del margen de la autorización.
+El usuario pasó el ítem a Next el 2026-12-11.
 
-ATCsimS tiene su propia detección de conflictos (`detectConflicts` en `core`), revisada el mismo
-día con los datos de Firestore: funciona, pero compara horas de paso fix por fix, como la planilla
-del instructor, y no sirve para el radar, que necesita posiciones y predicción. De esa revisión
-salen tres datos que el STCA debe usar:
+Lo comprobado en el código y en la base el 18 de diciembre de 2026, antes de empezar:
 
-- El ATC cargó en `separation` 12 mínimas de aproximación por pista, SIVIGATS, LVP y «con salidas»
-  (en la 17L con SIVIGATS, 5 NM sin salidas y 9 NM con salidas; 15 y 20 NM con LVP). La detección
-  de ATCsimS no mira «con salidas» y siempre mide con la de sin salidas (ATCsimS N-21).
-- Fuera de la aproximación, las mínimas de `core` siguen siendo provisionales de OACI: 5 NM de
-  separación radar en el TMA y 1000 ft verticales (`PROVISIONAL_RADAR`, `PROVISIONAL_VERTICAL_FT`,
-  P-03). Las de la dependencia son ATCsimS M-06, en Maybe.
-- Un conflicto entre dos rutas que se cruzan sin un fix común solo lo ve un cálculo geométrico como
-  el del STCA.
+- No hay nada escrito: `packages/rdp/src` no tiene `safety`. El parpadeo rojo de alerta tampoco
+  existe; `packages/scope/src/pulse.ts` es el pulso del blanco con IDENT, hecho a propósito con una
+  curva suave «para que no se confunda con el rojo parpadeante de una alerta» (D-09). El dibujo sí
+  tiene ya su bucle de animación donde colgarlo.
+- La pista trae lo que el cálculo necesita: posición filtrada, velocidad sobre el suelo en
+  componentes, modo C y los modos C de los últimos 20 s, y `trackPositionAt` ya extrapola en línea
+  recta. Falta el régimen vertical en ft/min, que `verticalTrend` calcula y descarta al devolver
+  solo la tendencia.
+- La geometría cabe en la regla del motor determinista: las distancias se miden con `Math.sqrt`,
+  como en el resto de `rdp`; `Math.hypot` y el `distanceNm` de `core` quedan fuera.
+- Las 12 mínimas que cargó el ATC son de 17L y 35R, las dos cabeceras de la pista que recibe las
+  llegadas en cada configuración (35L no tiene aproximaciones publicadas). **Seis están en minutos**
+  y no en millas: son exactamente las que no tienen SIVIGATS. Las seis en millas son las de
+  SIVIGATS: 17L, 5 NM sin salidas y 9 con salidas, 15 y 20 con LVP; 35R, 5 y 9.
+- El ejercicio del radar no sabe si hay SIVIGATS, LVP o salidas: `detectOptions` los fija en
+  `sivigats: false, lvp: false` (`apps/radar/src/world/generator.ts`) y no hay estado para ellos en
+  ninguna parte. Con eso, la fila que corresponde hoy está en minutos, y un STCA que mide distancias
+  no puede aplicarla.
+- `approachMinimum` de `core` 0.3.0 elige por pista, SIVIGATS y LVP sin mirar «con salidas», y se
+  queda con la primera fila que coincide: por el orden de los identificadores de la base, la de sin
+  salidas (ATCsimS N-21).
+- `runwayInUse` devuelve la primera pista de la configuración, que en NORTE es 35L, y las mínimas y
+  las aproximaciones son de 35R. Eso ya afecta hoy a la planilla del ejercicio, antes que al STCA.
+- El registro de la corrida guarda lo que entra al motor y no lo que sale (`run.ts`): una alerta es
+  resultado del cálculo y vuelve a producirse sola al repetir, así que no se guarda como evento. Los
+  avisos tienen su propio canal (`Notices`), que la vuelta atrás recorta.
+
+ATCsimS tiene su propia detección de conflictos (`detectConflicts` en `core`), revisada el
+2026-12-11 con los datos de Firestore: funciona, pero compara horas de paso fix por fix, como la
+planilla del instructor, y no sirve para el radar, que necesita posiciones y predicción. Fuera de la
+aproximación, las mínimas de `core` siguen siendo provisionales de OACI: 5 NM de separación radar en
+el TMA y 1000 ft verticales (`PROVISIONAL_RADAR`, `PROVISIONAL_VERTICAL_FT`, P-03); las de la
+dependencia son ATCsimS M-06, en Maybe. Y un conflicto entre dos rutas que se cruzan sin un fix
+común solo lo ve un cálculo geométrico como el del STCA.
 
 **Alcance.**
 
 1. `rdp/safety`: STCA sobre las pistas del sistema, nunca sobre la posición verdadera (§12-A),
    con dos condiciones: pérdida actual (distancia horizontal y vertical bajo los umbrales) y
    pérdida prevista dentro del tiempo de anticipación, por extrapolación lineal de la velocidad y
-   el régimen vertical de cada pista.
-2. Umbrales por zona: dentro del TMA, la separación radar; en la aproximación, la mínima de
-   `separation` que corresponda a la pista, SIVIGATS, LVP y «con salidas» del ejercicio; vertical,
-   1000 ft. Cada alerta dice con qué mínima se midió y si es provisional.
+   el régimen vertical de cada pista. Reutiliza `trackPositionAt` y necesita el régimen vertical en
+   ft/min, que `rdp` pasa a exponer.
+2. Umbrales por zona: dentro del TMA, la separación radar; vertical, 1000 ft. La mínima de
+   aproximación de `separation` se usa solo cuando el ejercicio puede decir SIVIGATS, LVP y salidas
+   y la fila que corresponde está en millas; mientras tanto, y siempre que esté en minutos o falte
+   la pista, se mide con la separación radar. Cada alerta dice con qué mínima se midió, si es
+   provisional y, cuando corresponda, por qué no se usó la de aproximación.
 3. Estados de la alerta: prevista, activa y resuelta, con histéresis para que no parpadee en el
-   límite. Las pistas involucradas parpadean en rojo y una línea las une; lista de alertas activas
-   y resueltas; sonido opcional.
+   límite. Las pistas involucradas parpadean en rojo —parpadeo nuevo, distinto del pulso de IDENT— y
+   una línea las une; lista de alertas activas y resueltas; sonido opcional.
 4. Alerta de discrepancia de nivel (CU-12.4): la discrepancia del FDP pasa a ser una alerta con
-   tolerancia y tiempo de activación configurables, que distingue ascenso y descenso no
-   autorizados.
+   tolerancia y tiempo de activación configurables, que distingue el ascenso del descenso no
+   autorizado.
 5. Parámetros del instructor por ejercicio: activar cada alerta, anticipación, umbrales y
-   tolerancias, y pares excluidos (por ejemplo, en formación). Viajan con el ejercicio y con la
-   sesión multipuesto.
-6. Cada alerta y su resolución quedan como evento en el registro (`radarRuns`, CU-17), y la
-   repetición las reproduce.
+   tolerancias, y pares excluidos (por ejemplo, en formación). Son entrada del motor, así que viajan
+   en `SessionSetup`, con el ejercicio, con el registro y con la sesión multipuesto.
+6. Cada alerta y su resolución salen por el canal de avisos de la sesión, no por el registro: al
+   repetir se regeneran en los mismos pasos. El puesto de instructor las lista para el debriefing
+   (CU-17).
 7. Pruebas contra el motor: dos pistas convergentes alertan a la hora prevista; con 1000 ft de
    diferencia no alertan; la alerta se resuelve al separarlas; la discrepancia de nivel respeta
-   tolerancia y tiempo de activación.
+   tolerancia y tiempo de activación; una mínima en minutos no se usa como distancia y la alerta lo
+   declara.
 
 **Criterios de aceptación.**
 
@@ -264,20 +295,29 @@ salen tres datos que el STCA debe usar:
 - En EO-12, el STCA avisa antes de la pérdida de separación según la anticipación configurada, y la
   alerta pasa a resuelta cuando el controlador separa las aeronaves.
 - En EO-08, un ascenso o descenso no autorizado dispara la alerta de nivel después del tiempo de
-  activación.
+  activación, y la alerta dice en qué sentido.
+- Ninguna alerta se guarda en `radarRuns`: repetir la corrida las vuelve a producir en los mismos
+  pasos.
 - Un controlador verifica que las alertas responden a la evolución real de las aeronaves (§13
   punto 4) y que los parámetros por defecto no generan alertas innecesarias.
 
 **Decisiones pendientes.**
 
-- Valores por defecto de anticipación, umbrales y tolerancias, a validar con el ATC; mientras
-  tanto, los provisionales de `core` y del FDP, declarados en pantalla.
-- Si el STCA usa la mínima de aproximación en la final o solo la separación radar del TMA.
+- Valores por defecto de anticipación, umbrales y tolerancias, a validar con el ATC; mientras tanto,
+  los provisionales de `core` y del FDP, declarados en pantalla.
+- Si el ejercicio gana los tres interruptores que faltan —SIVIGATS, LVP y salidas— para poder usar
+  las mínimas de aproximación en la final, y si eso entra aquí o es un ítem propio. Propuesta: ítem
+  propio, porque también arregla la planilla del ejercicio y el generador, que hoy miden con los tres
+  en `false`; el STCA arranca con la separación radar y lo declara.
+- Qué pista está en uso en la configuración NORTE: `runwayInUse` dice 35L y los datos del ATC
+  —mínimas y aproximaciones— son de 35R. Propuesta: preguntárselo al ATC y, mientras conteste, usar
+  la que tiene datos.
 - Sonido de las alertas: siempre, opcional por puesto u opcional por ejercicio.
 
-**Depende de.** N-05 (presentación) y N-06, cerrado (FDP). ATCsimS N-21, para que `core` elija la
-mínima de aproximación según haya salidas; mientras no esté, el radar hace esa elección por su
-cuenta y lo declara.
+**Depende de.** Nada que lo bloquee: N-06 está cerrado y N-05 está implementado (lo que le queda son
+verificaciones con el ATC, que no condicionan este cálculo). ATCsimS N-21 —que `core` elija la
+mínima según haya salidas— hace falta recién cuando el ejercicio sepa decirlo; hasta entonces el
+radar no usa esas mínimas.
 
 ### N-14 · Backlog en la aplicación, con sugerencias y errores del ATC
 
@@ -561,6 +601,60 @@ skill se actualiza en el mismo commit que implemente el ítem.
   sala y no el sistema operativo.
 - Si los ajustes son del puesto o del ejercicio. Propuesta: del puesto, como el resto de
   `ScopeOptions`: no viajan a la sesión ni cambian lo que calcula el motor.
+
+**Depende de.** Nada.
+
+### N-19 · Registro de ítems cerrados y su lectura en la pantalla del backlog
+
+**Cubre.** Ningún caso de uso: es el canal del ATC con el proyecto, como N-14.
+
+**Contexto.** Al cerrar un ítem se borra de este archivo y su registro queda solo en el mensaje del
+commit que lo completó («Cómo se usa»). Quien no lee el historial de git —el ATC, que valida el
+simulador y no hace commits— no tiene cómo saber qué se hizo ya: en `#/backlog`, un ítem cerrado
+aparece solo si dejó un comentario en él, y entonces sale sin título y sin cuerpo, como «Ítem
+cerrado». El 18 de diciembre de 2026 el usuario pidió poder ver los cerrados, plegados para que no
+estorben la lista de lo pendiente. Hasta hoy se completaron N-02, N-03, N-04, N-06, N-07, N-08,
+N-10, N-11 y N-12, se descartó M-01 y pasaron a Next M-02 (como N-17) y M-03 (como N-13): tres
+desenlaces que el registro tiene que distinguir, porque un ítem promovido no está cerrado, es el
+mismo trabajo con otro número.
+
+**Alcance.**
+
+1. `docs/BACKLOG-CERRADO.md`: al cerrar un ítem, su cuerpo se mueve ahí tal como quedó, con la
+   fecha de cierre, el commit y el desenlace, completado o descartado. Este archivo sigue teniendo
+   solo lo pendiente. Un ítem promovido no va al registro: su número anterior ya está en el título
+   del nuevo.
+2. Los diez ítems cerrados antes de este, recuperados del historial, para que el registro empiece
+   completo y no desde la mitad.
+3. La pantalla separa los dos archivos y muestra «Cerrados» plegado, con la cuenta de ítems y un
+   control para abrirlo. Abierto, cada ítem lleva su título, su desenlace y su fecha, y su cuerpo se
+   lee como el de cualquier otro.
+4. Un comentario en un ítem promovido se lee bajo su número nuevo y no como cerrado, por el
+   identificador anterior del título, como ya hace `tools/backlog-comments.mjs`.
+5. Esa herramienta nombra el ítem cerrado al que pertenece un comentario, en lugar de decir solo
+   «(cerrado)».
+6. La regla de cierre cambia donde está escrita: «Cómo se usa» de este archivo, AGENTS.md y la
+   skill `backlog`.
+7. Pruebas: la separación del registro de cerrados, el grupo plegado y abierto, y el comentario de
+   un ítem promovido bajo su número nuevo.
+
+**Criterios de aceptación.**
+
+- Cerrar un ítem lo mueve al registro en el mismo commit que lo completa, y este archivo queda solo
+  con Next y Maybe.
+- Al entrar a `#/backlog` no se ve ningún ítem cerrado hasta abrir el grupo; abierto, están los del
+  registro —hoy, nueve completados y M-01 descartado—, cada uno con su título, su fecha y su cuerpo.
+- El comentario que el ATC dejó en M-02 se lee en N-17 y no en «Cerrados».
+- Las pruebas del punto 7, en verde.
+
+**Decisiones pendientes.**
+
+- Archivo aparte o sección «Cerrados» al final de este archivo. Propuesta: archivo aparte, para que
+  lo pendiente se lea de un vistazo y el archivo de trabajo no crezca sin fin.
+- Cuerpo completo o resumen de cierre. Propuesta: el cuerpo completo tal como quedó, que ya está
+  escrito y explica por qué se hizo así; un resumen obliga a redactarlo dos veces.
+- Si la pantalla recuerda que el grupo se dejó abierto. Propuesta: no, vuelve plegado en cada
+  visita, porque a esta pantalla se entra a ver lo pendiente.
 
 **Depende de.** Nada.
 
