@@ -20,7 +20,7 @@ const withoutPlan = spec({ id: 'VFR4', position: { x: 30, y: -30 }, squawk: '700
 function run(events: Parameters<typeof runFor>[2] = []) {
   const h = harness(sensors, [combined, primaryOnly, secondaryOnly, withoutPlan], [planFor(combined), planFor(primaryOnly), planFor(secondaryOnly)]);
   runFor(h, 20, events);
-  const frame = buildFrame({ rdp: h.config, fdp: h.fdpConfig }, { rdp: h.rdp, fdp: h.fdp }, h.sim.step);
+  const frame = buildFrame({ rdp: h.config, fdp: h.fdpConfig, safety: h.safetyParams }, { rdp: h.rdp, fdp: h.fdp, safety: h.safety }, h.sim.step);
   return { h, frame };
 }
 

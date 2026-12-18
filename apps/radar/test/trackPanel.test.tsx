@@ -6,6 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DEFAULT_SAFETY } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
 
 import { TrackPanel } from '../src/components/TrackPanel.js';
@@ -95,6 +96,8 @@ const frame: ScopeFrame = {
   sensors: [],
   tracksWithoutPlan: [2],
   plansWithoutTrack: ['F2'],
+  alerts: [],
+  safety: DEFAULT_SAFETY,
 };
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

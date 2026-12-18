@@ -55,6 +55,21 @@ Fundamento en `docs/REQUISITOS.md` §20.
 - Los plots se generan por barrido según el período del sensor, no en cada paso.
 - El tracker (filtro α-β) trabaja solo con plots: nunca lee la posición real.
 
+## Redes de seguridad
+
+- El STCA y la alerta de nivel (`rdp/safety.ts`) trabajan sobre las pistas del sistema, nunca sobre
+  la posición real. El nivel autorizado no se lee del FDP: la sesión se lo pasa como entrada
+  (`clearedLevels`), como el FDP alimenta a las redes de un sistema real.
+- La geometría es cuadrática, con `Math.sqrt` y nada más: ninguna trascendente de `Math`.
+- Se miran una vez por segundo (`SAFETY_PERIOD_STEPS`), no en cada paso: las pistas solo cambian
+  cuando pasa una antena, y comparar todos los pares cuatro veces por segundo no adelanta ninguna
+  alerta (RNF-02). El paso es absoluto, así que todos los puestos miran en los mismos.
+- Las alertas son estado del motor: viajan en el *snapshot* y entran en el resumen. **No** se
+  guardan como eventos del registro: al repetir la corrida se vuelven a producir en los mismos
+  pasos. Cada encendido y cada resolución sale por el canal de avisos de la sesión.
+- Sus parámetros (anticipación, umbrales, tolerancias) son entrada del motor y viajan en
+  `SessionSetup`: cambiarlos cambia el estado, así que un registro los lleva consigo.
+
 ## Pruebas obligatorias
 
 Todo cambio en `sim` o `rdp` mantiene en verde estas pruebas (créalas si aún no existen):

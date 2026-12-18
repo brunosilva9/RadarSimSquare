@@ -7,7 +7,7 @@ import { userEvent } from 'vitest/browser';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { RunLog } from '@atcsims-radar/session';
+import { ENGINE_VERSION, type RunLog } from '@atcsims-radar/session';
 
 import { RunClosing, type RunClosingProps } from '../src/components/RunClosing.js';
 import { i18n } from '../src/i18n/index.js';
@@ -30,11 +30,11 @@ const text = () => host?.textContent ?? '';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 function closedRun(matches: boolean): ClosedRun {
-  const log = { engineVersion: 'ref-7a756c29', setup: {}, events: [], finalStep: 7740, finalHash: 'abcd1234' } as unknown as RunLog;
+  const log = { engineVersion: ENGINE_VERSION, setup: {}, events: [], finalStep: 7740, finalHash: 'abcd1234' } as unknown as RunLog;
   return {
     definition: demoDefinition({ aircraft: [], plans: [] }, 12),
     log,
-    summary: { durationS: 1935, aircraft: 12, instructions: 34, readbacks: 33, unable: 1, tracksDropped: 0 },
+    summary: { durationS: 1935, aircraft: 12, instructions: 34, readbacks: 33, unable: 1, tracksDropped: 0, stcaAlerts: 2, levelAlerts: 1 },
     replay: { matches, hash: matches ? 'abcd1234' : 'ffff0000' },
     language: 'es',
   };

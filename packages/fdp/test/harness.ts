@@ -1,11 +1,23 @@
 /**
- * Banco de pruebas del FDP: el de `rdp` más un estado de planes, paso a paso.
+ * Banco de pruebas del FDP: el de `rdp` más un estado de planes y las redes de seguridad, paso a
+ * paso, en el mismo orden que la sesión.
  */
 
-import { stepRdp, type RdpEvent } from '@atcsims-radar/rdp';
+import {
+  createSafetyState,
+  DEFAULT_SAFETY,
+  stepRdp,
+  stepSafety,
+  type RdpEvent,
+  type SafetyEvent,
+  type SafetyNotice,
+  type SafetyParams,
+  type SafetyState,
+} from '@atcsims-radar/rdp';
 import { stepSim, stepsFor, type AircraftSpec, type InstructionEvent, type SimEvent, type SimState } from '@atcsims-radar/sim';
 import { harness as rdpHarness, type Harness as RdpHarness } from '../../rdp/test/harness.js';
 import {
+  clearedLevels,
   createFdpState,
   stepFdp,
   type FdpConfig,
@@ -47,15 +59,23 @@ export interface Harness extends RdpHarness {
   readonly fdpConfig: FdpConfig;
   readonly fdp: FdpState;
   readonly fdpNotices: FdpNotice[];
+  readonly safetyParams: SafetyParams;
+  readonly safety: SafetyState;
+  readonly safetyNotices: SafetyNotice[];
 }
 
-export function harness(sensors: readonly SensorConfig[], aircraft: readonly AircraftSpec[], plans: readonly PlanInput[]): Harness {
+export function harness(
+  sensors: readonly SensorConfig[],
+  aircraft: readonly AircraftSpec[],
+  plans: readonly PlanInput[],
+  safetyParams: SafetyParams = DEFAULT_SAFETY,
+): Harness {
   const h = rdpHarness(sensors, aircraft);
   const fdpConfig: FdpConfig = { qnhHpa: h.base.qnhHpa, ssrBlocks: SSR_BLOCKS };
-  return { ...h, fdpConfig, fdp: createFdpState(fdpConfig, plans), fdpNotices: [] };
+  return { ...h, fdpConfig, fdp: createFdpState(fdpConfig, plans), fdpNotices: [], safetyParams, safety: createSafetyState(), safetyNotices: [] };
 }
 
-export type AnyEvent = SimEvent | RdpEvent | FdpEvent;
+export type AnyEvent = SimEvent | RdpEvent | FdpEvent | SafetyEvent;
 
 export function runFor(h: Harness, seconds: number, events: readonly AnyEvent[] = []): void {
   const end = h.sim.step + stepsFor(seconds);
@@ -64,10 +84,24 @@ export function runFor(h: Harness, seconds: number, events: readonly AnyEvent[] 
     const now = events.filter((e) => e.step === step);
     const sim = now.filter((e): e is SimEvent => e.kind === 'INSTRUCTION' || e.kind === 'PILOT_SQUAWK');
     const rdp = now.filter((e): e is RdpEvent => e.kind === 'SENSOR' || e.kind === 'ASSOCIATE' || e.kind === 'DISSOCIATE');
-    const fdp = now.filter((e): e is FdpEvent | InstructionEvent => !rdp.includes(e as RdpEvent) && e.kind !== 'PILOT_SQUAWK');
+    const safety = now.filter((e): e is SafetyEvent => e.kind === 'SAFETY_EXCLUDE');
+    const fdp = now.filter(
+      (e): e is FdpEvent | InstructionEvent => !rdp.includes(e as RdpEvent) && !safety.includes(e as SafetyEvent) && e.kind !== 'PILOT_SQUAWK',
+    );
     stepSim(h.base, h.sim, sim);
     h.plots.push(...stepRdp(h.config, h.rdp, h.sim, step, rdp, h.notices));
     stepFdp(h.fdpConfig, h.fdp, h.rdp, step, fdp, h.fdpNotices);
+    stepSafety(
+      h.safetyParams,
+      h.safety,
+      {
+        tracks: h.rdp.tracks.filter((t) => t.status !== 'TENTATIVE'),
+        cleared: clearedLevels(h.fdpConfig, h.fdp, h.rdp, step, h.safetyParams.level.toleranceFt),
+      },
+      step,
+      safety,
+      h.safetyNotices,
+    );
   }
 }
 

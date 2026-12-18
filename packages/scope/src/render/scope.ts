@@ -35,7 +35,7 @@ import { measure, type Measurement } from '../measure.js';
 import { DEFAULT_SCOPE_OPTIONS, type ScopeOptions } from '../options.js';
 import type { ScopePalette } from '../palette.js';
 import { applyPresentation, DEFAULT_SCOPE_PRESENTATION, mapFontPx, type ScopePresentation } from '../presentation.js';
-import { identPulse } from '../pulse.js';
+import { alertBlink, identPulse } from '../pulse.js';
 import { EMPTY_VIDEO_MAP, type VideoMap } from '../videomap.js';
 import {
   createViewport,
@@ -215,10 +215,12 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   const trackGraphics = new Graphics();
   /** Símbolos de las pistas con IDENT, en rojo sobre el suyo: su opacidad es el pulso. */
   const identGraphics = new Graphics();
+  /** Marcas de las alertas de las redes de seguridad: su opacidad es el parpadeo (N-13). */
+  const alertGraphics = new Graphics();
   const labelLayer = new Container();
   const toolGraphics = new Graphics();
   let toolText = newToolText();
-  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, labelLayer, toolGraphics, toolText);
+  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, alertGraphics, labelLayer, toolGraphics, toolText);
 
   function newToolText(): BitmapText {
     const text = new BitmapText({ text: '', style: { fontFamily: fontName, fontSize: labelFontPx } });
@@ -246,6 +248,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   let scheduled = 0;
   let pulseScheduled = 0;
   let identActive = false;
+  let alertActive = false;
   let destroyed = false;
   let stats: DrawStats = { draws: 0, lastMs: 0, maxMs: 0, lastPhasesMs: { map: 0, tracks: 0, render: 0 }, pulses: 0 };
 
@@ -553,6 +556,41 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     }
   }
 
+  /**
+   * Las alertas en la capa que parpadea: una línea entre las dos pistas del STCA y un recuadro en
+   * el blanco y en la etiqueta de cada pista alertada. Las resueltas ya no se marcan: quedan en la
+   * lista del panel. Se dibuja después de las pistas, que son las que dejan las etiquetas ubicadas.
+   */
+  function drawAlerts(): void {
+    const g = alertGraphics;
+    g.clear();
+    alertActive = false;
+    const live = frame === null ? [] : frame.alerts.filter((alert) => alert.state !== 'RESOLVED');
+    if (live.length === 0) return;
+    const marked = new Set<number>();
+    for (const alert of live) {
+      if (alert.kind !== 'STCA') {
+        marked.add(alert.trackId);
+        continue;
+      }
+      const [one, other] = alert.trackIds;
+      marked.add(one);
+      marked.add(other);
+      const from = layouts.find((l) => l.trackId === one);
+      const to = layouts.find((l) => l.trackId === other);
+      if (from !== undefined && to !== undefined) g.moveTo(from.sx, from.sy).lineTo(to.sx, to.sy);
+    }
+    // En PixiJS v8 cada `stroke` consume el trazado pendiente: la línea del par va aparte.
+    g.stroke({ ...stroke(2), color: palette.alert });
+    for (const layout of layouts) {
+      if (!marked.has(layout.trackId)) continue;
+      g.circle(layout.sx, layout.sy, SYMBOL_PX + 3);
+      g.rect(layout.label.x, layout.label.y, layout.label.w, layout.label.h);
+    }
+    g.stroke({ ...stroke(2), color: palette.alert });
+    alertActive = true;
+  }
+
   // ── Medición ─────────────────────────────────────────────────────────────────────────────────
 
   function anchorPoint(anchor: Anchor): ScopePoint {
@@ -604,9 +642,11 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     }
     const mapEnd = performance.now();
     drawTracks();
+    drawAlerts();
     drawTool();
     const tracksEnd = performance.now();
     identGraphics.alpha = identIntensity(tracksEnd);
+    alertGraphics.alpha = alertIntensity(tracksEnd);
     app.render();
     const end = performance.now();
     schedulePulse();
@@ -628,26 +668,35 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     return reducedMotion ? 1 : identPulse(timeMs);
   }
 
+  /** Con «reducir movimiento», la alerta se ve en rojo fijo en lugar de parpadear. */
+  function alertIntensity(timeMs: number): number {
+    return reducedMotion ? 1 : alertBlink(timeMs);
+  }
+
   /**
    * Un paso del pulso: solo cambia la opacidad de la capa de IDENT y compone. Si en este cuadro ya
    * viene un dibujo completo, lo deja a él, que vuelve a programar el pulso al terminar.
    */
   function pulseTick(now: number): void {
     pulseScheduled = 0;
-    if (destroyed || !identActive || scheduled !== 0) return;
+    if (destroyed || (!identActive && !alertActive) || scheduled !== 0) return;
     identGraphics.alpha = identIntensity(now);
+    alertGraphics.alpha = alertIntensity(now);
     app.render();
     stats = { ...stats, pulses: stats.pulses + 1 };
     pulseScheduled = requestAnimationFrame(pulseTick);
   }
 
-  /** Después de un dibujo completo: el pulso sigue en el cuadro siguiente si alguna pista tiene IDENT. */
+  /**
+   * Después de un dibujo completo: el pulso sigue en el cuadro siguiente si alguna pista tiene
+   * IDENT o alguna alerta está encendida.
+   */
   function schedulePulse(): void {
     if (pulseScheduled !== 0) {
       cancelAnimationFrame(pulseScheduled);
       pulseScheduled = 0;
     }
-    if (identActive && !reducedMotion && !destroyed) pulseScheduled = requestAnimationFrame(pulseTick);
+    if ((identActive || alertActive) && !reducedMotion && !destroyed) pulseScheduled = requestAnimationFrame(pulseTick);
   }
 
   function setView(next: Viewport): void {

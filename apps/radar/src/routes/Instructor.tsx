@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import type { SafetyParams } from '@atcsims-radar/rdp';
 import { ENGINE_VERSION } from '@atcsims-radar/session';
 import type { PilotMode } from '@atcsims-radar/sim';
 
@@ -35,6 +36,7 @@ import { useRecipeBank } from '../state/bank.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { saveRun } from '../state/runs.js';
 import { buildWorld, type RadarWorld } from '../world/build.js';
+import { exerciseSafety, runwayOf, withHorizontalNm } from '../world/safety.js';
 import { exerciseClock, type ExerciseDefinition } from '../world/definition.js';
 import { TEST_MSSR_RANGE_NM, TEST_PSR_RANGE_NM, TEST_SENSOR_ELEVATION_FT, TEST_SENSOR_RPM } from '../world/testSensors.js';
 import styles from '../components/RadarPosition.module.css';
@@ -133,17 +135,53 @@ interface OpenSessionProps {
   readonly onOpened: (sessionId: string) => void;
 }
 
-/** Último paso antes de abrir: quién pilota. Sin sensores en la base, se dice que van los de prueba. */
+/** Los valores que el instructor puede elegir para cada parámetro. */
+const LOOKAHEAD_S = [60, 90, 120, 180, 240, 300];
+const HORIZONTAL_NM = [3, 4, 5, 6, 8, 10];
+const VERTICAL_FT = [500, 1000, 1500, 2000];
+const TOLERANCE_FT = [100, 200, 300, 400, 500];
+const ACTIVATION_S = [0, 10, 20, 30, 60];
+
+interface NumberChoiceProps {
+  readonly label: string;
+  readonly value: number;
+  readonly choices: readonly number[];
+  readonly format: (value: number) => string;
+  readonly disabled: boolean;
+  readonly onChange: (value: number) => void;
+}
+
+function NumberChoice({ label, value, choices, format, disabled, onChange }: NumberChoiceProps) {
+  return (
+    <label className={own.number}>
+      <span>{label}</span>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+        {/* El valor de fábrica puede no estar en la lista: se agrega para no perderlo al mostrarlo. */}
+        {(choices.includes(value) ? choices : [...choices, value].sort((a, b) => a - b)).map((choice) => (
+          <option key={choice} value={choice}>
+            {format(choice)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * Último paso antes de abrir: quién pilota y con qué avisan las redes de seguridad (N-13 punto 5).
+ * Sin sensores en la base, se dice que van los de prueba.
+ */
 function OpenSession({ world, definition, uid, onBack, onOpened }: OpenSessionProps) {
   const { t } = useTranslation();
   const [pilotMode, setPilotMode] = useState<PilotMode>('PSEUDOPILOT');
+  const [safety, setSafety] = useState<SafetyParams>(() => exerciseSafety(world.separation, runwayOf(definition)));
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<StationProblem | null>(null);
 
   const open = () => {
     setOpening(true);
     setProblem(null);
-    const setup = sessionSetup(world, definition, pilotMode);
+    const setup = sessionSetup(world, definition, pilotMode, safety);
     createRadarSession(db, uid, worldPayload(setup, definition), openingClock(Date.now()), ENGINE_VERSION, Date.now()).then(onOpened, (err: unknown) => {
       setOpening(false);
       setProblem(stationProblemOf(err));
@@ -167,6 +205,74 @@ function OpenSession({ world, definition, uid, onBack, onOpened }: OpenSessionPr
           </label>
         ))}
       </fieldset>
+      <fieldset className={own.safety}>
+        <legend>{t('instructor.safety')}</legend>
+        <p className={own.hint}>{t('instructor.safetyHint')}</p>
+
+        <label className={own.toggle}>
+          <input
+            type="checkbox"
+            checked={safety.stca.enabled}
+            onChange={(e) => setSafety({ ...safety, stca: { ...safety.stca, enabled: e.target.checked } })}
+          />
+          <span>{t('instructor.stcaOn')}</span>
+        </label>
+        <div className={own.numbers}>
+          <NumberChoice
+            label={t('instructor.lookahead')}
+            value={safety.stca.lookaheadS}
+            choices={LOOKAHEAD_S}
+            format={(v) => t('instructor.seconds', { value: v })}
+            disabled={!safety.stca.enabled}
+            onChange={(lookaheadS) => setSafety({ ...safety, stca: { ...safety.stca, lookaheadS } })}
+          />
+          <NumberChoice
+            label={t('instructor.horizontal')}
+            value={safety.stca.horizontalNm}
+            choices={HORIZONTAL_NM}
+            format={(v) => t('instructor.nm', { value: v })}
+            disabled={!safety.stca.enabled}
+            onChange={(nm) => setSafety(withHorizontalNm(safety, nm))}
+          />
+          <NumberChoice
+            label={t('instructor.vertical')}
+            value={safety.stca.verticalFt}
+            choices={VERTICAL_FT}
+            format={(v) => t('instructor.feet', { value: v })}
+            disabled={!safety.stca.enabled}
+            onChange={(verticalFt) => setSafety({ ...safety, stca: { ...safety.stca, verticalFt } })}
+          />
+        </div>
+        <p className={own.hint}>{t(`instructor.minimumFrom.${safety.stca.source}`)}</p>
+
+        <label className={own.toggle}>
+          <input
+            type="checkbox"
+            checked={safety.level.enabled}
+            onChange={(e) => setSafety({ ...safety, level: { ...safety.level, enabled: e.target.checked } })}
+          />
+          <span>{t('instructor.levelOn')}</span>
+        </label>
+        <div className={own.numbers}>
+          <NumberChoice
+            label={t('instructor.tolerance')}
+            value={safety.level.toleranceFt}
+            choices={TOLERANCE_FT}
+            format={(v) => t('instructor.feet', { value: v })}
+            disabled={!safety.level.enabled}
+            onChange={(toleranceFt) => setSafety({ ...safety, level: { ...safety.level, toleranceFt } })}
+          />
+          <NumberChoice
+            label={t('instructor.activation')}
+            value={safety.level.activationS}
+            choices={ACTIVATION_S}
+            format={(v) => t('instructor.seconds', { value: v })}
+            disabled={!safety.level.enabled}
+            onChange={(activationS) => setSafety({ ...safety, level: { ...safety.level, activationS } })}
+          />
+        </div>
+      </fieldset>
+
       {world.sensors.length === 0 ? (
         <p className={own.notice}>
           {t('instructor.testSensors', { psr: TEST_PSR_RANGE_NM, mssr: TEST_MSSR_RANGE_NM, rpm: TEST_SENSOR_RPM, elevation: TEST_SENSOR_ELEVATION_FT })}

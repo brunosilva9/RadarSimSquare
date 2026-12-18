@@ -3,19 +3,22 @@
  * para probarlo en Node; la escritura está en `firestore.ts`.
  */
 
+import type { SafetyParams } from '@atcsims-radar/rdp';
 import { startClock, type SessionClock, type SessionSetup } from '@atcsims-radar/session';
 import type { PilotMode } from '@atcsims-radar/sim';
 
 import type { RadarWorld } from '../world/build.js';
 import type { ExerciseDefinition } from '../world/definition.js';
+import { exerciseSafety, runwayOf } from '../world/safety.js';
 import { testSensors } from '../world/testSensors.js';
 import type { StationRole } from './documents.js';
 
 /**
  * El setup de la sesión: los sensores de la base o, si no tiene, los de prueba (la pantalla lo
- * dice antes de abrir); y quién pilota.
+ * dice antes de abrir); quién pilota; y las redes de seguridad, con los parámetros del instructor o
+ * los del ejercicio (N-13).
  */
-export function sessionSetup(world: RadarWorld, definition: ExerciseDefinition, pilotMode: PilotMode): SessionSetup {
+export function sessionSetup(world: RadarWorld, definition: ExerciseDefinition, pilotMode: PilotMode, safety?: SafetyParams): SessionSetup {
   return {
     base: world.base,
     sensors: world.sensors.length > 0 ? world.sensors : testSensors(),
@@ -23,6 +26,7 @@ export function sessionSetup(world: RadarWorld, definition: ExerciseDefinition, 
     seed: definition.seed,
     aircraft: definition.aircraft,
     plans: definition.plans,
+    safety: safety ?? exerciseSafety(world.separation, runwayOf(definition)),
     // El modo automático no se escribe: el estado queda igual al del modo individual.
     ...(pilotMode === 'PSEUDOPILOT' ? { pilotMode } : {}),
   };

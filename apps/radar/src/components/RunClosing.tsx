@@ -25,7 +25,7 @@ type SaveState =
   | { readonly kind: 'SAVED'; readonly id: string }
   | { readonly kind: 'FAILED'; readonly reason: SaveRunError };
 
-const SUMMARY_FIELDS = ['aircraft', 'instructions', 'readbacks', 'unable', 'tracksDropped'] as const;
+const SUMMARY_FIELDS = ['aircraft', 'instructions', 'readbacks', 'unable', 'tracksDropped', 'stcaAlerts', 'levelAlerts'] as const;
 
 export function RunClosing({ run, onSave, onRepeat, onNewExercise }: RunClosingProps) {
   const { t } = useTranslation();

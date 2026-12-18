@@ -7,6 +7,8 @@
  * dibuja. Lo que falta se devuelve para que la pantalla lo diga.
  */
 
+import type { SeparationMinimum } from '@brunosilva9/atcsims-core';
+
 import type { FdpConfig } from '@atcsims-radar/fdp';
 import { sensorFromRadar, type SensorConfig, type SensorProblem } from '@atcsims-radar/rdp';
 import type { MapArea, MapProcedure, MapRunway, ScopePoint, VideoMap } from '@atcsims-radar/scope';
@@ -46,6 +48,8 @@ export interface RadarWorld {
   /** Positiva al este; null: la base no la tiene y los rumbos son verdaderos. */
   readonly variationDeg: number | null;
   readonly fdp: FdpConfig;
+  /** Las mínimas de separación que cargó el ATC: con ellas se arma el STCA del ejercicio (N-13). */
+  readonly separation: readonly SeparationMinimum[];
 }
 
 export type WorldProblem = 'NO_ORIGIN' | 'NO_TMA' | 'NO_PERFORMANCE' | 'ENGINE';
@@ -179,6 +183,7 @@ export function buildWorld(nav: NavBase): WorldOutcome {
       videoMap: buildVideoMap(nav, base),
       variationDeg: isNumber(variation) ? variation : null,
       fdp: { qnhHpa: DEFAULT_QNH_HPA, ssrBlocks: nav.ssrBlocks },
+      separation: nav.separation,
     },
     problem: null,
     detail: null,

@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@atcsims-radar/sim": "0.1.0"
+    "@atcsims-radar/sim": "0.1.0",
+    "@brunosilva9/atcsims-core": "0.3.0"
   }
 }

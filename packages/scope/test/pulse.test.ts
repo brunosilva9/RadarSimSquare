@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { IDENT_PULSE_PERIOD_MS, identPulse } from '../src/pulse.js';
+import { ALERT_BLINK_PERIOD_MS, alertBlink, IDENT_PULSE_PERIOD_MS, identPulse } from '../src/pulse.js';
 
 describe('pulso de IDENT', () => {
   it('empieza y termina cada período en el color del blanco', () => {
@@ -35,6 +35,29 @@ describe('pulso de IDENT', () => {
       expect(identPulse(ms + 3 * IDENT_PULSE_PERIOD_MS)).toBeCloseTo(identPulse(ms), 9);
       expect(identPulse(123456.789 + ms)).toBeGreaterThanOrEqual(0);
       expect(identPulse(123456.789 + ms)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('parpadeo de las alertas', () => {
+  it('medio período encendido y medio apagado, sin valores intermedios', () => {
+    for (let ms = 0; ms < ALERT_BLINK_PERIOD_MS; ms++) {
+      const value = alertBlink(ms);
+      expect(value === 0 || value === 1).toBe(true);
+      expect(value).toBe(ms < ALERT_BLINK_PERIOD_MS / 2 ? 1 : 0);
+    }
+  });
+
+  it('no se parece al pulso del IDENT: salta de apagado a encendido (D-09)', () => {
+    // Dos saltos por período, uno al encender y otro al apagar, y nada en el medio.
+    const jumps = Array.from({ length: ALERT_BLINK_PERIOD_MS }, (_, ms) => ms).filter((ms) => alertBlink(ms) !== alertBlink(ms - 1));
+    expect(jumps).toEqual([0, ALERT_BLINK_PERIOD_MS / 2]);
+  });
+
+  it('se repite cada período, también con el reloj de la página', () => {
+    for (const ms of [0, 120, 499, 500, 900]) {
+      expect(alertBlink(ms + 5 * ALERT_BLINK_PERIOD_MS)).toBe(alertBlink(ms));
+      expect(alertBlink(123456.789 + ms)).toBeGreaterThanOrEqual(0);
     }
   });
 });

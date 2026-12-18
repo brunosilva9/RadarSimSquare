@@ -1,6 +1,6 @@
 /**
- * Sesión: avanzar pasos, aplicar eventos en su paso, *snapshots* y rehecho, sobre `sim`, `rdp` y
- * `fdp`.
+ * Sesión: avanzar pasos, aplicar eventos en su paso, *snapshots* y rehecho, sobre `sim`, `rdp`,
+ * `fdp` y las redes de seguridad.
  *
  * Cada puesto corre su copia del motor. Un evento lleva el paso en que se aplica; si llega cuando
  * ese paso ya se simuló, el puesto vuelve al último estado guardado anterior y rehace hasta el
@@ -8,8 +8,24 @@
  * comprueba la prueba de evento tardío.
  */
 
-import { createFdpState, stepFdp, type FdpConfig, type FdpEvent, type FdpNotice, type FdpState, type PlanInput } from '@atcsims-radar/fdp';
-import { createRdpState, stepRdp, type RdpConfig, type RdpEvent, type RdpNotice, type RdpState } from '@atcsims-radar/rdp';
+import { clearedLevels, createFdpState, stepFdp, type FdpConfig, type FdpEvent, type FdpNotice, type FdpState, type PlanInput } from '@atcsims-radar/fdp';
+import {
+  createRdpState,
+  createSafetyState,
+  NO_SAFETY_INPUT,
+  safetyDue,
+  stepRdp,
+  stepSafety,
+  type RdpConfig,
+  type RdpEvent,
+  type RdpNotice,
+  type RdpState,
+  type SafetyEvent,
+  type SafetyInput,
+  type SafetyNotice,
+  type SafetyParams,
+  type SafetyState,
+} from '@atcsims-radar/rdp';
 import {
   compareEvents,
   fnv1a32,
@@ -22,11 +38,15 @@ import {
   type SimState,
 } from '@atcsims-radar/sim';
 
-/** Lo fijo de la sesión: base de navegación, sensores y configuración del FDP. */
+/**
+ * Lo fijo de la sesión: base de navegación, sensores, configuración del FDP y los parámetros de las
+ * redes de seguridad que eligió el instructor.
+ */
 export interface World {
   readonly base: SimBase;
   readonly rdp: RdpConfig;
   readonly fdp: FdpConfig;
+  readonly safety: SafetyParams;
 }
 
 /** Todo lo que cambia, como JSON: un *snapshot* es este objeto serializado. */
@@ -34,31 +54,36 @@ export interface SessionState {
   sim: SimState;
   rdp: RdpState;
   fdp: FdpState;
+  safety: SafetyState;
 }
 
-export type SessionEvent = SimEvent | RdpEvent | FdpEvent;
+export type SessionEvent = SimEvent | RdpEvent | FdpEvent | SafetyEvent;
 
 /** Avisos de cada capa. En un rehecho se descartan los posteriores al punto de vuelta. */
 export interface Notices {
   readonly sim: SimNotice[];
   readonly rdp: RdpNotice[];
   readonly fdp: FdpNotice[];
+  /** Cada alerta y cada resolución: el canal del debriefing (N-13 punto 6). */
+  readonly safety: SafetyNotice[];
 }
 
 export function initialState(world: World, sim: SimState, plans: readonly PlanInput[] = []): SessionState {
-  return { sim, rdp: createRdpState(world.rdp, sim), fdp: createFdpState(world.fdp, plans) };
+  return { sim, rdp: createRdpState(world.rdp, sim), fdp: createFdpState(world.fdp, plans), safety: createSafetyState() };
 }
 
 /**
  * Un paso completo, en el orden de PLAN.md §4.2: eventos, piloto y dinámica en `sim`; sensores y
- * tracker en `rdp`; planes y correlación en `fdp`. Cada capa recibe solo sus eventos; la
- * instrucción del controlador va al piloto (`sim`) y queda como autorización en el plan (`fdp`).
+ * tracker en `rdp`; planes y correlación en `fdp`; y al final las redes de seguridad, que miran lo
+ * observado y lo autorizado ya al día. Cada capa recibe solo sus eventos; la instrucción del
+ * controlador va al piloto (`sim`) y queda como autorización en el plan (`fdp`).
  */
 export function stepWorld(world: World, state: SessionState, events: readonly SessionEvent[], notices: Notices | null = null): void {
   const step = state.sim.step;
   const simEvents: SimEvent[] = [];
   const rdpEvents: RdpEvent[] = [];
   const fdpEvents: (FdpEvent | InstructionEvent)[] = [];
+  const safetyEvents: SafetyEvent[] = [];
   for (const event of events) {
     switch (event.kind) {
       case 'INSTRUCTION':
@@ -76,6 +101,9 @@ export function stepWorld(world: World, state: SessionState, events: readonly Se
       case 'DISSOCIATE':
         rdpEvents.push(event);
         break;
+      case 'SAFETY_EXCLUDE':
+        safetyEvents.push(event);
+        break;
       default:
         fdpEvents.push(event);
     }
@@ -83,6 +111,22 @@ export function stepWorld(world: World, state: SessionState, events: readonly Se
   stepSim(world.base, state.sim, simEvents, notices?.sim ?? null);
   stepRdp(world.rdp, state.rdp, state.sim, step, rdpEvents, notices?.rdp ?? null);
   stepFdp(world.fdp, state.fdp, state.rdp, step, fdpEvents, notices?.fdp ?? null);
+  // La entrada se prepara solo en los pasos en que las redes miran (N-13): recorrer pistas y planes
+  // cuatro veces por segundo para descartarlo cuesta y no adelanta ninguna alerta.
+  const input = safetyDue(step) ? safetyInput(world, state, step) : NO_SAFETY_INPUT;
+  stepSafety(world.safety, state.safety, input, step, safetyEvents, notices?.safety ?? null);
+}
+
+/**
+ * Lo que las redes de seguridad miran: las pistas que se presentan y, de cada plan correlacionado,
+ * la comparación de su nivel autorizado con el modo C. El FDP alimenta a la red, como en un sistema
+ * real; `rdp` no lee el FDP (AGENTS.md, tres verdades separadas).
+ */
+function safetyInput(world: World, state: SessionState, step: number): SafetyInput {
+  return {
+    tracks: state.rdp.tracks.filter((track) => track.status !== 'TENTATIVE'),
+    cleared: clearedLevels(world.fdp, state.fdp, state.rdp, step, world.safety.level.toleranceFt),
+  };
 }
 
 export interface Checkpoint {
@@ -118,7 +162,7 @@ export function createSession(world: World, initial: SessionState, options: Sess
     state,
     events: [],
     checkpoints: [{ step: state.sim.step, json: snapshot(state) }],
-    notices: { sim: [], rdp: [], fdp: [] },
+    notices: { sim: [], rdp: [], fdp: [], safety: [] },
     checkpointEverySteps: options.checkpointEverySteps ?? stepsFor(4),
     maxCheckpoints: options.maxCheckpoints ?? 30,
   };
@@ -180,6 +224,7 @@ export function rewindTo(session: Session, step: number): void {
   dropAfter(session.notices.sim, (n) => n.step >= checkpoint.step);
   dropAfter(session.notices.rdp, (n) => n.step >= checkpoint.step);
   dropAfter(session.notices.fdp, (n) => n.step >= checkpoint.step);
+  dropAfter(session.notices.safety, (n) => n.step >= checkpoint.step);
   advanceTo(session, step);
 }
 

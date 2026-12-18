@@ -29,6 +29,7 @@ import { useRecipeBank } from '../state/bank.js';
 import { useNavdataStore } from '../state/navdata.js';
 import { saveRun } from '../state/runs.js';
 import { buildWorld, DEFAULT_QNH_HPA, type RadarWorld } from '../world/build.js';
+import { exerciseSafety, runwayOf } from '../world/safety.js';
 import { exerciseClock, type ExerciseDefinition } from '../world/definition.js';
 import {
   TEST_MSSR_RANGE_NM,
@@ -157,7 +158,16 @@ function IndividualView({ nav, world, definition, onNewExercise, onClosed }: Ind
     if (sensors.length === 0) return;
     const client = startSession(
       {
-        setup: { base: world.base, sensors, fdp: world.fdp, seed: definition.seed, aircraft: definition.aircraft, plans: definition.plans },
+        setup: {
+          base: world.base,
+          sensors,
+          fdp: world.fdp,
+          seed: definition.seed,
+          aircraft: definition.aircraft,
+          plans: definition.plans,
+          // Sin instructor, las redes van con los parámetros del ejercicio (N-13).
+          safety: exerciseSafety(world.separation, runwayOf(definition)),
+        },
         entries: definition.entries,
       },
       {

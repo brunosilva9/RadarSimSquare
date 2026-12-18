@@ -8,7 +8,7 @@
  * mensaje dice por qué. Si cambia sin querer, se busca la fuente de no determinismo.
  */
 
-import { rdpConfig } from '@atcsims-radar/rdp';
+import { DEFAULT_SAFETY, rdpConfig } from '@atcsims-radar/rdp';
 import { describe, expect, it } from 'vitest';
 import { scenarioPlans, SSR_BLOCKS } from '../../fdp/test/harness.js';
 import { farMssr, mssr, psr } from '../../rdp/test/harness.js';
@@ -25,13 +25,14 @@ import {
   type World,
 } from '../src/index.js';
 
-const REFERENCE_HASH = '7a756c29';
+const REFERENCE_HASH = '0f78a1fb';
 
 const base = testBase({ qnhHpa: 1009 });
 const world: World = {
   base,
   rdp: rdpConfig([psr(), mssr(), farMssr()]),
   fdp: { qnhHpa: base.qnhHpa, ssrBlocks: SSR_BLOCKS },
+  safety: DEFAULT_SAFETY,
 };
 
 const EVENTS: readonly SessionEvent[] = [

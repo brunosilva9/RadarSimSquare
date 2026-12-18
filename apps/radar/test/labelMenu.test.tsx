@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { parseCommand, readback, sayCallsign } from '@atcsims-radar/comms';
+import { DEFAULT_SAFETY } from '@atcsims-radar/rdp';
 import type { ScopeFrame, ScopePlan, ScopeTrack } from '@atcsims-radar/scope';
 
 import { prepare } from '../src/comms/controller.js';
@@ -64,7 +65,7 @@ const plan: ScopePlan = {
   trackId: 7,
 };
 
-const frame: ScopeFrame = { step: 400, timeS: 100, tracks: [track], plans: [plan], sensors: [], tracksWithoutPlan: [], plansWithoutTrack: [] };
+const frame: ScopeFrame = { step: 400, timeS: 100, tracks: [track], plans: [plan], sensors: [], tracksWithoutPlan: [], plansWithoutTrack: [], alerts: [], safety: DEFAULT_SAFETY };
 
 describe('qué abre cada campo', () => {
   it('cada campo abre el menú de lo que muestra', () => {

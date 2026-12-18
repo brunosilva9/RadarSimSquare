@@ -6,7 +6,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { rdpConfig } from '@atcsims-radar/rdp';
+import { DEFAULT_SAFETY, rdpConfig } from '@atcsims-radar/rdp';
 import { buildFrame, formatLevel, labelLines, type ScopeFrame } from '@atcsims-radar/scope';
 import { advanceBy, createSession, initialState, type Session } from '@atcsims-radar/session';
 import { addAircraft, createSimState, stepsFor } from '@atcsims-radar/sim';
@@ -35,7 +35,7 @@ function demoSession(): Session {
   if (built === null) throw new Error('sin mundo');
   const { traffic } = demoTraffic(nav, built, 12);
   if (traffic === null) throw new Error('sin tránsito');
-  const world = { base: built.base, rdp: rdpConfig(testSensors()), fdp: built.fdp };
+  const world = { base: built.base, rdp: rdpConfig(testSensors()), fdp: built.fdp, safety: DEFAULT_SAFETY };
   const sim = createSimState(DEMO_SEED);
   for (const spec of traffic.aircraft) addAircraft(world.base, sim, spec);
   return createSession(world, initialState(world, sim, traffic.plans));

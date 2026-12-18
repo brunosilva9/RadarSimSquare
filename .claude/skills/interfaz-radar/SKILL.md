@@ -40,6 +40,12 @@ manda el realismo operacional.
 - Colores con significado fijo en el scope: alerta (STCA, MSAW) en rojo parpadeante con aviso
   textual; advertencia en ámbar; transferencia entrante/saliente con su propio token. Nunca el rojo
   para decorar.
+- Alertas de las redes de seguridad (N-13): el par del STCA va unido por una línea y cada pista
+  alertada lleva un recuadro en el blanco y en la etiqueta, en `--scope-alert` y parpadeando
+  (`alertBlink`: encendido y apagado, sin curva, para distinguirse del pulso del IDENT). La alerta
+  resuelta deja de marcarse en la pantalla y queda un rato en la lista del panel, que dice con qué
+  mínima se midió y, cuando es provisional, que lo es. El aviso sonoro es del puesto y se puede
+  apagar; la alerta visual, no.
 - Ajustes del puesto (N-18), guardados por tema y con «Valores de fábrica»: iluminación del mapa de
   video, contraste de blancos y etiquetas, ancho de los trazos y tamaño del texto. Los colores con
   significado —alerta, IDENT, advertencia, selección y transferencia— no se atenúan con ellos: una

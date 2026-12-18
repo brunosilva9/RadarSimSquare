@@ -14,9 +14,11 @@ import type { ScopeController } from '@atcsims-radar/scope/render';
 import { callsignOfTrack } from '../comms/controller.js';
 import { menuContext, tabForField, type MenuTab } from '../comms/labelMenu.js';
 import type { useRadio } from '../comms/useRadio.js';
+import { useAlertSound } from '../lib/alertSound.js';
 import { useFullScreen } from '../lib/fullscreen.js';
 import { useScopeSettings } from '../lib/scopeSettings.js';
 import type { RadarWorld } from '../world/build.js';
+import { AlertPanel } from './AlertPanel.js';
 import { CommsPanel } from './CommsPanel.js';
 import { LabelMenu } from './LabelMenu.js';
 import { ScopeLegend, ScopeSettings } from './ScopeSettings.js';
@@ -71,6 +73,8 @@ export function RadarPosition(props: RadarPositionProps) {
   const { t } = useTranslation();
   // Tema y ajustes del puesto, guardados por tema y aplicados sin recrear la sesión (N-18).
   const scope = useScopeSettings();
+  // El aviso sonoro de las alertas también es del puesto (N-13).
+  const sound = useAlertSound(frame?.alerts ?? null);
   const [measureMode, setMeasureMode] = useState(false);
   const [range, setRange] = useState(INITIAL_RANGE_NM);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -211,6 +215,13 @@ export function RadarPosition(props: RadarPositionProps) {
         </div>
         <aside className={props.widePanel === true ? styles.panelWide : styles.panel} aria-label={t('individual.panel')}>
           {props.panelTop}
+          <AlertPanel
+            frame={frame}
+            selected={selected}
+            onSelect={props.onPanelSelect ?? onSelect}
+            soundOn={sound.on}
+            onSound={sound.setOn}
+          />
           <TrackPanel frame={frame} selected={selected} onSelect={props.onPanelSelect ?? onSelect} />
           <ScopeSettings
             theme={scope.theme}

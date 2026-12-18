@@ -8,7 +8,7 @@
  */
 
 import type { FdpConfig, PlanInput } from '@atcsims-radar/fdp';
-import { rdpConfig, type SensorConfig } from '@atcsims-radar/rdp';
+import { DEFAULT_SAFETY, rdpConfig, type SafetyNotice, type SafetyNoticeKind, type SafetyParams, type SensorConfig } from '@atcsims-radar/rdp';
 import { addAircraft, createSimState, DT_S, type AircraftSpec, type PilotMode, type SimBase } from '@atcsims-radar/sim';
 
 import {
@@ -30,7 +30,7 @@ import {
  * (`test/reference.test.ts`): un cambio de comportamiento que mueve ese resumen obliga a cambiarla,
  * y un registro de otra versión puede no repetir igual.
  */
-export const ENGINE_VERSION = 'ref-7a756c29';
+export const ENGINE_VERSION = 'ref-0f78a1fb';
 
 /** Lo que hace falta para abrir una sesión, y para volver a abrirla al repetir. Todo JSON plano. */
 export interface SessionSetup {
@@ -43,10 +43,15 @@ export interface SessionSetup {
   readonly plans: readonly PlanInput[];
   /** Sin el campo, piloto automático (modo individual). */
   readonly pilotMode?: PilotMode;
+  /**
+   * Parámetros de las redes de seguridad, elegidos por el instructor (N-13 punto 5). Sin el campo,
+   * los de fábrica: un registro anterior a las alertas se repite con ellos.
+   */
+  readonly safety?: SafetyParams;
 }
 
 export function worldOf(setup: SessionSetup): World {
-  return { base: setup.base, rdp: rdpConfig(setup.sensors), fdp: setup.fdp };
+  return { base: setup.base, rdp: rdpConfig(setup.sensors), fdp: setup.fdp, safety: setup.safety ?? DEFAULT_SAFETY };
 }
 
 export function openSession(setup: SessionSetup, options: SessionOptions = {}): Session {
@@ -83,8 +88,9 @@ export function runLog(setup: SessionSetup, session: Session): RunLog {
 }
 
 /**
- * Lo calculado al cerrar. Las redes de seguridad (alertas, pérdidas de separación) y las
- * transferencias se suman cuando existan en el motor; hasta entonces no se informan.
+ * Lo calculado al cerrar. Las alertas no están en el registro: se cuentan de los avisos de la
+ * sesión, que se vuelven a producir al repetirla (N-13 punto 6). Las transferencias se suman cuando
+ * existan en el motor; hasta entonces no se informan.
  */
 export interface RunSummary {
   /** Segundos simulados desde el comienzo. */
@@ -98,6 +104,27 @@ export interface RunSummary {
   readonly unable: number;
   /** Pistas que el tracker dejó de seguir. */
   readonly tracksDropped: number;
+  /** Alertas de STCA que se encendieron: un par que vuelve a perder la separación cuenta de nuevo. */
+  readonly stcaAlerts: number;
+  /** Alertas de discrepancia de nivel que se encendieron. */
+  readonly levelAlerts: number;
+}
+
+/**
+ * Cuántas alertas se encendieron: un aviso enciende la alerta de su asunto si no estaba encendida,
+ * y el paso de prevista a activa es la misma alerta, no otra.
+ */
+function alertsLit(notices: readonly SafetyNotice[], kinds: readonly SafetyNoticeKind[], resolved: SafetyNoticeKind): number {
+  const lit = new Set<string>();
+  let count = 0;
+  for (const notice of notices) {
+    if (notice.kind === resolved) lit.delete(notice.subject);
+    else if (kinds.includes(notice.kind) && !lit.has(notice.subject)) {
+      lit.add(notice.subject);
+      count++;
+    }
+  }
+  return count;
 }
 
 export function runSummary(session: Session): RunSummary {
@@ -118,6 +145,8 @@ export function runSummary(session: Session): RunSummary {
     readbacks,
     unable,
     tracksDropped: session.notices.rdp.filter((n) => n.kind === 'TRACK_DROPPED').length,
+    stcaAlerts: alertsLit(session.notices.safety, ['STCA_PREDICTED', 'STCA_ACTIVE'], 'STCA_RESOLVED'),
+    levelAlerts: alertsLit(session.notices.safety, ['LEVEL_ALERT'], 'LEVEL_RESOLVED'),
   };
 }
 

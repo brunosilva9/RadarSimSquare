@@ -24,6 +24,9 @@ import {
   verticalTrend,
   type RdpConfig,
   type RdpState,
+  type SafetyAlert,
+  type SafetyParams,
+  type SafetyState,
   type SensorKind,
   type VerticalTrend,
 } from '@atcsims-radar/rdp';
@@ -108,16 +111,22 @@ export interface ScopeFrame {
   readonly tracksWithoutPlan: readonly number[];
   /** Planes pendientes o activos sin pista. */
   readonly plansWithoutTrack: readonly string[];
+  /** Alertas de las redes de seguridad: previstas, activas y resueltas hace poco (N-13). */
+  readonly alerts: readonly SafetyAlert[];
+  /** Con qué está vigilando el ejercicio: la pantalla lo declara junto a las alertas. */
+  readonly safety: SafetyParams;
 }
 
 export interface FrameWorld {
   readonly rdp: RdpConfig;
   readonly fdp: FdpConfig;
+  readonly safety: SafetyParams;
 }
 
 export interface FrameState {
   readonly rdp: RdpState;
   readonly fdp: FdpState;
+  readonly safety: SafetyState;
 }
 
 function scopePlan(plan: FlightPlanRecord): ScopePlan {
@@ -193,5 +202,8 @@ export function buildFrame(world: FrameWorld, state: FrameState, step: number): 
     })),
     tracksWithoutPlan: summary.tracksWithoutPlan.filter((id) => tracks.some((t) => t.id === id)),
     plansWithoutTrack: summary.plansWithoutTrack,
+    // Copia: el motor sigue cambiando sus alertas y el cuadro ya está en la pantalla.
+    alerts: state.safety.alerts.map((alert) => ({ ...alert })),
+    safety: world.safety,
   };
 }

@@ -226,9 +226,9 @@ ATCsimS (enlace, archivo o receta del banco).
 
 ### N-13 (M-03) · STCA y alerta de discrepancia de nivel
 
-**Estado.** Listo — comprobado el 2026-12-18 contra el código y la base: nada lo bloquea. Los
-umbrales arrancan con los provisionales declarados, y las mínimas de aproximación quedan fuera hasta
-que el ejercicio sepa decir SIVIGATS, LVP y salidas.
+**Estado.** En verificación — los siete puntos del alcance están implementados y las pruebas
+automáticas están en verde; faltan los dos criterios que necesitan al ATC: que verifique en pantalla
+EO-12 y EO-08 y que confirme que los valores por defecto no generan alertas innecesarias.
 
 **Cubre.** CU-12.1, CU-12.4, CU-12.5 (STCA predictivo); EO-07, EO-08, EO-12; §13 punto 4.
 
@@ -322,21 +322,61 @@ común solo lo ve un cálculo geométrico como el del STCA.
 
 **Decisiones pendientes.**
 
-- Valores por defecto de anticipación, umbrales y tolerancias, a validar con el ATC; mientras tanto,
-  los provisionales de `core` y del FDP, declarados en pantalla.
+- Valores por defecto de anticipación, umbrales y tolerancias: adoptados de forma provisional los de
+  `core` y del FDP (120 s de anticipación, 5 NM, 1000 ft, 300 ft de tolerancia y 20 s de activación),
+  declarados en el panel de alertas y configurables por el instructor. Falta validarlos con el ATC:
+  es uno de los criterios de aceptación.
 - Si el ejercicio gana los tres interruptores que faltan —SIVIGATS, LVP y salidas— para poder usar
-  las mínimas de aproximación en la final, y si eso entra aquí o es un ítem propio. Propuesta: ítem
-  propio, porque también arregla la planilla del ejercicio y el generador, que hoy miden con los tres
-  en `false`; el STCA arranca con la separación radar y lo declara.
-- Qué pista está en uso en la configuración NORTE: `runwayInUse` dice 35L y los datos del ATC
-  —mínimas y aproximaciones— son de 35R. Propuesta: preguntárselo al ATC y, mientras conteste, usar
-  la que tiene datos.
-- Sonido de las alertas: siempre, opcional por puesto u opcional por ejercicio.
+  las mínimas de aproximación en la final: resuelto como ítem propio, M-14, que también arregla la
+  planilla y el generador. Aquí el STCA arranca con la separación radar y lo declara en el panel.
+- Qué pista está en uso en la configuración NORTE (`runwayInUse` dice 35L y las mínimas y
+  aproximaciones del ATC son de 35R): queda en M-14, con la pregunta al ATC. No afecta a este
+  cálculo, que hoy no usa las mínimas de aproximación.
+- Sonido de las alertas: resuelto como opcional por puesto, encendido de fábrica, igual que el tema
+  del scope (`radar.alerts.sound` en el almacenamiento local). Un ejercicio no silencia el puesto de
+  otro controlador.
 
 **Depende de.** Nada que lo bloquee: N-06 está cerrado y N-05 está implementado (lo que le queda son
 verificaciones con el ATC, que no condicionan este cálculo). ATCsimS N-21 —que `core` elija la
 mínima según haya salidas— hace falta recién cuando el ejercicio sepa decirlo; hasta entonces el
 radar no usa esas mínimas.
+
+**Avance.** Implementados los siete puntos del alcance.
+
+- `packages/rdp/src/safety.ts` tiene la geometría y la vida de la alerta, solo sobre las pistas del
+  sistema: `probePair` resuelve a mano cuándo la distancia horizontal baja de la mínima y cuándo las
+  ventanas horizontal y vertical se solapan dentro de la anticipación, con `+ − × ÷` y `Math.sqrt`.
+  Sin modo C de alguna de las dos pistas la condición vertical no se aplica y la alerta lo dice
+  (`verticalFt` nulo). La histéresis es la mínima por `MARGINAL_FACTOR` (1,2) para sostener lo ya
+  encendido, más 10 s de retención antes de resolver.
+- La alerta de nivel se arma con lo que entrega el FDP: `clearedLevels` (`packages/fdp/src/views.ts`)
+  le pasa a las redes el nivel autorizado y la discrepancia por pista, de modo que `rdp` no lee el
+  FDP. El tiempo de activación es propio y se suma al margen de la autorización.
+- La sesión las orquesta en un cuarto paso de `stepWorld` y guarda su estado en `SessionState`, así
+  que entran en el *snapshot* y en la vuelta atrás. Las alertas salen por `Notices` y no por el
+  registro: el hash de referencia cambió a `0f78a1fb` y da el mismo resumen en Node y en Firefox.
+- El dibujo tiene su capa de alerta entre el pulso de IDENT y las etiquetas, con un parpadeo
+  cuadrado (`alertBlink`, 1 s) distinto de la curva suave del IDENT, línea entre el par, círculo en
+  el blanco y recuadro en la etiqueta; respeta «reducir movimiento».
+- El puesto muestra el panel de alertas vivas y resueltas, con el botón para excluir un par, la
+  casilla de sonido y la nota que declara con qué mínima se midió, si es provisional y por qué no se
+  usa la de aproximación. El instructor configura por ejercicio activar cada alerta, anticipación,
+  umbrales, tolerancia y tiempo de activación. El resumen de la corrida cuenta las alertas de cada
+  tipo.
+- **Desvío del punto 5:** los pares excluidos no pueden viajar en `SessionSetup`, porque el
+  identificador de pista lo asigna el tracker durante la corrida y no existe al preparar el
+  ejercicio. Se implementaron como evento `SAFETY_EXCLUDE`, que igual es entrada del motor y viaja
+  con el registro y con la sesión multipuesto. El resto de los parámetros sí va en `SessionSetup`.
+- Costo medido en 240 pasos con 30 aeronaves (mínimo de 40 muestras alternadas): 20 ms sin las redes,
+  23 ms con las redes apagadas y 27 ms con las dos encendidas, contra el límite de 50 ms de RNF-02.
+  Para eso el cálculo corre una vez por segundo de simulación y descarta pares por ejes antes de la
+  raíz. La prueba de RNF-02 toma el mejor de 20 corridas en vez de 7, sin tocar el límite: con 7 el
+  ruido del equipo la hacía fallar sola.
+
+Criterios: en verde las pruebas del punto 7 y las de EO-12 y EO-08 contra el motor, sin interfaz
+(`packages/rdp/test/safety.test.ts`, `packages/fdp/test/safety.test.ts`). Falta que un controlador
+verifique en pantalla que las alertas siguen la evolución real de las aeronaves y que los valores por
+defecto no generan alertas innecesarias.
 
 ### N-14 · Backlog en la aplicación, con sugerencias y errores del ATC
 
@@ -771,3 +811,14 @@ Las etiquetas de dos aeronaves cercanas se enciman y hay que separarlas a mano a
 etiquetas de las pistas se dibujan en su posición y nada las acomoda. Se nota más con el texto
 grande del tema claro (N-18) y en el momento en que más estorba: varias aeronaves juntas en la
 final. Una posición real las coloca sola y deja que el controlador corrija.
+
+### M-14 · Interruptores del ejercicio: SIVIGATS, LVP y salidas, y pista en uso
+El ejercicio no sabe en qué condiciones se trabaja: `detectOptions` fija `sivigats: false` y
+`lvp: false` y no hay estado para las salidas, así que la planilla y el generador miden siempre con
+los tres en `false`. De las 12 mínimas que cargó el ATC, las 6 que están en millas son justamente las
+de SIVIGATS, de modo que el STCA (N-13) mide con la separación radar provisional y lo declara en vez
+de usar la mínima de la final. Aparte, `runwayInUse` devuelve la primera pista de la configuración,
+que en NORTE es 35L, mientras que las mínimas y las aproximaciones del ATC son de 35R: hay que
+preguntárselo y, mientras conteste, usar la que tiene datos. Lo primero que arregla es la planilla
+del ejercicio; de paso habilita la mínima de aproximación en el STCA. Necesita ATCsimS N-21, para que
+`approachMinimum` distinga «con salidas» (CU-12.1, §13 punto 4).

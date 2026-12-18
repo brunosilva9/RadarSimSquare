@@ -156,12 +156,23 @@ export function trackSources(track: Track, sensors: SensorIndex, now: number): T
 
 export type VerticalTrend = 'CLIMB' | 'DESCEND' | 'LEVEL';
 
-/** Tendencia del modo C en los últimos barridos. Null si todavía no hay dos. */
-export function verticalTrend(track: Track): VerticalTrend | null {
+/**
+ * Régimen del modo C en los últimos barridos, en ft/min. Null si todavía no hay dos.
+ *
+ * Es lo medido, con la resolución de 100 ft del modo C y el período del sensor: no es el régimen
+ * real de la aeronave. El STCA extrapola con él (N-13).
+ */
+export function verticalRateFpm(track: Track): number | null {
   const first = track.modeC[0];
   const last = track.modeC[track.modeC.length - 1];
   if (first === undefined || last === undefined || last.time <= first.time) return null;
-  const fpm = ((last.ft - first.ft) * 60) / (last.time - first.time);
+  return ((last.ft - first.ft) * 60) / (last.time - first.time);
+}
+
+/** Tendencia del modo C en los últimos barridos. Null si todavía no hay dos. */
+export function verticalTrend(track: Track): VerticalTrend | null {
+  const fpm = verticalRateFpm(track);
+  if (fpm === null) return null;
   if (fpm >= TRACKER.verticalTrendFpm) return 'CLIMB';
   if (fpm <= -TRACKER.verticalTrendFpm) return 'DESCEND';
   return 'LEVEL';

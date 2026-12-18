@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { generateTraffic, type Flight, type GeneratedFlight, type Procedure } from '@brunosilva9/atcsims-core';
 
-import { rdpConfig } from '@atcsims-radar/rdp';
+import { DEFAULT_SAFETY, rdpConfig } from '@atcsims-radar/rdp';
 import { buildFrame } from '@atcsims-radar/scope';
 import { addEvent, advanceTo, createSession, initialState } from '@atcsims-radar/session';
 import { createSimState, findFix, planeBearingDeg, stepsFor } from '@atcsims-radar/sim';
@@ -247,8 +247,8 @@ describe('el ejercicio en la sesión', () => {
     expect(traffic.placed).toHaveLength(3);
 
     const session = createSession(
-      { base: world.base, rdp: rdpConfig(testSensors()), fdp: world.fdp },
-      initialState({ base: world.base, rdp: rdpConfig(testSensors()), fdp: world.fdp }, createSimState(1), traffic.placed.map((p) => p.plan)),
+      { base: world.base, rdp: rdpConfig(testSensors()), fdp: world.fdp, safety: DEFAULT_SAFETY },
+      initialState({ base: world.base, rdp: rdpConfig(testSensors()), fdp: world.fdp, safety: DEFAULT_SAFETY }, createSimState(1), traffic.placed.map((p) => p.plan)),
     );
     for (const event of entryEvents(traffic)) addEvent(session, event);
     const last = traffic.placed[traffic.placed.length - 1];

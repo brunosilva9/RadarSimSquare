@@ -14,7 +14,10 @@ import { page } from 'vitest/browser';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import tokens from '../../../apps/radar/src/styles/tokens.css?raw';
+import { DEFAULT_SAFETY } from '@atcsims-radar/rdp';
+
 import {
+  alertBlink,
   DEFAULT_SCOPE_OPTIONS,
   DEFAULT_SCOPE_PRESENTATION,
   PRESENTATION_RANGES,
@@ -127,6 +130,8 @@ function frame(): ScopeFrame {
     sensors: [{ id: 'psr', kind: 'PSR', modeS: false, x: 0, y: 0, rangeNm: 60, enabled: true }],
     tracksWithoutPlan: [],
     plansWithoutTrack: [],
+    alerts: [],
+    safety: DEFAULT_SAFETY,
   };
 }
 
@@ -252,6 +257,70 @@ describe('scope en el navegador', () => {
     await page.screenshot({ path: '__screenshots__/scope-ident.png' });
 
     controller.setFrame(withIdent(false));
+    await nextFrame();
+    await nextFrame();
+    const stopped = controller.stats().pulses;
+    for (let i = 0; i < 10; i++) await nextFrame();
+    expect(controller.stats().pulses).toBe(stopped);
+  });
+
+  it('una alerta marca las dos pistas, las une con una línea y parpadea sin rehacer el dibujo (N-13)', async () => {
+    const controller = scope as ScopeController;
+    // Sin IDENT en ninguna pista: el parpadeo que se mide tiene que ser el de la alerta.
+    const full = frame();
+    const base: ScopeFrame = { ...full, tracks: full.tracks.map((t) => ({ ...t, spi: false })) };
+    const one = base.tracks[3] as ScopeTrack;
+    const other = base.tracks[4] as ScopeTrack;
+    // La misma pista que ya muestra discrepancia de nivel en la etiqueta.
+    const apart = base.tracks[10] as ScopeTrack;
+    controller.setFrame({
+      ...base,
+      alerts: [
+        {
+          kind: 'STCA',
+          id: `stca:${one.id}+${other.id}`,
+          trackIds: [one.id, other.id],
+          state: 'PREDICTED',
+          sinceStep: 0,
+          activeStep: null,
+          resolvedStep: null,
+          inS: 42,
+          minSepNm: 2.1,
+          verticalFt: 300,
+          minimum: { horizontalNm: 5, verticalFt: 1000, source: 'PROVISIONAL_RADAR', approachGap: 'EXERCISE_OPTIONS' },
+        },
+        {
+          kind: 'LEVEL',
+          id: 'level:P10',
+          planId: 'P10',
+          trackId: apart.id,
+          state: 'ACTIVE',
+          discrepancy: 'MOVING_AWAY',
+          diffFt: -900,
+          sinceStep: 0,
+          resolvedStep: null,
+          toleranceFt: 300,
+        },
+      ],
+    });
+    controller.setSelected(null);
+    controller.setRange(40);
+    controller.centerOn({ x: 0, y: 0 });
+    await nextFrame();
+    await nextFrame();
+    const draws = controller.stats().draws;
+    const pulses = controller.stats().pulses;
+    for (let i = 0; i < 20; i++) await nextFrame();
+    // Parpadea igual que el IDENT: solo cambia la opacidad de su capa, sin rehacer pistas.
+    expect(controller.stats().pulses - pulses).toBeGreaterThanOrEqual(15);
+    expect(controller.stats().draws).toBe(draws);
+    // La captura, con el parpadeo encendido: apagado no se vería nada, que es justamente el punto.
+    while (alertBlink(performance.now()) !== 1) await nextFrame();
+    await nextFrame();
+    await page.screenshot({ path: '__screenshots__/scope-alerta.png' });
+
+    // Resuelta, deja de marcarse y el parpadeo se detiene.
+    controller.setFrame({ ...base, alerts: base.alerts.map((a) => ({ ...a, state: 'RESOLVED' as const })) });
     await nextFrame();
     await nextFrame();
     const stopped = controller.stats().pulses;
