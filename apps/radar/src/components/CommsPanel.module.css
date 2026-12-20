@@ -90,7 +90,8 @@
 
 .CONTROLLER,
 .PILOT,
-.SYSTEM {
+.SYSTEM,
+.ALERT {
   display: grid;
   grid-template-columns: auto 6.5em 1fr;
   gap: 8px;
@@ -122,6 +123,13 @@
   font-family: var(--font-ui);
   color: var(--text-muted);
   font-style: italic;
+}
+
+/* La alerta no va atenuada: es lo que se busca al repasar el ejercicio. */
+.ALERT .text,
+.ALERT .who {
+  font-family: var(--font-ui);
+  color: var(--danger);
 }
 
 .help {

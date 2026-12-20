@@ -35,6 +35,8 @@ export function tabForField(field: LabelField): MenuTab {
     case 'CALLSIGN':
     case 'FLIGHT_ID':
     case 'TRACK_NUMBER':
+    // Tocar el rótulo de la alerta abre el rumbo: lo primero que se hace con un STCA es vectorizar.
+    case 'STCA':
       return 'HEADING';
   }
 }

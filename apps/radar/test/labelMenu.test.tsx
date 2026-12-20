@@ -42,6 +42,7 @@ const track: ScopeTrack = {
   flightId: null,
   spi: false,
   duplicateCode: false,
+  stca: false,
   planId: 'p1',
   codeMismatch: false,
   levelDiscrepancy: null,

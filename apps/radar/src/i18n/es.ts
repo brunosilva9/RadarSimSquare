@@ -152,7 +152,7 @@ export const es = {
     hideHelp: 'Ocultar órdenes',
     log: 'Registro de comunicaciones',
     empty: 'Elija una aeronave y escriba una orden, por ejemplo «ri270 n120», y pulse Intro.',
-    from: { CONTROLLER: 'Controlador', PILOT: 'Piloto', SYSTEM: 'Aviso' },
+    from: { CONTROLLER: 'Controlador', PILOT: 'Piloto', SYSTEM: 'Aviso', ALERT: 'Alerta' },
     noTarget: 'Sin aeronave',
     placeholder: 'Órdenes, por ejemplo ri270 n120 v250',
     placeholderCallsign: 'Indicativo y órdenes, por ejemplo LAN345 r270',
@@ -551,6 +551,16 @@ export const es = {
       above: '{{ft}} ft por encima.',
       below: '{{ft}} ft por debajo.',
     },
+    log: {
+      stcaPredicted: 'STCA previsto: {{pair}}, en {{seconds}} s a {{nm}} NM.',
+      stcaActive: 'STCA: {{pair}}, separadas {{nm}} NM.',
+      stcaResolved: 'STCA resuelto: {{pair}}.',
+      level: {
+        NOT_AT_LEVEL: 'Alerta de nivel: {{callsign}}, {{ft}} ft fuera del nivel autorizado.',
+        MOVING_AWAY: 'Alerta de nivel: {{callsign}} se aleja del nivel autorizado, {{ft}} ft.',
+      },
+      levelResolved: 'Nivel normalizado: {{callsign}}.',
+    },
     measuredWith: 'Se mide con {{nm}} NM y {{ft}} ft, {{lookahead}} s de anticipación.',
     provisional: 'La mínima es la provisional de OACI, pendiente de validar con el ATC.',
     stcaOff: 'El STCA está apagado en este ejercicio.',
@@ -646,6 +656,8 @@ export const es = {
     sources: 'Los datos del sensor van en blanco y los del plan de vuelo en celeste.',
     warn: 'En ámbar y con recuadro: discrepancia de nivel, código distinto del asignado (con el asignado al lado) o código duplicado (DUP).',
     ident: 'IDENT: el blanco pulsa en rojo mientras el piloto lo tiene activado y la etiqueta muestra ID.',
+    alert:
+      'STCA en la etiqueta, en rojo: una alerta de pérdida de separación involucra a esa pista. Mientras dura, el blanco y la etiqueta llevan una marca que parpadea y una línea une a la pareja; la alerta queda además en el registro de comunicaciones.',
     mouse: 'Rueda: escala. Arrastre en el fondo: desplazar. Arrastre de una etiqueta: moverla. Botón derecho: medir rumbo y distancia.',
     provisional:
       'Aspa del primario como en la dependencia; el resto de los símbolos y el formato de la etiqueta son provisionales (D-09) hasta que el ATC los describa.',

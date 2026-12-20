@@ -14,11 +14,15 @@ import {
 import type { ScopeFrame } from '@atcsims-radar/scope';
 import type { RadarInstruction } from '@atcsims-radar/sim';
 
-/** Una línea del registro de comunicaciones. */
+/**
+ * Una línea del registro de comunicaciones. `SYSTEM` es un aviso de la frecuencia («no puede
+ * cumplir», «no contesta») y `ALERT` una red de seguridad: se distinguen porque la alerta se busca
+ * después, en el repaso del ejercicio, y no se puede perder entre los avisos.
+ */
 export interface CommsEntry {
   readonly id: string;
   readonly timeS: number;
-  readonly from: 'CONTROLLER' | 'PILOT' | 'SYSTEM';
+  readonly from: 'CONTROLLER' | 'PILOT' | 'SYSTEM' | 'ALERT';
   readonly text: string;
 }
 
@@ -68,6 +72,11 @@ export function callsignOfTrack(frame: ScopeFrame | null, trackId: number): stri
   const plan = frame.plans.find((p) => p.trackId === trackId);
   if (plan !== undefined) return plan.callsign;
   return frame.tracks.find((t) => t.id === trackId)?.flightId ?? null;
+}
+
+/** Cómo se nombra una pista en pantalla y en el registro: su indicativo o, sin ninguno, `T12`. */
+export function trackName(frame: ScopeFrame | null, trackId: number): string {
+  return callsignOfTrack(frame, trackId) ?? `T${trackId}`;
 }
 
 function knownCallsigns(frame: ScopeFrame | null): string[] {

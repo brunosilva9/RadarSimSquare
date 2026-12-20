@@ -9,8 +9,8 @@
  * Formato provisional (D-09), tres líneas:
  *
  *   1. Identificación: indicativo del plan; sin plan, FlightID de modo S, código o número de
- *      pista. Detrás, el código observado cuando hace falta, `ID` con SPI y `DUP` con código
- *      duplicado.
+ *      pista. Detrás, el código observado cuando hace falta, `ID` con SPI, `DUP` con código
+ *      duplicado y `STCA` mientras una alerta de separación involucra a la pista.
  *   2. Nivel reportado (modo C, centenas de pie, con flecha de tendencia) y nivel autorizado
  *      (`A` delante si es altitud).
  *   3. Velocidad sobre el suelo en decenas de nudo, destino y, si se pide, tipo de aeronave.
@@ -20,8 +20,12 @@ import type { ScopePlan, ScopeTrack } from './frame.js';
 
 export type LabelSource = 'SENSOR' | 'FDP';
 
-/** `WARN`: dato que el controlador tiene que mirar (discrepancia, código distinto o duplicado). */
-export type LabelEmphasis = 'NORMAL' | 'WARN';
+/**
+ * `WARN`: dato que el controlador tiene que mirar (discrepancia, código distinto o duplicado).
+ * `ALERT`: una red de seguridad está alertando sobre esta pista; va en el color de alerta, por
+ * encima de la selección y del origen del dato.
+ */
+export type LabelEmphasis = 'NORMAL' | 'WARN' | 'ALERT';
 
 export type LabelField =
   | 'CALLSIGN'
@@ -31,6 +35,7 @@ export type LabelField =
   | 'ASSIGNED_CODE'
   | 'SPI'
   | 'DUPLICATE'
+  | 'STCA'
   | 'REPORTED_LEVEL'
   | 'CLEARED_LEVEL'
   | 'GROUND_SPEED'
@@ -97,6 +102,8 @@ function identification(track: ScopeTrack, plan: ScopePlan | null, options: Labe
   }
   if (track.spi) cells.push(cell('SPI', 'ID', 'SENSOR'));
   if (track.duplicateCode) cells.push(cell('DUPLICATE', 'DUP', 'SENSOR', 'WARN'));
+  // Último de la línea: es lo más urgente, y así no corre de lugar al resto cuando aparece.
+  if (track.stca) cells.push(cell('STCA', 'STCA', 'SENSOR', 'ALERT'));
   return cells;
 }
 

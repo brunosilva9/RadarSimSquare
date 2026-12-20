@@ -63,6 +63,12 @@ export interface ScopeTrack {
   readonly spi: boolean;
   /** Otra pista contesta con el mismo código (CU-03). */
   readonly duplicateCode: boolean;
+  /**
+   * Una alerta de pérdida de separación viva la involucra (N-13). Sale de `alerts`, para que la
+   * etiqueta lo diga con una palabra y no solo con el parpadeo: el rótulo se lee aunque el
+   * controlador esté mirando otra parte de la pantalla o no distinga colores.
+   */
+  readonly stca: boolean;
   readonly planId: string | null;
   /** El código observado no es el asignado en el plan (EO-04). */
   readonly codeMismatch: boolean;
@@ -155,6 +161,12 @@ export function buildFrame(world: FrameWorld, state: FrameState, step: number): 
   const planByTrack = new Map<number, FlightPlanRecord>();
   for (const plan of state.fdp.plans) if (plan.trackId !== null) planByTrack.set(plan.trackId, plan);
   const duplicated = new Set(duplicateCodes(state.rdp.tracks).flatMap((d) => d.trackIds));
+  // Pistas con una alerta de separación encendida: las resueltas siguen en la lista del panel unos
+  // segundos, pero su etiqueta ya no tiene por qué decir nada.
+  const inStca = new Set<number>();
+  for (const alert of state.safety.alerts) {
+    if (alert.kind === 'STCA' && alert.state !== 'RESOLVED') for (const id of alert.trackIds) inStca.add(id);
+  }
 
   const tracks: ScopeTrack[] = [];
   for (const track of state.rdp.tracks) {
@@ -178,9 +190,12 @@ export function buildFrame(world: FrameWorld, state: FrameState, step: number): 
       flightId: track.flightId,
       spi: track.spi,
       duplicateCode: duplicated.has(track.id),
+      stca: inStca.has(track.id),
       planId: plan?.id ?? null,
       codeMismatch: plan !== null && codeMismatch(plan, track),
-      levelDiscrepancy: plan === null ? null : levelDiscrepancy(world.fdp, plan, track, step),
+      // Con la tolerancia del ejercicio, no con la de fábrica: si el instructor la cambió, la
+      // etiqueta tiene que resaltar lo mismo que alerta.
+      levelDiscrepancy: plan === null ? null : levelDiscrepancy(world.fdp, plan, track, step, world.safety.level.toleranceFt),
     });
   }
 

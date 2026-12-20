@@ -226,9 +226,10 @@ ATCsimS (enlace, archivo o receta del banco).
 
 ### N-13 (M-03) · STCA y alerta de discrepancia de nivel
 
-**Estado.** En verificación — los siete puntos del alcance están implementados y las pruebas
-automáticas están en verde; faltan los dos criterios que necesitan al ATC: que verifique en pantalla
-EO-12 y EO-08 y que confirme que los valores por defecto no generan alertas innecesarias.
+**Estado.** En verificación — el cálculo, el dibujo, el puesto y las pruebas automáticas están
+hechos; queda media parte del punto 6, el registro de alertas del puesto de instructor para el
+debriefing, y los dos criterios que necesitan al ATC: que verifique en pantalla EO-12 y EO-08 y que
+confirme que los valores por defecto no generan alertas innecesarias.
 
 **Cubre.** CU-12.1, CU-12.4, CU-12.5 (STCA predictivo); EO-07, EO-08, EO-12; §13 punto 4.
 
@@ -341,7 +342,13 @@ verificaciones con el ATC, que no condicionan este cálculo). ATCsimS N-21 —qu
 mínima según haya salidas— hace falta recién cuando el ejercicio sepa decirlo; hasta entonces el
 radar no usa esas mínimas.
 
-**Avance.** Implementados los siete puntos del alcance.
+**Avance.** Implementado el alcance salvo media parte del punto 6: **el puesto de instructor todavía
+no tiene su lista de alertas para el debriefing** (CU-17), que es dibujar lo que `notices.safety` ya
+guarda (paso, tipo y alerta). En el puesto del controlador sí queda registro: cada alerta se escribe
+en el registro de comunicaciones con su hora de simulación y las aeronaves, con origen propio
+(`ALERT`, «Alerta») para no confundirla con los avisos de la frecuencia, y se anotan el encendido, el
+paso de prevista a activa —donde se pierde la separación de verdad— y la resolución. El resumen de
+la corrida cuenta además cuántas hubo de cada tipo.
 
 - `packages/rdp/src/safety.ts` tiene la geometría y la vida de la alerta, solo sobre las pistas del
   sistema: `probePair` resuelve a mano cuándo la distancia horizontal baja de la mínima y cuándo las
@@ -361,8 +368,14 @@ radar no usa esas mínimas.
 - El puesto muestra el panel de alertas vivas y resueltas, con el botón para excluir un par, la
   casilla de sonido y la nota que declara con qué mínima se midió, si es provisional y por qué no se
   usa la de aproximación. El instructor configura por ejercicio activar cada alerta, anticipación,
-  umbrales, tolerancia y tiempo de activación. El resumen de la corrida cuenta las alertas de cada
-  tipo.
+  umbrales, tolerancia y tiempo de activación.
+- La etiqueta de una pista alertada dice `STCA` en rojo, detrás de `ID` y `DUP` y en el mismo lugar
+  que ellos (decisión del usuario del 2026-12-20): el parpadeo se ve de reojo, pero la palabra se
+  lee, también sin distinguir colores. Sale de `ScopeTrack.stca`, que el cuadro calcula de las
+  mismas alertas, y desaparece al resolverse aunque la alerta siga unos segundos en el panel.
+  Tocarlo abre el menú de rumbo, que es lo primero que se hace con un STCA. De paso, el resalte de
+  discrepancia de la etiqueta pasó a usar la tolerancia del ejercicio y no la de fábrica: si el
+  instructor la cambia, la etiqueta resalta lo mismo que alerta.
 - **Desvío del punto 5:** los pares excluidos no pueden viajar en `SessionSetup`, porque el
   identificador de pista lo asigna el tracker durante la corrida y no existe al preparar el
   ejercicio. Se implementaron como evento `SAFETY_EXCLUDE`, que igual es entrada del motor y viaja

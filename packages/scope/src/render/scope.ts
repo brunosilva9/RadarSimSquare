@@ -450,13 +450,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         // La identificación de la pista elegida va en el color de selección, además del recuadro.
         const identification = row === 0 && column === 0;
         text.tint =
-          cell.emphasis === 'WARN'
-            ? palette.warn
-            : isSelected && identification
-              ? palette.selected
-              : cell.source === 'FDP'
-                ? palette.labelFdp
-                : palette.label;
+          cell.emphasis === 'ALERT'
+            ? palette.alert
+            : cell.emphasis === 'WARN'
+              ? palette.warn
+              : isSelected && identification
+                ? palette.selected
+                : cell.source === 'FDP'
+                  ? palette.labelFdp
+                  : palette.label;
         // Lo que hay que mirar lleva recuadro además de color: se ve también sin distinguir colores.
         if (cell.emphasis === 'WARN') {
           warnBoxes.push({ x: x - 1, y: y - 1, w: cell.text.length * labelMetrics.charWidth + 2, h: labelMetrics.lineHeight });

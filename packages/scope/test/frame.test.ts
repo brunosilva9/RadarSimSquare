@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { harness, planFor, runFor, seconds } from '../../fdp/test/harness.js';
 import { IDEAL, mssr, psr, spec } from '../../rdp/test/harness.js';
+import type { StcaAlert } from '@atcsims-radar/rdp';
 import { buildFrame, type ScopeFrame } from '../src/index.js';
 
 /** PSR de 80 NM y MSSR de 250 NM en el mismo sitio, sin ruido. */
@@ -74,6 +75,33 @@ describe('cuadro del scope', () => {
     for (const forbidden of ['aircraft', 'pressureAltFt', 'headingDeg', 'tasKt', 'transponder', 'pilot']) {
       expect(keys.has(forbidden)).toBe(false);
     }
+  });
+
+  it('marca con STCA a las dos pistas de una alerta viva, y a ninguna cuando se resolvió (N-13)', () => {
+    const { h } = run();
+    const [one, other] = h.rdp.tracks.map((t) => t.id);
+    const alert: StcaAlert = {
+      kind: 'STCA',
+      id: `stca:${one}+${other}`,
+      trackIds: [one as number, other as number],
+      state: 'PREDICTED',
+      sinceStep: h.sim.step,
+      activeStep: null,
+      resolvedStep: null,
+      inS: 60,
+      minSepNm: 3.2,
+      verticalFt: 0,
+      minimum: { horizontalNm: 5, verticalFt: 1000, source: 'PROVISIONAL_RADAR', approachGap: 'EXERCISE_OPTIONS' },
+    };
+    h.safety.alerts.push(alert);
+    const world = { rdp: h.config, fdp: h.fdpConfig, safety: h.safetyParams };
+    const marked = (frame: ScopeFrame) => frame.tracks.filter((t) => t.stca).map((t) => t.id);
+
+    expect(marked(buildFrame(world, { rdp: h.rdp, fdp: h.fdp, safety: h.safety }, h.sim.step))).toEqual([one, other]);
+
+    // Resuelta: sigue en la lista del panel unos segundos, pero la etiqueta ya no dice nada.
+    alert.state = 'RESOLVED';
+    expect(marked(buildFrame(world, { rdp: h.rdp, fdp: h.fdp, safety: h.safety }, h.sim.step))).toEqual([]);
   });
 
   it('la velocidad sobre el suelo sale del tracker', () => {

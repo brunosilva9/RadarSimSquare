@@ -211,6 +211,7 @@ export function ScopeLegend() {
       <p>{t('legend.labelLines')}</p>
       <p>{t('legend.sources')}</p>
       <p>{t('legend.warn')}</p>
+      <p>{t('legend.alert')}</p>
       <p>{t('legend.mouse')}</p>
       <p className={styles.provisional}>{t('legend.provisional')}</p>
     </details>

@@ -3,16 +3,18 @@
  * la manda al Web Worker y, cuando el piloto contesta, escribe y dice la colación.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { readback, sayCallsign, transmission, type Language, type SpokenInstruction, type TelephonyLookup } from '@atcsims-radar/comms';
+import type { AlertState } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
 import { DT_S } from '@atcsims-radar/sim';
 
 import type { SubmitResult } from '../components/CommsPanel.js';
 import type { NavBase } from '../navdata/types.js';
 import type { ReplyMessage, TransmitMessage } from '../session/protocol.js';
+import { alertChanges, alertLogText } from './alertLog.js';
 import { prepare, type CommsEntry } from './controller.js';
 import { radioLanguage, storedVoice, storeVoice } from './preferences.js';
 import { createPilotVoice, type PilotVoice } from './voice.js';
@@ -47,6 +49,7 @@ export function useRadio(input: RadioInput) {
   const voice = useMemo(() => input.voice ?? createPilotVoice(), [input.voice]);
   const sent = useRef(new Map<string, Sent>());
   const counter = useRef(0);
+  const knownAlerts = useRef(new Map<string, AlertState>());
   const voiceOnRef = useRef(voiceOn);
   voiceOnRef.current = voiceOn;
 
@@ -105,8 +108,19 @@ export function useRadio(input: RadioInput) {
     [input.frame, log, t],
   );
 
+  // Las alertas de las redes de seguridad también quedan en el registro (N-13 punto 6). No son una
+  // transmisión: entran como línea del sistema y no se dicen por voz.
+  const frame = input.frame;
+  useEffect(() => {
+    if (frame === null) return;
+    for (const change of alertChanges(knownAlerts.current, frame.alerts)) {
+      log({ timeS: frame.timeS, from: 'ALERT', text: alertLogText(change, frame, t) });
+    }
+  }, [frame, log, t]);
+
   const reset = useCallback(() => {
     sent.current.clear();
+    knownAlerts.current.clear();
     voice.cancel();
     setEntries([]);
   }, [voice]);

@@ -148,7 +148,7 @@ export const en: Messages = {
     hideHelp: 'Hide commands',
     log: 'Communications log',
     empty: 'Select an aircraft, type a command such as “ri270 n120” and press Enter.',
-    from: { CONTROLLER: 'Controller', PILOT: 'Pilot', SYSTEM: 'Notice' },
+    from: { CONTROLLER: 'Controller', PILOT: 'Pilot', SYSTEM: 'Notice', ALERT: 'Alert' },
     noTarget: 'No aircraft',
     placeholder: 'Commands, for example ri270 n120 v250',
     placeholderCallsign: 'Callsign and commands, for example LAN345 r270',
@@ -547,6 +547,16 @@ export const en: Messages = {
       above: '{{ft}} ft above.',
       below: '{{ft}} ft below.',
     },
+    log: {
+      stcaPredicted: 'STCA predicted: {{pair}}, in {{seconds}} s at {{nm}} NM.',
+      stcaActive: 'STCA: {{pair}}, {{nm}} NM apart.',
+      stcaResolved: 'STCA resolved: {{pair}}.',
+      level: {
+        NOT_AT_LEVEL: 'Level alert: {{callsign}}, {{ft}} ft off the cleared level.',
+        MOVING_AWAY: 'Level alert: {{callsign}} moving away from the cleared level, {{ft}} ft.',
+      },
+      levelResolved: 'Level regained: {{callsign}}.',
+    },
     measuredWith: 'Measured with {{nm}} NM and {{ft}} ft, {{lookahead}} s look-ahead.',
     provisional: 'The minimum is the provisional ICAO one, pending validation with ATC.',
     stcaOff: 'STCA is off in this exercise.',
@@ -642,6 +652,8 @@ export const en: Messages = {
     sources: 'Sensor data is shown in white and flight plan data in light blue.',
     warn: 'Amber with a box: level discrepancy, a code other than the assigned one (with the assigned one next to it) or a duplicate code (DUP).',
     ident: 'IDENT: the target pulses red while the pilot has it on, and the label shows ID.',
+    alert:
+      'STCA in red on the label: a loss-of-separation alert involves that track. While it lasts, the target and the label carry a blinking mark and a line joins the pair; the alert is also written to the communications log.',
     mouse: 'Wheel: range. Drag the background: pan. Drag a label: move it. Right button: measure bearing and distance.',
     provisional:
       'Primary cross as used by the unit; the other symbols and the label format are provisional (D-09) until the ATC describes them.',

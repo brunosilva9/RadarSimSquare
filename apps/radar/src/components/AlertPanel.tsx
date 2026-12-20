@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import type { SafetyAlert, StcaAlert } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
 
-import { callsignOfTrack } from '../comms/controller.js';
+import { trackName } from '../comms/controller.js';
 import styles from './AlertPanel.module.css';
 
 export interface AlertPanelProps {
@@ -21,11 +21,6 @@ export interface AlertPanelProps {
   readonly onSelect: (trackId: number) => void;
   readonly soundOn: boolean;
   readonly onSound: (on: boolean) => void;
-}
-
-/** Indicativo de la pista; sin plan ni modo S, su número. */
-function nameOf(frame: ScopeFrame | null, trackId: number): string {
-  return callsignOfTrack(frame, trackId) ?? `T${trackId}`;
 }
 
 /** Las alertas vivas primero, y dentro de ellas las que ya están ocurriendo. */
@@ -50,7 +45,7 @@ function Stca({ alert, frame, selected, onSelect }: { alert: StcaAlert } & Omit<
               onClick={() => onSelect(id)}
               aria-pressed={id === selected}
             >
-              {nameOf(frame, id)}
+              {trackName(frame, id)}
             </button>
           </span>
         ))}
@@ -105,7 +100,7 @@ export function AlertPanel({ frame, selected, onSelect, soundOn, onSound }: Aler
                       onClick={() => onSelect(alert.trackId)}
                       aria-pressed={alert.trackId === selected}
                     >
-                      {nameOf(frame, alert.trackId)}
+                      {trackName(frame, alert.trackId)}
                     </button>
                   </p>
                   <p className={styles.detail}>

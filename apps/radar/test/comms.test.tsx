@@ -147,6 +147,17 @@ describe('panel de comunicaciones', () => {
     expect(text).not.toContain(i18n.t('comms.empty'));
   });
 
+  it('una alerta queda en el registro como tal, no como un aviso más de la frecuencia (N-13)', () => {
+    const html = renderToStaticMarkup(
+      <CommsPanel {...props} entries={[{ id: '1', timeS: 120, from: 'ALERT', text: 'STCA: LAN123 / SKU456, separadas 3.4 NM.' }]} />,
+    );
+    const text = textOf(html);
+    expect(text).toContain('00:02:00');
+    expect(text).toContain(i18n.t('comms.from.ALERT'));
+    expect(text).toContain('STCA: LAN123 / SKU456, separadas 3.4 NM.');
+    expect(text).not.toContain(i18n.t('comms.from.SYSTEM'));
+  });
+
   it('sin transmisiones dice qué hacer, y sin pista elegida pide el indicativo', () => {
     const text = textOf(renderToStaticMarkup(<CommsPanel {...props} target={null} entries={[]} />));
     expect(text).toContain(i18n.t('comms.empty'));

@@ -98,6 +98,7 @@ function frame(): ScopeFrame {
       flightId: i % 2 === 0 ? `LAN${100 + i}` : null,
       spi: i === 4,
       duplicateCode: false,
+      stca: false,
       planId: hasPlan ? `P${i}` : null,
       codeMismatch: i === 8,
       levelDiscrepancy: i === 10 ? 'NOT_AT_LEVEL' : null,

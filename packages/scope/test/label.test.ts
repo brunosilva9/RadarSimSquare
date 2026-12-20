@@ -32,6 +32,7 @@ function track(overrides: Partial<ScopeTrack> = {}): ScopeTrack {
     flightId: 'LAN123',
     spi: false,
     duplicateCode: false,
+    stca: false,
     planId: 'F1',
     codeMismatch: false,
     levelDiscrepancy: null,
@@ -136,6 +137,17 @@ describe('etiqueta de una pista', () => {
     expect(lineText(lines[0] as LabelLine)).toBe('LAN123 A5112 ID DUP');
     expect(lines[0]?.find((c) => c.field === 'DUPLICATE')?.emphasis).toBe('WARN');
     expect(lines[0]?.find((c) => c.field === 'SPI')?.emphasis).toBe('NORMAL');
+  });
+
+  it('con una alerta de separación la etiqueta dice STCA, al final y en el énfasis de alerta (N-13)', () => {
+    const lines = labelLines(track({ stca: true }), plan());
+    expect(lineText(lines[0] as LabelLine)).toBe('LAN123 STCA');
+    expect(lines[0]?.find((c) => c.field === 'STCA')?.emphasis).toBe('ALERT');
+  });
+
+  it('el STCA va después del código duplicado: lo urgente al final, sin correr el resto', () => {
+    const lines = labelLines(track({ planId: null, spi: true, duplicateCode: true, stca: true }), null);
+    expect(lineText(lines[0] as LabelLine)).toBe('LAN123 A5112 ID DUP STCA');
   });
 
   it('con las opciones, muestra siempre el código y el tipo de aeronave', () => {
