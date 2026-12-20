@@ -835,3 +835,16 @@ que en NORTE es 35L, mientras que las mínimas y las aproximaciones del ATC son 
 preguntárselo y, mientras conteste, usar la que tiene datos. Lo primero que arregla es la planilla
 del ejercicio; de paso habilita la mínima de aproximación en el STCA. Necesita ATCsimS N-21, para que
 `approachMinimum` distinga «con salidas» (CU-12.1, §13 punto 4).
+
+### M-15 · Datos de operadores para la voz: mayúsculas y prefijos de más de tres letras
+Dos cosas de la colección `operators`, que es de ATCsimS y este repo solo lee. La primera: la voz
+sintética lee una palabra en mayúsculas como sigla, así que «LAN CHILE» le sale «ele-a-ene, chile».
+Se resolvió aquí con la tabla `SPOKEN_DESIGNATORS` de `packages/comms/src/callsign.ts` —la mayúscula
+marca la sigla, decisión del usuario del 2026-12-20—, pero cada línea de esa tabla es una fila que
+convendría corregir en `/admin` de ATCsimS para que la base diga «Lan Chile», «Sky», «Tam», «Dap»,
+«Lanex», «Rock Smart» y «Ejército»; con eso la tabla sobra. La segunda: `sayCallsign` busca el
+designador con las tres primeras letras, como manda el Doc 8585, y tres filas tienen prefijos que no
+son de tres letras (`FACH` y `DGAC`, de cuatro, y `EJERCITO C`, que parece un nombre cortado). Un
+indicativo militar o de Estado con esos prefijos nunca encuentra su designador y se deletrea entero.
+Se arregla en la base —`MIL` y `EST` ya existen y funcionan— o aceptando prefijos más largos en la
+búsqueda; lo primero es más limpio (CU-14, §19.1).
