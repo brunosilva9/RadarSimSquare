@@ -565,7 +565,7 @@ export const es = {
     provisional: 'La mínima es la provisional de OACI, pendiente de validar con el ATC.',
     stcaOff: 'El STCA está apagado en este ejercicio.',
     approachGap: {
-      EXERCISE_OPTIONS: 'No se usa la mínima de aproximación porque el ejercicio todavía no sabe decir si hay SIVIGATS, LVP ni salidas.',
+      EXERCISE_OPTIONS: 'No se usa la mínima de aproximación porque el radar todavía no lee del ejercicio si hay SIVIGATS, LVP y salidas.',
       IN_MINUTES: 'La mínima de aproximación de la pista en uso está en minutos: no es una distancia y el STCA no puede medir con ella.',
       NO_RUNWAY: 'La base no tiene mínima de aproximación para la pista en uso.',
     },

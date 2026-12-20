@@ -68,8 +68,10 @@ los paquetes publicados. No depende de ningún dato faltante.
 
 - `npm ci && npm run typecheck && npm test && npm run build` pasan en local y en CI.
 - Con un usuario de ATCsimS se entra y se ve la base de navegación leída desde Firestore.
-- La pantalla de faltantes muestra los fixes sin coordenadas (54 el 2026-12-08), los 3 radares sin
-  antena y las coordenadas imposibles (DEP, TEGEB2 y TOY mientras no se corrijan).
+- La pantalla de faltantes nombra cada registro que le falta al radar. Los casos con los que se
+  escribió —54 fixes sin coordenadas, 3 radares sin antena, DEP, TEGEB2 y TOY— ya no existen: el ATC
+  los corrigió entre el 11 y el 20 de diciembre de 2026, así que el criterio se comprueba contra lo
+  que falte el día de la revisión.
 - Ningún archivo versionado contiene tokens ni credenciales.
 
 **Decisiones tomadas.**
@@ -91,21 +93,27 @@ los paquetes publicados. No depende de ningún dato faltante.
   bundle su copia JSON (unos 128 kB).
 
 **Avance.** Implementados los puntos 1 a 8. Con `package-lock.json` generado desde GitHub
-Packages, pasan `typecheck`, 21 pruebas y `build` en el repositorio. Los 6 secrets
-`VITE_FIREBASE_*` están cargados y Pages publica desde GitHub Actions. La función de faltantes,
-corrida sobre Firestore el 2026-12-08, da 3 antenas sin posición, SCEL sin coordenadas, 54 fixes
-sin coordenadas (uno es el punto de altitud 4000FT; en los procedimientos SUR, 18 de 51), DEP,
-TEGEB2 y TOY como coordenadas imposibles, 4 pistas sin umbral, sin variación magnética, sin
-polígono del TMA y 36 operadores sin designador. La primera corrida de CI pasó (typecheck, test,
-build y publicación en Pages) instalando los paquetes con el token del workflow. Falta entrar con
-un usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
+Packages, pasan `typecheck`, `test` y `build` en el repositorio. Los 6 secrets `VITE_FIREBASE_*`
+están cargados, CI publica en Pages desde GitHub Actions instalando los paquetes con el token del
+propio workflow. Falta entrar con un usuario de ATCsimS para revisar «Datos» en tema claro y oscuro.
 
-Estado de la base el 2026-12-17, leído con la credencial de administrador: las 3 antenas tienen
-posición y elevación, SCEL también y con variación magnética 0,9°, las 4 pistas tienen umbral, y
-ninguno de los 376 fixes está sin coordenadas, incluido el punto de altitud 4000FT. Con eso se
-cumplieron los dos criterios de N-02, que esta entrega cierra; lo que queda de aquel ítem es esta
-revisión en pantalla y, en ATCsimS, su N-15 (los operadores LAP, QTR, THY, UPS y FAU, que no
-existen).
+**Estado de la base el 2026-12-20**, leído con la credencial de administrador y pasado por la misma
+función de faltantes de la pantalla. Lo que la aplicación reporta hoy:
+
+| Faltante | 2026-12-08 | 2026-12-20 |
+|---|---|---|
+| Antenas sin posición | 3 | 0 |
+| SCEL sin coordenadas | sí | no, y con variación magnética 0,9° |
+| Fixes sin coordenadas | 54 de 376 | 0 |
+| Coordenadas imposibles | DEP, TEGEB2, TOY | 35, **todas correctas**: ver M-16 |
+| Pistas sin umbral | 4 | 0 |
+| Polígono del TMA | falta | falta (ATCsimS N-05) |
+| Operadores sin designador | 36 de 37 | 0 |
+
+Con eso se cumplieron los dos criterios de N-02, que esta entrega cerró. Lo que sigue abierto fuera
+de este repositorio es el polígono del TMA (ATCsimS N-05) y los cinco operadores que no existen
+—FAU, LAP, QTR, THY y UPS, de ATCsimS N-15—, que no son teóricos: ocho vuelos de `sampleFlights` y
+de los escenarios los usan, y esos indicativos se dicen deletreados letra por letra.
 
 ### N-05 · Presentación radar básica
 
@@ -262,7 +270,9 @@ Lo comprobado en el código y en la base el 18 de diciembre de 2026, antes de em
 - El ejercicio del radar no sabe si hay SIVIGATS, LVP o salidas: `detectOptions` los fija en
   `sivigats: false, lvp: false` (`apps/radar/src/world/generator.ts`) y no hay estado para ellos en
   ninguna parte. Con eso, la fila que corresponde hoy está en minutos, y un STCA que mide distancias
-  no puede aplicarla.
+  no puede aplicarla. **Corregido el 2026-12-20:** esto vale para el tránsito generado, no para un
+  ejercicio importado, cuyo documento sí trae `sivigats`, `runwayInUse` y `weather.lvp` (M-14). Lo
+  que falta es leerlos, no que existan.
 - `approachMinimum` de `core` 0.3.0 elige por pista, SIVIGATS y LVP sin mirar «con salidas», y se
   queda con la primera fila que coincide: por el orden de los identificadores de la base, la de sin
   salidas (ATCsimS N-21).
@@ -329,7 +339,9 @@ común solo lo ve un cálculo geométrico como el del STCA.
   es uno de los criterios de aceptación.
 - Si el ejercicio gana los tres interruptores que faltan —SIVIGATS, LVP y salidas— para poder usar
   las mínimas de aproximación en la final: resuelto como ítem propio, M-14, que también arregla la
-  planilla y el generador. Aquí el STCA arranca con la separación radar y lo declara en el panel.
+  planilla y el generador. Aquí el STCA arranca con la separación radar y lo declara en el panel. El
+  2026-12-20 se vio que un ejercicio importado ya trae los tres, así que M-14 es más chico de lo que
+  parecía y no espera nada de ATCsimS.
 - Qué pista está en uso en la configuración NORTE (`runwayInUse` dice 35L y las mínimas y
   aproximaciones del ATC son de 35R): queda en M-14, con la pregunta al ATC. No afecta a este
   cálculo, que hoy no usa las mínimas de aproximación.
@@ -393,8 +405,11 @@ defecto no generan alertas innecesarias.
 
 ### N-14 · Backlog en la aplicación, con sugerencias y errores del ATC
 
-**Estado.** En verificación — los siete puntos están hechos; faltan los dos criterios que dependen
-del ATC: que deje una entrada de cada tipo y que una cuenta sin rol admin no vea la pantalla.
+**Estado.** En verificación — los siete puntos están hechos y el canal funciona de punta a punta: el
+ATC entró con su cuenta el 2026-12-18 y dejó una sugerencia en «Sugerencias y errores» y comentarios
+en M-01, M-02 y N-02, que se leen desde el repositorio con `tools/backlog-comments.mjs`. Faltan las
+dos mitades que nadie ha probado todavía: una entrada de tipo recomendación y otra de tipo error, y
+que una cuenta sin rol admin no vea la pantalla.
 
 **Cubre.** Ningún caso de uso: es el canal del ATC con el proyecto, el mismo que tiene ATCsimS en
 `/backlog` (su N-09 y N-22). Sirve a las verificaciones que piden un controlador (N-05, CU-04;
@@ -523,11 +538,24 @@ una posición radar: el descenso lo autoriza el controlador (CU-10), así que un
 a su nivel de crucero y baja cuando se lo instruyan. Hoy entra ya descendida y el ejercicio se queda
 sin trabajo vertical.
 
-Comprobado en Firestore el 2026-12-17: la llegada del ejercicio entra por EROLO o por VTN. Las tres
-STAR de EROLO publican 24000 o 25000 de techo sobre ese fix, pero la fila de 10000 ft de la tabla de
-performance lo nombra, así que la «descent gate» manda y el primer fix queda en 10000; por VTN pasa
-lo mismo con la fila de 9500 ft. Por UMKAL no ocurre: su ventana es 24000/24000 y su gate es FL240,
-así que esa llegada sí nace a FL240.
+Comprobado el 2026-12-20 corriendo `computeFlightPlan` de `core` sobre el ejercicio que informó el
+ATC (`ej-202612041809-767b`, que él retocó ese mismo día), con los procedimientos, la performance y
+las esperas de la base. Sus cinco llegadas salen a FL240 y entran así:
+
+| Vuelo | STAR | Entra en | Nivel |
+|---|---|---|---|
+| LAN844 | VENTANAS1D | VTN | **10 000 ft**, 14 000 por debajo del crucero |
+| JAT035 | SIMOK7B | SIMOK | 24 000 ft |
+| LXP284 y SKU633 | UMKAL7C | UMKAL | 24 000 ft |
+| AFR406 | ASIMO7D | ASIMO | **25 000 ft**, 1 000 por encima del crucero |
+
+O sea que el error se reproduce hoy en una de las cinco: por VTN la ventana publicada es 10000/24000
+y la «descent gate» de la tabla de performance manda, así que el primer fix queda en 10000. Por UMKAL
+(24000/24000) y por SIMOK (sin mínimo) la llegada nace a FL240, como corresponde.
+
+El cálculo destapó además un caso que este ítem no contemplaba: **ASIMO7D publica 25000/25000, por
+encima del nivel de crucero que eligió el instructor**, y el perfil deja la aeronave 1000 ft más
+arriba de lo que él pidió. Hay que decidir qué gana cuando la ventana está por encima del crucero.
 
 Además queda a medias: el radar aplica la restricción del primer fix y ninguna de las siguientes.
 Las ventanas de altitud de los procedimientos las vuela N-17 (M-02).
@@ -556,6 +584,11 @@ Las ventanas de altitud de los procedimientos las vuela N-17 (M-02).
 
 - Si además hace falta una casilla en la preparación para entrar con el perfil de ATCsimS en vez del
   nivel de crucero. Mientras no se decida, solo el nivel de crucero.
+- Qué gana cuando la ventana publicada del primer fix está **por encima** del nivel de crucero, como
+  ASIMO7D con 25000/25000 y un crucero de FL240. Propuesta: entra a su nivel de crucero igual, porque
+  es el que eligió el instructor y el que el controlador verá autorizado, y se declara el supuesto
+  como en el punto 3; subirla a cumplir una ventana que nadie le autorizó sería inventar una
+  autorización. A confirmar con el ATC.
 - El tránsito del generador no cambia con este ítem: ATCsimS le asigna como nivel de crucero la
   restricción publicada del primer fix cuando existe (`entryLevelFl` de `core`), así que una llegada
   generada puede entrar igual de baja. Si eso también molesta, el cambio es del generador de
@@ -585,7 +618,10 @@ tramos que terminan en una altitud, ni esperas, ni intercepción del ILS
 (`packages/sim/src/instructions.ts`). El nivel que ATCsimS calculó para cada fix solo se usa al
 nacer la aeronave, y eso lo corrige N-16.
 
-Lo que la base ya tiene, comprobado el 2026-12-17: 145 tramos, 18 de ellos con `maxSpeedKt`; nueve
+Lo que la base ya tiene, comprobado el 2026-12-17 y otra vez el 2026-12-20 (sin cambios, salvo que el
+ATC retocó VENTANAS1D): 22 procedimientos, 14 SID y 8 STAR, **todos de 17L y configuración SUR**, o
+sea que un ejercicio en NORTE no tiene procedimiento ninguno; 145 tramos, 106 con `minAltFt`, 40 con
+`maxAltFt` y 18 con `maxSpeedKt`; nueve
 esperas (DABIT, IVANN, KADAK, MORPA, PADOP, PEFOR, TBN, TEGEB, UGOLA) con nivel inferior, superior y
 `mclFt`, pero sin geometría —rumbo de acercamiento, sentido del viraje, tiempo o distancia del
 tramo—; nueve aproximaciones con tipo, IAF, DA/MDA y pista, sin geometría del tramo final; y un
@@ -825,26 +861,52 @@ etiquetas de las pistas se dibujan en su posición y nada las acomoda. Se nota m
 grande del tema claro (N-18) y en el momento en que más estorba: varias aeronaves juntas en la
 final. Una posición real las coloca sola y deja que el controlador corrija.
 
-### M-14 · Interruptores del ejercicio: SIVIGATS, LVP y salidas, y pista en uso
-El ejercicio no sabe en qué condiciones se trabaja: `detectOptions` fija `sivigats: false` y
-`lvp: false` y no hay estado para las salidas, así que la planilla y el generador miden siempre con
-los tres en `false`. De las 12 mínimas que cargó el ATC, las 6 que están en millas son justamente las
-de SIVIGATS, de modo que el STCA (N-13) mide con la separación radar provisional y lo declara en vez
-de usar la mínima de la final. Aparte, `runwayInUse` devuelve la primera pista de la configuración,
-que en NORTE es 35L, mientras que las mínimas y las aproximaciones del ATC son de 35R: hay que
-preguntárselo y, mientras conteste, usar la que tiene datos. Lo primero que arregla es la planilla
-del ejercicio; de paso habilita la mínima de aproximación en el STCA. Necesita ATCsimS N-21, para que
-`approachMinimum` distinga «con salidas» (CU-12.1, §13 punto 4).
+### M-14 · Lo que el ejercicio importado ya dice y el radar no usa
+Revisando los dos escenarios en Firestore el 2026-12-20 se ve que el documento de ATCsimS trae más de
+lo que el radar lee: `sivigats` (true en los dos), `runwayInUse` («17L», explícita y no deducida),
+`weather.lvp` (false), `weather.qnhHpa` (1013) y `weather.transitionLevel` («FL110»). El radar usa
+solo el nombre, la configuración, la pista para mostrarla y los vuelos.
 
-### M-15 · Datos de operadores para la voz: mayúsculas y prefijos de más de tres letras
-Dos cosas de la colección `operators`, que es de ATCsimS y este repo solo lee. La primera: la voz
-sintética lee una palabra en mayúsculas como sigla, así que «LAN CHILE» le sale «ele-a-ene, chile».
-Se resolvió aquí con la tabla `SPOKEN_DESIGNATORS` de `packages/comms/src/callsign.ts` —la mayúscula
-marca la sigla, decisión del usuario del 2026-12-20—, pero cada línea de esa tabla es una fila que
-convendría corregir en `/admin` de ATCsimS para que la base diga «Lan Chile», «Sky», «Tam», «Dap»,
-«Lanex», «Rock Smart» y «Ejército»; con eso la tabla sobra. La segunda: `sayCallsign` busca el
-designador con las tres primeras letras, como manda el Doc 8585, y tres filas tienen prefijos que no
-son de tres letras (`FACH` y `DGAC`, de cuatro, y `EJERCITO C`, que parece un nombre cortado). Un
-indicativo militar o de Estado con esos prefijos nunca encuentra su designador y se deletrea entero.
-Se arregla en la base —`MIL` y `EST` ya existen y funcionan— o aceptando prefijos más largos en la
+Eso corrige la premisa con la que se escribió este ítem: **un ejercicio importado sí sabe decir
+SIVIGATS, LVP y pista en uso**, así que el STCA puede medir con la mínima de aproximación que cargó
+el ATC sin esperar nada —`stcaMinimum` (`apps/radar/src/world/safety.ts`) ya elige la fila por pista,
+SIVIGATS, LVP y salidas, de modo que ATCsimS N-21 tampoco hace falta—, y «con salidas» se deduce de
+si el ejercicio tiene algún vuelo `DEPARTURE`. Con 17L, SIVIGATS y sin salidas la fila de la base son
+5 NM; con salidas, 9; con LVP, 15 y 20.
+
+Queda entonces: pasar esos campos del escenario a la definición del ejercicio y de ahí a
+`exerciseSafety`; usar el QNH y el nivel de transición del ejercicio en vez de `DEFAULT_QNH_HPA`
+(1013 fijo, que hoy coincide pero cambia cada nivel reportado si el ATC arma un ejercicio con otro
+QNH); y, para el **tránsito generado**, que `detectOptions` deje de fijar `sivigats: false` y
+`lvp: false`, que es lo que hoy mide mal la planilla. Aparte sigue abierta la pregunta al ATC de qué
+pista está en uso en NORTE: `runwayInUse(nav, configuration)` devuelve la primera de la configuración,
+que es 35L, y las mínimas y aproximaciones de la base son de 35R (CU-12.1, §13 punto 4).
+
+### M-15 · Operadores con prefijo de más de tres letras
+`sayCallsign` busca el designador radiotelefónico con las tres primeras letras del indicativo, como
+manda el Doc 8585, y tres filas de `operators` tienen prefijos que no son de tres letras: `FACH` y
+`DGAC`, de cuatro, y `EJERCITO C`, que parece un nombre cortado. Un indicativo militar o de Estado
+escrito con esos prefijos nunca encuentra su designador y la voz lo deletrea entero. Hoy no afecta a
+nada que se use —ningún vuelo de `sampleFlights` ni de los dos escenarios los nombra, y `MIL` y `EST`
+sí son de tres letras y funcionan—, así que importa solo cuando el ATC arme un ejercicio con tránsito
+militar. Se arregla en la base, en `/admin` de ATCsimS, o aceptando prefijos más largos en la
 búsqueda; lo primero es más limpio (CU-14, §19.1).
+
+Lo otro que tenía este ítem —designadores en mayúsculas que la voz deletreaba, «LAN CHILE» como
+«ele-a-ene, chile»— **lo resolvió el ATC en la base el 2026-12-20**, con la convención de que la
+mayúscula marca la sigla: «Lan Chile», «Sky», «Tam», «Dap», «Fach», «Lan-ex», «Rock-Smart»,
+«Ejército» y KLM como única sigla. La tabla de pronunciación que el radar había puesto esa misma
+tarde se quitó en cuanto se vio la base corregida: habría pisado esos valores.
+
+### M-16 · La pantalla «Datos» llama imposibles a 35 coordenadas correctas
+`impossibleReason` compara cada coordenada contra `PLAUSIBLE_REGION`, una caja pensada para Chile
+continental (lat −60 a −15, lon −115 a −60), y marca como imposible todo lo que queda fuera. El
+2026-12-20, con la base ya corregida, eso son 35 registros y **ninguno está mal**: 32 son aeródromos
+de destino fuera de Chile (EGLL, EDDF, KJFK, SBGR, SAEZ…), cuyo hemisferio norte la caja lee como
+error de signo, y los otros tres son del propio FIR chileno —IRJ y KRILL en la Antártida, a −62 de
+latitud, y SAURI en el Pacífico, a −120 de longitud, camino a Isla de Pascua—. Mientras tanto, los
+errores que la caja sí cazó cuando servía (DEP, TEGEB2 y TOY) ya están corregidos, así que hoy la
+pantalla solo entrega ruido y entierra el único faltante real, el polígono del TMA. Hay que decidir
+la caja nueva: el FIR chileno completo, incluidas la Antártida y la Polinesia, y para los aeródromos
+de destino solo las comprobaciones que delatan un error de carga —coordenada nula, latitud y longitud
+cambiadas— y no la pertenencia a la región (N-01 punto 5, §21).

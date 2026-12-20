@@ -561,7 +561,7 @@ export const en: Messages = {
     provisional: 'The minimum is the provisional ICAO one, pending validation with ATC.',
     stcaOff: 'STCA is off in this exercise.',
     approachGap: {
-      EXERCISE_OPTIONS: 'The approach minimum is not used because the exercise cannot yet state SIVIGATS, LVP or departures.',
+      EXERCISE_OPTIONS: 'The approach minimum is not used because the radar does not yet read SIVIGATS, LVP and departures from the exercise.',
       IN_MINUTES: 'The approach minimum for the runway in use is in minutes: it is not a distance, so STCA cannot measure with it.',
       NO_RUNWAY: 'The database has no approach minimum for the runway in use.',
     },

@@ -2,11 +2,13 @@
  * Parámetros de las redes de seguridad del ejercicio (N-13 punto 2): con qué mínima horizontal mide
  * el STCA y, cuando no es la de la base, por qué no.
  *
- * Las mínimas de aproximación que cargó el ATC son por pista, con SIVIGATS, LVP y salidas. El
- * ejercicio del radar todavía no sabe decir ninguna de las tres (`detectOptions` las fija en
- * `false`), así que mide con la separación radar provisional de `core` y lo declara, en lugar de
- * aplicar una fila que no corresponde. Cuando el ejercicio gane esos interruptores, bastará con
- * pasarlos aquí.
+ * Las mínimas de aproximación que cargó el ATC son por pista, con SIVIGATS, LVP y salidas. Hoy se
+ * llama con `options` en null y se mide con la separación radar provisional de `core`, declarándolo,
+ * en lugar de aplicar una fila que no corresponde.
+ *
+ * Eso es una limitación del radar y no del dato: el escenario de ATCsimS trae `sivigats`,
+ * `runwayInUse` y `weather.lvp`, y «con salidas» se deduce de sus vuelos (comprobado en Firestore el
+ * 2026-12-20). Pasarlos hasta aquí es M-14; la elección de la fila ya está hecha en `stcaMinimum`.
  */
 
 import type { SeparationMinimum } from '@brunosilva9/atcsims-core';

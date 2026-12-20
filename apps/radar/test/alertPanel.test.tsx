@@ -129,7 +129,7 @@ describe('panel de alertas', () => {
     const text = render([]);
     expect(text).toContain('Se mide con 5 NM y 1000 ft, 120 s de anticipación.');
     expect(text).toContain('provisional de OACI');
-    expect(text).toContain('no sabe decir si hay SIVIGATS, LVP ni salidas');
+    expect(text).toContain('el radar todavía no lee del ejercicio si hay SIVIGATS, LVP y salidas');
 
     // Con la mínima puesta por el instructor no hay nada que declarar de la de aproximación.
     const propia = textOf(render([], withHorizontalNm(DEFAULT_SAFETY, 3)));

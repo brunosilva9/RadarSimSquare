@@ -8,7 +8,6 @@ import {
   sayFix,
   sayFrequency,
   spell,
-  spokenDesignator,
 } from '../src/index.js';
 
 describe('números como en radio (REQUISITOS §19.1)', () => {
@@ -56,26 +55,23 @@ describe('números como en radio (REQUISITOS §19.1)', () => {
 });
 
 describe('indicativo (REQUISITOS §19.1)', () => {
-  /** Los designadores tal como están en la base compartida. */
+  /** Los designadores tal como los dejó el ATC en la base el 2026-12-20. */
   const telephony = (prefix: string): string | null =>
-    ({ LAN: 'LAN CHILE', SKU: 'SKY', KLM: 'KLM', AAL: 'American' })[prefix] ?? null;
+    ({ LAN: 'Lan Chile', SKU: 'Sky', KLM: 'KLM', AAL: 'American' })[prefix] ?? null;
 
   it('con designador radiotelefónico: designador y número cifra por cifra', () => {
     expect(sayCallsign('LAN345', telephony, 'es')).toEqual({ text: 'LAN345', speech: 'Lan Chile tres cuatro cinco', telephony: true });
     expect(sayCallsign('sku1093', telephony, 'en')).toEqual({ text: 'SKU1093', speech: 'Sky one zero niner tree', telephony: true });
   });
 
-  it('la mayúscula marca la sigla: KLM se deletrea y lo que es palabra se dice entero', () => {
-    // La voz lee lo que recibe: en mayúsculas lo deletrea, que es lo que se dice en radio.
+  it('el designador va a la voz tal como está en la base: la mayúscula marca la sigla', () => {
+    // La voz lee lo que recibe: en mayúsculas lo deletrea, que es lo que se dice en radio con KLM.
+    // Aquí no se corrige ninguna grafía; si una suena mal, se arregla en la base.
     expect(sayCallsign('KLM701', telephony, 'es').speech).toBe('KLM siete cero uno');
     expect(sayCallsign('AAL101', telephony, 'es').speech).toBe('American uno cero uno');
-    expect(spokenDesignator('LAN CHILE')).toBe('Lan Chile');
-    expect(spokenDesignator('KLM')).toBe('KLM');
-    // Lo que la base ya escribe bien pasa tal cual, sin tabla.
-    expect(spokenDesignator('Air Canada')).toBe('Air Canada');
   });
 
-  it('el texto escrito es el de la base, aunque se diga de otra forma', () => {
+  it('el texto escrito es el del indicativo, no el del designador', () => {
     expect(sayCallsign('LAN345', telephony, 'es').text).toBe('LAN345');
     expect(sayCallsign('LAN345', telephony, 'es').telephony).toBe(true);
   });
