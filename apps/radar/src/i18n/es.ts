@@ -299,6 +299,7 @@ export const es = {
       DEPARTURE_START_ALTITUDE: 'arranca a {{detail}} ft: no hay elevación del aeródromo',
       CLIMBS_TO_REQUESTED_LEVEL: 'sube sola a su nivel de crucero',
       HEADING_TO_CENTER: 'tras el único fix con coordenadas, mantiene rumbo al centro',
+      ENTERS_AT_CRUISE_LEVEL: 'entra a su nivel de crucero y baja cuando se le autorice; en las fichas de ATCsimS cruzaba {{detail}}',
     },
     atcsims: {
       link: 'Enlace del ejercicio',

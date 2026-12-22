@@ -512,7 +512,9 @@ cuarto piden mirarlos en pantalla.
 
 ### N-16 · Nivel de entrada de las llegadas de un ejercicio de ATCsimS
 
-**Estado.** Listo — el dato está comprobado en la base y no necesita nada de ATCsimS.
+**Estado.** En verificación — los cinco puntos están hechos el 22 de diciembre de 2026, con su
+prueba; falta que el ATC abra en la posición radar el ejercicio que informó y vea la llegada entrar
+a FL240.
 
 **Cubre.** CU-10, CU-13, CU-16; EO-11.
 
@@ -580,15 +582,23 @@ Las ventanas de altitud de los procedimientos las vuela N-17 (M-02).
 - Prueba automática en verde del punto 5, determinista con la misma semilla.
 - La preparación anuncia el mismo nivel que después muestra la etiqueta.
 
-**Decisiones pendientes.**
+**Hecho.** `fromScenario` (`apps/radar/src/world/exercise.ts`) toma el nivel de crucero para todos
+los vuelos y guarda aparte, en `profileEntry`, el fix y el nivel del perfil cuando difieren. Al
+ubicar el vuelo se declara el supuesto `ENTERS_AT_CRUISE_LEVEL`, con el nivel en pies hasta la
+altitud de transición y en nivel de vuelo encima: «entra a su nivel de crucero y baja cuando se le
+autorice; en las fichas de ATCsimS cruzaba VTN 10000 ft». La columna «Nivel» de la preparación ya
+mostraba `levelFt`, que ahora es el de crucero, igual que el nivel autorizado de la etiqueta.
 
-- Si además hace falta una casilla en la preparación para entrar con el perfil de ATCsimS en vez del
-  nivel de crucero. Mientras no se decida, solo el nivel de crucero.
-- Qué gana cuando la ventana publicada del primer fix está **por encima** del nivel de crucero, como
-  ASIMO7D con 25000/25000 y un crucero de FL240. Propuesta: entra a su nivel de crucero igual, porque
-  es el que eligió el instructor y el que el controlador verá autorizado, y se declara el supuesto
-  como en el punto 3; subirla a cumplir una ventana que nadie le autorizó sería inventar una
-  autorización. A confirmar con el ATC.
+**Decisiones.** Se aplicaron las propuestas el 22 de diciembre de 2026, a confirmar por el ATC al
+verificar:
+
+- Sin casilla en la preparación para entrar con el perfil de ATCsimS: solo el nivel de crucero.
+- Con la ventana del primer fix **por encima** del crucero (ASIMO7D, 25000/25000 con FL240), entra a
+  su crucero igual y se declara el supuesto: subirla a cumplir una ventana que nadie le autorizó
+  sería inventar una autorización.
+
+**Pendiente fuera de este ítem.**
+
 - El tránsito del generador no cambia con este ítem: ATCsimS le asigna como nivel de crucero la
   restricción publicada del primer fix cuando existe (`entryLevelFl` de `core`), así que una llegada
   generada puede entrar igual de baja. Si eso también molesta, el cambio es del generador de
@@ -616,7 +626,7 @@ Hoy el motor vuela solo la ruta lateral: `AircraftState.route` es una lista de f
 `dynamics.ts` pasa al siguiente al cruzarlo. No hay ventanas de altitud, ni velocidades máximas, ni
 tramos que terminan en una altitud, ni esperas, ni intercepción del ILS
 (`packages/sim/src/instructions.ts`). El nivel que ATCsimS calculó para cada fix solo se usa al
-nacer la aeronave, y eso lo corrige N-16.
+nacer la aeronave, y desde N-16 ni eso: la llegada entra a su crucero.
 
 Lo que la base ya tiene, comprobado el 2026-12-17 y otra vez el 2026-12-20 (sin cambios, salvo que el
 ATC retocó VENTANAS1D): 22 procedimientos, 14 SID y 8 STAR, **todos de 17L y configuración SUR**, o
@@ -665,7 +675,7 @@ arma con lo que hay.
   carga en el `/admin` de ATCsimS y se redacta como ítem para allá.
 
 **Depende de.** ATCsimS M-11 (geometría de las aproximaciones) para el punto 5; los puntos 1, 2, 3,
-6 y 7 no la necesitan. Conviene hacer N-16 antes.
+6 y 7 no la necesitan. N-16, que fija el nivel con que entra cada llegada, ya está hecho.
 
 ### N-18 · Tema claro y ajustes de presentación del scope
 

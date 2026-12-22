@@ -28,7 +28,7 @@ describe('definición del ejercicio', () => {
     const spec = { id: 'F01', callsign: 'LAN1', icaoType: 'A320', planTasKt: 450, position: { x: 1, y: 2 }, pressureAltFt: 18000, headingDeg: 90, route: [], squawk: '5110', transponderOn: true, modeSAddress: null, flightId: null };
     const plan = { id: 'F01', callsign: 'LAN1', icaoType: 'A320', wake: null, rules: 'I' as const, adep: 'SPJC', ades: 'SCEL', route: [], procedure: null, requestedLevelFt: 18000, tasKt: 450, assignedCode: '5110', clearedLevelFt: 18000 };
     const traffic: ExerciseTraffic = {
-      placed: [{ flight: { id: 'F01', callsign: 'LAN1', ssr: '5110', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', kind: 'ARRIVAL', procedureIdent: null, route: ['ALFA'], entryTime: 662, levelFt: 18000 }, entryStep: 480, spec, plan, assumptions: [] }],
+      placed: [{ flight: { id: 'F01', callsign: 'LAN1', ssr: '5110', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', kind: 'ARRIVAL', procedureIdent: null, route: ['ALFA'], entryTime: 662, levelFt: 18000, profileEntry: null }, entryStep: 480, spec, plan, assumptions: [] }],
       unplaced: [],
     };
     const result = { seed: 'usada', flights: [], encounters: [], attempts: 1, matched: true, shortfall: [], notes: [], report: {} } as unknown as GeneratorResult;

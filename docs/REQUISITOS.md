@@ -982,8 +982,9 @@ Las posiciones de las aeronaves **no se guardan en ninguna parte**: cada puesto 
 - **Base de navegación viva:** toda corrección hecha en `/admin` la ve el radar en la siguiente
   sesión, sin publicar nada.
 - **Banco de ejercicios:** un ejercicio de fichas se puede «jugar» en radar. Conversión de cada
-  `Flight`: tipo y matrícula → plan de vuelo; primer tramo, hora, nivel y velocidad → posición
-  inicial interpolada sobre la STAR o la ruta; procedimiento asignado → ruta autorizada. Un vuelo
+  `Flight`: tipo y matrícula → plan de vuelo; primer tramo, hora y velocidad → posición
+  inicial interpolada sobre la STAR o la ruta; nivel de crucero → nivel de entrada y nivel
+  autorizado (el del perfil del primer fix se declara si difiere, N-16); procedimiento asignado → ruta autorizada. Un vuelo
   cuya `entryTime` es posterior al inicio aparece en su fix de entrada a esa hora. Un vuelo cuyo
   primer fix no tiene coordenadas no se crea: se lista junto con el motivo.
 - **Motor y mínimas:** las mismas tablas de performance y de separación, a través de `core`.

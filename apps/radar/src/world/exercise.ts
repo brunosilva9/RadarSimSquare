@@ -4,7 +4,9 @@
  * simulador a su hora y en su plan de vuelo.
  *
  * Se respeta lo que el vuelo significa en ATCsimS: una llegada cruza el primer fix de su STAR a la
- * hora de entrada y a su nivel; una salida sube hasta su nivel de crucero. Lo que no se puede
+ * hora de entrada; una salida sube hasta su nivel de crucero. El nivel de una llegada es el de
+ * crucero y no el del perfil de ATCsimS (N-16): el ejercicio de fichas pregunta a qué nivel cruza
+ * cada fix, pero en una posición radar el descenso lo autoriza el controlador. Lo que no se puede
  * ubicar se lista con el motivo y lo que se supone se declara junto al vuelo: no se rellena un
  * hueco de la base en silencio.
  */
@@ -41,8 +43,13 @@ export interface ExerciseFlight {
   /** Fixes de la ruta; null = los del procedimiento. Un escenario los trae ya calculados. */
   readonly route: readonly string[] | null;
   readonly entryTime: UtcMinutes;
-  /** Llegada y sobrevuelo: el nivel al cruzar el primer fix. Salida: el de crucero pedido. */
+  /** El nivel de crucero: al que entra una llegada o un sobrevuelo, y al que sube una salida. */
   readonly levelFt: number;
+  /**
+   * Llegada o sobrevuelo de un escenario cuyo perfil de ATCsimS cruzaba el primer fix a otro nivel
+   * que el de crucero (N-16). No se vuela: se declara junto al vuelo.
+   */
+  readonly profileEntry: { readonly fix: string; readonly levelFt: number } | null;
 }
 
 /** Los vuelos del generador no traen identificador: se numeran en el orden en que salieron. */
@@ -60,12 +67,19 @@ export function fromGenerated(flights: readonly GeneratedFlight[]): ExerciseFlig
     route: null,
     entryTime: g.entryTime,
     levelFt: g.levelFl * 100,
+    profileEntry: null,
   }));
 }
 
-/** Los de un escenario ya calculado en ATCsimS: la ruta y el nivel de entrada salen de sus tramos. */
+/** Los de un escenario ya calculado en ATCsimS: la ruta sale de sus tramos y el nivel, del crucero. */
 export function fromScenario(flights: readonly Flight[]): ExerciseFlight[] {
-  return flights.map((f) => ({
+  return flights.map((f) => {
+    const first = f.legs[0];
+    const profileEntry =
+      f.kind !== 'DEPARTURE' && first !== undefined && first.levelFt !== null && first.levelFt !== f.cruiseLevelFt
+        ? { fix: first.fix, levelFt: first.levelFt }
+        : null;
+    return {
     id: f.id,
     callsign: f.callsign,
     ssr: f.ssr,
@@ -77,8 +91,10 @@ export function fromScenario(flights: readonly Flight[]): ExerciseFlight[] {
     procedureIdent: f.procedureIdent,
     route: f.legs.length > 0 ? f.legs.map((l) => l.fix) : null,
     entryTime: f.entryTime,
-    levelFt: f.kind === 'DEPARTURE' ? f.cruiseLevelFt : (f.legs[0]?.levelFt ?? f.cruiseLevelFt),
-  }));
+    levelFt: f.cruiseLevelFt,
+    profileEntry,
+    };
+  });
 }
 
 /** Por qué un vuelo no entra al ejercicio. `detail` dice el dato que falta. */
@@ -107,7 +123,12 @@ export type PlacementAssumption =
   /** Sin restricciones de SID en la etapa 1: sube hasta su nivel de crucero sin que se lo instruyan. */
   | 'CLIMBS_TO_REQUESTED_LEVEL'
   /** La ruta tiene un solo fix con coordenadas: después de él mantiene el rumbo hacia el centro del plano. */
-  | 'HEADING_TO_CENTER';
+  | 'HEADING_TO_CENTER'
+  /**
+   * Entra a su nivel de crucero aunque el perfil de ATCsimS cruzaba el primer fix a otro nivel: el
+   * descenso lo autoriza el controlador (N-16). `detail`: el fix y ese nivel, «VTN 10000 ft».
+   */
+  | 'ENTERS_AT_CRUISE_LEVEL';
 
 export interface FlightAssumption {
   readonly code: PlacementAssumption;
@@ -139,6 +160,11 @@ export interface ExerciseTraffic {
 export const EXERCISE_AUTHOR = 'exercise';
 
 const CENTER: PlanePoint = { x: 0, y: 0 };
+
+/** Como lo lee el controlador: pies hasta la altitud de transición, nivel de vuelo encima. */
+function levelText(levelFt: number, transitionAltitudeFt: number | null): string {
+  return transitionAltitudeFt !== null && levelFt > transitionAltitudeFt ? `FL${String(Math.round(levelFt / 100)).padStart(3, '0')}` : `${levelFt} ft`;
+}
 
 type Outcome =
   | { readonly ok: true; readonly placed: PlacedFlight }
@@ -199,6 +225,10 @@ function place(nav: NavBase, world: RadarWorld, flight: ExerciseFlight, startTim
     }
     position = first.fix;
     pressureAltFt = flight.levelFt;
+    if (flight.profileEntry !== null) {
+      const { fix, levelFt } = flight.profileEntry;
+      assumptions.push({ code: 'ENTERS_AT_CRUISE_LEVEL', detail: `${fix} ${levelText(levelFt, nav.tma?.transitionAltitudeFt ?? null)}` });
+    }
     const next = positioned[1];
     if (next === undefined) {
       assumptions.push({ code: 'HEADING_TO_CENTER', detail: null });

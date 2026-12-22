@@ -472,7 +472,8 @@ controlar y cerrar.
   de la pista que no está en uso. La vista previa muestra los vuelos que entran, con lo supuesto, y
   los que no, con el motivo. La demostración sigue como segunda opción.
 - **Ubicar** (`world/exercise.ts`). Una llegada aparece sobre el primer fix de su STAR a su hora y
-  a su nivel de entrada, como en ATCsimS; una salida, en el punto del aeródromo, a su elevación (o,
+  a su nivel de crucero, autorizada ahí: el descenso lo da el controlador. Si el perfil de ATCsimS
+  cruzaba ese fix a otro nivel, se declara como supuesto (N-16). Una salida, en el punto del aeródromo, a su elevación (o,
   si falta, al nivel más bajo de la tabla de performance, como supuesto declarado), y sube sola a
   su crucero. Cada vuelo entra al
   motor como evento `ENTER` en su paso, así que entra igual al repetir. La semilla del motor se

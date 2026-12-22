@@ -295,6 +295,7 @@ export const en: Messages = {
       DEPARTURE_START_ALTITUDE: 'starts at {{detail}} ft: there is no aerodrome elevation',
       CLIMBS_TO_REQUESTED_LEVEL: 'climbs to its cruise level on its own',
       HEADING_TO_CENTER: 'after its only fix with coordinates, keeps a heading to the center',
+      ENTERS_AT_CRUISE_LEVEL: 'enters at its cruise level and descends when cleared; on the ATCsimS strips it crossed {{detail}}',
     },
     atcsims: {
       link: 'Exercise link',

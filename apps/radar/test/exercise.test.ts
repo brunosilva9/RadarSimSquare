@@ -82,6 +82,7 @@ function flight(overrides: Partial<ExerciseFlight> & Pick<ExerciseFlight, 'id'>)
     route: null,
     entryTime: START + 5,
     levelFt: 18_000,
+    profileEntry: null,
     ...overrides,
   };
 }
@@ -92,11 +93,11 @@ describe('de ATCsimS al ejercicio', () => {
       { callsign: 'LAN100', ssr: '5110', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', registration: null, kind: 'ARRIVAL', procedureIdent: 'ALFA1A', entryTime: 725, levelFl: 180 },
     ];
     expect(fromGenerated(generated)).toEqual([
-      { id: 'F01', callsign: 'LAN100', ssr: '5110', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', kind: 'ARRIVAL', procedureIdent: 'ALFA1A', route: null, entryTime: 725, levelFt: 18_000 },
+      { id: 'F01', callsign: 'LAN100', ssr: '5110', icaoType: 'A320', tasKt: 450, adep: 'SPJC', ades: 'SCEL', kind: 'ARRIVAL', procedureIdent: 'ALFA1A', route: null, entryTime: 725, levelFt: 18_000, profileEntry: null },
     ]);
   });
 
-  it('los de un escenario traen la ruta y el nivel de entrada de sus tramos', () => {
+  it('los de un escenario traen la ruta de sus tramos y entran a su nivel de crucero (N-16)', () => {
     const leg = (seq: number, fixIdent: string, levelFt: number) => ({ seq, fix: fixIdent, levelFt, eto: 725 + seq, revisedEto: null, ato: null, gsKt: 300, sourceGsKt: null, legDistNm: 15, legTimeMin: 3, delayMin: 0, assignedSpeedKt: null, restriction: null });
     const scenarioFlight = {
       id: 'abc',
@@ -117,7 +118,15 @@ describe('de ATCsimS al ejercicio', () => {
       legs: [leg(1, 'ALFA', 19_000), leg(2, 'BRAVO', 15_000)],
     } as unknown as Flight;
     const [converted] = fromScenario([scenarioFlight]);
-    expect(converted).toMatchObject({ id: 'abc', route: ['ALFA', 'BRAVO'], levelFt: 19_000 });
+    // El perfil de ATCsimS cruza ALFA a 19000 ft: queda anotado, pero entra a su crucero.
+    expect(converted).toMatchObject({ id: 'abc', route: ['ALFA', 'BRAVO'], levelFt: 21_000, profileEntry: { fix: 'ALFA', levelFt: 19_000 } });
+
+    const atCruise = { ...scenarioFlight, legs: [leg(1, 'ALFA', 21_000), leg(2, 'BRAVO', 15_000)] } as unknown as Flight;
+    const departure = { ...scenarioFlight, kind: 'DEPARTURE', legs: [leg(1, 'DELTA', 6_000)] } as unknown as Flight;
+    const [same, out] = fromScenario([atCruise, { ...departure, id: 'dep' } as Flight]);
+    expect(same).toMatchObject({ levelFt: 21_000, profileEntry: null });
+    // Una salida sube a su crucero, como hasta ahora: su primer tramo no es un nivel de entrada.
+    expect(out).toMatchObject({ levelFt: 21_000, profileEntry: null });
   });
 });
 
@@ -139,6 +148,23 @@ describe('ubicar los vuelos', () => {
     expect(arrival.spec.targetAltFt).toBeUndefined();
     expect(arrival.plan).toMatchObject({ id: 'A', route: ['ALFA', 'BRAVO', 'CHARLY'], procedure: 'ALFA1A', assignedCode: '5110', clearedLevelFt: 18_000 });
     expect(arrival.assumptions).toEqual([]);
+  });
+
+  it('si el perfil de ATCsimS la bajaba en el primer fix, entra a su crucero, autorizada ahí, y lo declara una vez (N-16)', () => {
+    // El caso que informó el ATC: FL240 de crucero y 10000 ft en el primer fix por el techo de la STAR.
+    const reported = flight({ id: 'A', levelFt: 24_000, profileEntry: { fix: 'ALFA', levelFt: 10_000 } });
+    // Y el contrario, ASIMO7D: la ventana del primer fix por encima del crucero.
+    const above = flight({ id: 'B', ssr: '5111', levelFt: 24_000, profileEntry: { fix: 'ALFA', levelFt: 25_000 } });
+    const { placed } = placeFlights(n, world, [reported, above], START);
+    const [a, b] = placed;
+    if (a === undefined || b === undefined) throw new Error('no entraron');
+    expect(a.spec.pressureAltFt).toBe(24_000);
+    expect(a.spec.targetAltFt).toBeUndefined();
+    expect(a.plan).toMatchObject({ requestedLevelFt: 24_000, clearedLevelFt: 24_000 });
+    // Pies hasta la altitud de transición de la base y nivel de vuelo encima, como en la etiqueta.
+    expect(a.assumptions).toEqual([{ code: 'ENTERS_AT_CRUISE_LEVEL', detail: 'ALFA 10000 ft' }]);
+    expect(b.spec.pressureAltFt).toBe(24_000);
+    expect(b.assumptions).toEqual([{ code: 'ENTERS_AT_CRUISE_LEVEL', detail: 'ALFA FL250' }]);
   });
 
   it('si el primer fix no tiene coordenadas, entra por el siguiente que sí y lo declara', () => {
