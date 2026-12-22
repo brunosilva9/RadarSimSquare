@@ -132,6 +132,10 @@ export function useRadio(input: RadioInput) {
     }
   }, [frame, log, t]);
 
+  // Al dejar la posición radar la radio se calla: si el piloto estaba hablando, el navegador sigue
+  // hablando solo y el soplido quedaría sonando sin nadie que lo cierre.
+  useEffect(() => () => voice.cancel(), [voice]);
+
   const reset = useCallback(() => {
     sent.current.clear();
     knownAlerts.current.clear();

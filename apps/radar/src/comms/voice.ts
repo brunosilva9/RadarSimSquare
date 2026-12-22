@@ -8,6 +8,12 @@
  *
  * Cada piloto tiene su voz: la elección, el tono y la velocidad salen de su indicativo, así que la
  * misma aeronave suena igual toda la sesión.
+ *
+ * El soplido es lo único que suena en bucle, así que es lo único que puede quedarse sonando solo.
+ * `speechSynthesis` no es de fiar avisando el final —cancelar mientras habla, una voz del sistema
+ * que no manda `end`, la pestaña en segundo plano—, de modo que nada depende de un solo aviso: lo
+ * apagan el final del enunciado, la transmisión siguiente, `cancel` y un techo programado en el
+ * propio audio.
  */
 
 import type { Language } from '@atcsims-radar/comms';
@@ -30,6 +36,7 @@ export interface PilotVoice {
   /** Si el navegador puede hablar. */
   readonly available: boolean;
   speak(text: string, language: Language, pilotKey: string): void;
+  /** Calla al piloto y corta el soplido, haya avisado o no el navegador. */
   cancel(): void;
 }
 
@@ -39,6 +46,15 @@ const FALLBACK_LANG: Readonly<Record<Language, string>> = { es: 'es-CL', en: 'en
 /** Volumen del soplido de fondo y del squelch. */
 const HISS_GAIN = 0.025;
 const SQUELCH_GAIN = 0.12;
+
+/**
+ * Techo del soplido, para el caso en que el navegador nunca avise que la voz terminó. Se estima por
+ * lo bajo —ocho caracteres por segundo, con tres de margen— porque es un techo y no una duración:
+ * sobra para cualquier colación y, si el aviso no llega, el ruido se corta igual.
+ */
+const HISS_CPS = 8;
+const HISS_MARGIN_S = 3;
+const HISS_MAX_S = 20;
 
 export function browserVoiceEnvironment(): VoiceEnvironment {
   const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -59,6 +75,18 @@ export function createPilotVoice(env: VoiceEnvironment = browserVoiceEnvironment
     return audio;
   };
 
+  // El soplido vivo, para poder cortarlo desde fuera del enunciado que lo encendió. Solo habla un
+  // piloto a la vez, así que hay uno como máximo.
+  let live: (() => void) | null = null;
+  const stopHiss = (): void => {
+    const stop = live;
+    live = null;
+    stop?.();
+  };
+  // Época de la radio: `cancel` la cambia, y un `onstart` que llegue después —el aviso puede venir
+  // tarde— pertenece a una transmisión que ya no existe y no enciende nada.
+  let epoch = 0;
+
   return {
     available: env.synth !== null,
     speak(text, language, pilotKey) {
@@ -73,16 +101,28 @@ export function createPilotVoice(env: VoiceEnvironment = browserVoiceEnvironment
       // Tono de 0,85 a 1,15 y velocidad de 1,0 a 1,2: la radio se habla rápido.
       utterance.pitch = 0.85 + ((hash >>> 3) % 31) / 100;
       utterance.rate = 1 + ((hash >>> 8) % 21) / 100;
-      let hiss: (() => void) | null = null;
+      const born = epoch;
+      let mine: (() => void) | null = null;
+      let closed = false;
       utterance.onstart = () => {
+        if (born !== epoch || closed) return;
         const ctx = context();
         if (ctx === null) return;
         squelch(ctx);
-        hiss = startHiss(ctx);
+        // La transmisión anterior cierra aunque su aviso de final se haya perdido.
+        stopHiss();
+        mine = startHiss(ctx, hissSeconds(text));
+        live = mine;
       };
+      // `onend` y `onerror` pueden llegar los dos: el cierre es una sola vez, para que no suene dos
+      // veces el clic.
       const close = () => {
-        hiss?.();
-        hiss = null;
+        if (closed) return;
+        closed = true;
+        if (mine === null) return;
+        if (live === mine) live = null;
+        mine();
+        mine = null;
         const ctx = context();
         if (ctx !== null) squelch(ctx);
       };
@@ -91,6 +131,8 @@ export function createPilotVoice(env: VoiceEnvironment = browserVoiceEnvironment
       synth.speak(utterance);
     },
     cancel() {
+      epoch++;
+      stopHiss();
       env.synth?.cancel();
     },
   };
@@ -104,6 +146,10 @@ export function hashOf(text: string): number {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h >>> 0;
+}
+
+function hissSeconds(text: string): number {
+  return Math.min(HISS_MAX_S, HISS_MARGIN_S + text.length / HISS_CPS);
 }
 
 function noise(ctx: AudioContext, seconds: number): AudioBuffer {
@@ -133,7 +179,7 @@ function squelch(ctx: AudioContext): void {
   source.start();
 }
 
-function startHiss(ctx: AudioContext): () => void {
+function startHiss(ctx: AudioContext, seconds: number): () => void {
   const source = ctx.createBufferSource();
   source.buffer = noise(ctx, 1);
   source.loop = true;
@@ -141,6 +187,9 @@ function startHiss(ctx: AudioContext): () => void {
   gain.gain.value = HISS_GAIN;
   source.connect(radioBand(ctx)).connect(gain).connect(ctx.destination);
   source.start();
+  // El techo se programa en el audio y no con un temporizador: el `setTimeout` de una pestaña en
+  // segundo plano se retrasa, y la agenda del AudioContext no.
+  source.stop(ctx.currentTime + seconds);
   return () => {
     try {
       source.stop();

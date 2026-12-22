@@ -32,7 +32,64 @@ const VOICES = [
   { name: 'Samantha', lang: 'en-US' },
 ];
 
-function fakeEnvironment(voices: readonly { name: string; lang: string }[] = VOICES) {
+/** Una fuente del AudioContext falso: interesa si está en bucle y cuándo se la mandó parar. */
+interface FakeSource {
+  loop: boolean;
+  started: boolean;
+  disconnected: boolean;
+  buffer: unknown;
+  readonly stops: number[];
+  connect(next: unknown): unknown;
+  disconnect(): void;
+  start(): void;
+  stop(at?: number): void;
+}
+
+/**
+ * AudioContext falso: no suena nada, pero deja ver qué fuentes se crearon, cuáles están en bucle
+ * —el soplido— y cuándo se las detuvo. Es lo que hace comprobable que el ruido no se queda solo.
+ */
+function fakeAudio() {
+  const sources: FakeSource[] = [];
+  const sink = { connect: (next: unknown) => next, disconnect: () => undefined };
+  const ctx = {
+    state: 'running',
+    currentTime: 0,
+    sampleRate: 8000,
+    destination: sink,
+    resume: () => Promise.resolve(),
+    createBuffer: (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+    createGain: () => ({
+      ...sink,
+      gain: { value: 0, setValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined },
+    }),
+    createBiquadFilter: () => ({ ...sink, type: '', frequency: { value: 0 }, Q: { value: 0 } }),
+    createBufferSource: () => {
+      const source: FakeSource = {
+        loop: false,
+        started: false,
+        disconnected: false,
+        buffer: null,
+        stops: [],
+        connect: (next) => next,
+        disconnect: () => {
+          source.disconnected = true;
+        },
+        start: () => {
+          source.started = true;
+        },
+        stop: (at) => {
+          source.stops.push(at ?? 0);
+        },
+      };
+      sources.push(source);
+      return source;
+    },
+  };
+  return { context: () => ctx as unknown as AudioContext, hisses: () => sources.filter((s) => s.loop) };
+}
+
+function fakeEnvironment(voices: readonly { name: string; lang: string }[] = VOICES, audio: ReturnType<typeof fakeAudio> | null = null) {
   const spoken: FakeUtterance[] = [];
   let cancelled = 0;
   const synth: SpeechSynth = {
@@ -48,7 +105,7 @@ function fakeEnvironment(voices: readonly { name: string; lang: string }[] = VOI
     synth,
     createUtterance: (text) =>
       ({ text, lang: '', voice: null, pitch: 1, rate: 1, onstart: null, onend: null, onerror: null }) as unknown as SpeechSynthesisUtterance,
-    createAudioContext: null,
+    createAudioContext: audio === null ? null : audio.context,
   };
   return { env, spoken, cancelled: () => cancelled };
 }
@@ -103,6 +160,70 @@ describe('voz del piloto', () => {
     expect(fake.spoken).toEqual([]);
     voice.cancel();
     expect(fake.cancelled()).toBe(1);
+  });
+
+  it('cancelar corta el soplido aunque el navegador nunca avise el final', () => {
+    const audio = fakeAudio();
+    const fake = fakeEnvironment(VOICES, audio);
+    const voice = createPilotVoice(fake.env);
+    voice.speak('rumbo 090', 'es', 'LAN123');
+    fake.spoken[0]?.onstart?.();
+    const [hiss] = audio.hisses();
+    expect(hiss?.started).toBe(true);
+    expect(hiss?.disconnected).toBe(false);
+    voice.cancel();
+    expect(hiss?.disconnected).toBe(true);
+    expect(hiss?.stops).toContain(0);
+  });
+
+  it('la transmisión siguiente apaga el soplido de la anterior', () => {
+    const audio = fakeAudio();
+    const fake = fakeEnvironment(VOICES, audio);
+    const voice = createPilotVoice(fake.env);
+    voice.speak('rumbo 090', 'es', 'LAN123');
+    fake.spoken[0]?.onstart?.();
+    // Sin `onend`: el navegador se comió el aviso de la primera.
+    voice.speak('ascienda nivel 120', 'es', 'SKU45');
+    fake.spoken[1]?.onstart?.();
+    const [first, second] = audio.hisses();
+    expect(first?.disconnected).toBe(true);
+    expect(second?.disconnected).toBe(false);
+    // Y cerrar la segunda no reabre nada: queda la frecuencia en silencio.
+    fake.spoken[1]?.onend?.();
+    expect(second?.disconnected).toBe(true);
+  });
+
+  it('el soplido lleva un techo programado, por si no llega ningún aviso', () => {
+    const audio = fakeAudio();
+    const fake = fakeEnvironment(VOICES, audio);
+    createPilotVoice(fake.env).speak('rumbo 090', 'es', 'LAN123');
+    fake.spoken[0]?.onstart?.();
+    const ceiling = audio.hisses()[0]?.stops[0] ?? 0;
+    expect(ceiling).toBeGreaterThan(0);
+    expect(ceiling).toBeLessThanOrEqual(20);
+  });
+
+  it('un aviso de inicio que llega después de cancelar no enciende el soplido', () => {
+    const audio = fakeAudio();
+    const fake = fakeEnvironment(VOICES, audio);
+    const voice = createPilotVoice(fake.env);
+    voice.speak('rumbo 090', 'es', 'LAN123');
+    voice.cancel();
+    fake.spoken[0]?.onstart?.();
+    expect(audio.hisses()).toEqual([]);
+  });
+
+  it('cerrar dos veces la misma transmisión no suena dos veces', () => {
+    const audio = fakeAudio();
+    const fake = fakeEnvironment(VOICES, audio);
+    createPilotVoice(fake.env).speak('rumbo 090', 'es', 'LAN123');
+    fake.spoken[0]?.onstart?.();
+    const before = audio.hisses().length;
+    fake.spoken[0]?.onend?.();
+    const stops = audio.hisses()[0]?.stops.length ?? 0;
+    fake.spoken[0]?.onerror?.();
+    expect(audio.hisses().length).toBe(before);
+    expect(audio.hisses()[0]?.stops.length).toBe(stops);
   });
 
   it('sin síntesis de voz no está disponible y no hace nada', () => {
