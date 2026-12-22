@@ -1175,7 +1175,7 @@ Chile. Estado verificado en Firestore el 2026-12-08, en orden de prioridad:
 | 6 | Umbrales de pista (lat/lon, elevación) | No existen | Pistas en pantalla, aproximaciones, salidas | AIP AD 2 SCEL | N-13 |
 | 7 | Variación magnética | No existe | Rumbos magnéticos (sin ella se trabaja en verdaderos y se avisa) | AIP AD 2 SCEL | N-13 |
 | 8 | Polígono del TMA y sectores | No existe (`tma` solo trae configuración) | Límites en pantalla, handover | AIP ENR 2.1 | N-05 (TMA) y M-14 (sectores) |
-| 9 | Geometría de esperas | 9 esperas con niveles, sin rumbo de acercamiento, sentido de viraje ni tiempo de alejamiento | Esperas en pantalla y en el modelo de vuelo | Cartas STAR / ENR | M-11 |
+| 9 | Geometría de esperas | 9 esperas con niveles, sin rumbo de acercamiento, sentido de viraje ni tiempo de alejamiento | Esperas en pantalla y en el modelo de vuelo | Cartas STAR / ENR | N-27 (M-11) |
 | 10 | Geometría de aproximaciones | 9 cartas con IAF y DA/MDA, sin curso final, FAF/FAP ni ángulo de senda | Intercepción del ILS (etapa 2) | AIP AD 2 SCEL, cartas IAC | M-11 |
 | 11 | Designador radiotelefónico de operadores | No existe en `operators` | Voz con indicativo correcto (se lee el código OACI mientras tanto) | Doc 8585 OACI | N-15 |
 | 12 | Áreas restringidas / peligrosas | No existen | APW | AIP ENR 5.1 | N-23 |

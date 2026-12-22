@@ -669,7 +669,7 @@ referencia de su alcance y su estado. Este repositorio no los edita.
 | A-3 | N-14 (cerrado) | Tipos de `radars`, `aerodromes`, `operators`, `units`, `approaches` y `tma` en `core` | N-02 (retira los tipos locales) |
 | A-4 | N-16 (cerrado) | Rol `pseudopiloto` y reglas de las colecciones `radar*` (anexo B) | N-08 y N-09 |
 | A-5 | N-15 | Designador radiotelefónico (`telephony`) en `operators` | N-07 |
-| A-6 | M-11 | Geometría de esperas y aproximaciones | N-17 (M-02), puntos 4 y 5 |
+| A-6 | N-27 (M-11) y M-11 | Geometría de las esperas (N-27) y de las aproximaciones (M-11) | N-21 (N-27); N-17 (M-02), punto 5 (M-11) |
 | A-7 | N-23 (M-12) y M-14 | Altitudes mínimas de vigilancia y áreas restringidas (N-23); sectores de control (M-14) | M-04 y M-05 (N-23); M-14 quedó sin uso al descartarse M-01 |
 | A-8 | N-18 (cerrado) | Formato del enlace y del archivo del ejercicio, y receta del banco, en `core` | N-12 |
 | A-9 | N-21 | Elegir la mínima de aproximación según haya salidas (`withDepartures` de `separation`) | N-13 (STCA) |

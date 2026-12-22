@@ -600,9 +600,9 @@ primero: N-17 parte del nivel con el que la aeronave entra.
 ### N-17 (M-02) · SID, STAR y aproximaciones instrumentales
 
 **Estado.** Listo en parte — los puntos 1, 2, 3, 6 y 7 se pueden hacer con los 22 procedimientos de
-la base; los puntos 4 y 5 esperan la geometría de esperas y aproximaciones (ATCsimS M-11, todavía en
-Maybe allá). Antes de escribir código hay que decidir con el ATC si la aeronave desciende sola por la
-STAR.
+la base; el punto 5 espera la geometría de las aproximaciones (ATCsimS M-11, todavía en Maybe allá)
+y el 4 pasó a N-21. Antes de escribir código hay que decidir con el ATC si la aeronave desciende sola
+por la STAR.
 
 **Cubre.** CU-10, CU-13; EO-11 de REQUISITOS.md.
 
@@ -637,14 +637,14 @@ arma con lo que hay.
 2. Tramos que terminan en una altitud: el viraje ocurre al alcanzarla, no al cruzar una posición
    (4000FT en DONTI5B).
 3. Velocidades máximas publicadas, en los tramos que las traen.
-4. Esperas publicadas: entrada, circuito y salida cuando el controlador lo instruye.
+4. Esperas: pasaron a N-21 el 22 de diciembre de 2026, para hacerlas sin esperar el resto.
 5. Aproximación: autorización, intercepción del localizador de 17L y 17R con el umbral y el rumbo
    magnético de la base, descenso por la senda y entrega a torre.
 6. El scope muestra el procedimiento activo de cada vuelo y sus restricciones; las capas SID y STAR
    ya existen.
 7. Pruebas contra el motor, deterministas: un vuelo por la STAR cruza cada fix dentro de su ventana,
-   una autorización del controlador la levanta, el circuito de espera da vueltas del mismo tiempo y
-   la intercepción del ILS queda dentro de los límites.
+   una autorización del controlador la levanta y la intercepción del ILS queda dentro de los
+   límites.
 
 **Criterios de aceptación.**
 
@@ -664,8 +664,8 @@ arma con lo que hay.
 - Velocidades máximas: solo 18 de 145 tramos las traen. Si el ATC las quiere completas, el dato se
   carga en el `/admin` de ATCsimS y se redacta como ítem para allá.
 
-**Depende de.** ATCsimS M-11 (geometría de esperas y aproximaciones) para los puntos 4 y 5; los
-puntos 1, 2, 3, 6 y 7 no la necesitan. Conviene hacer N-16 antes.
+**Depende de.** ATCsimS M-11 (geometría de las aproximaciones) para el punto 5; los puntos 1, 2, 3,
+6 y 7 no la necesitan. Conviene hacer N-16 antes.
 
 ### N-18 · Tema claro y ajustes de presentación del scope
 
@@ -862,6 +862,82 @@ avión, pulsar «Medir» y elegir el otro.
   Por ahora no hay límite y la línea lleva solo rumbo y distancia, de la primera pista a la segunda.
 
 **Depende de.** Nada.
+
+### N-21 · Espera sobre un fix
+
+**Estado.** Listo — la espera estándar y la que dicta el controlador no necesitan nada más. La
+publicada usa la geometría que cargue el ATC (ATCsimS N-27), y mientras no esté se vuela la
+estándar.
+
+**Cubre.** CU-10, CU-15.
+
+**Contexto.** Hoy el controlador no puede dejar una aeronave en espera. Las instrucciones del motor
+(`packages/sim/src/instructions.ts`) son rumbo, viraje, nivel, velocidad, directo, retomar la ruta,
+código, ident y frecuencia. La espera estaba en el punto 4 de N-17, junto con las STAR y las
+aproximaciones, que esperan decisiones del ATC; el 22 de diciembre de 2026 se separó aquí porque se
+puede hacer ya.
+
+Ese mismo día el ATC comentó que varios fixes tienen la espera estandarizada: un circuito a 220 kt,
+con virajes a la derecha en unos y a la izquierda en otros. Los demás fixes usan la espera estándar.
+La base de ATCsimS tiene 9 esperas (DABIT, IVANN, KADAK, MORPA, PADOP, PEFOR, TBN, TEGEB y UGOLA),
+con niveles y sin geometría. Agregar la geometría es ATCsimS N-27, que trae como comparación los
+valores de radarsimchile para 7 esperas.
+
+radarsimchile ya vuela esperas: va al fix, elige la entrada OACI, se aleja una distancia que depende
+de la velocidad y vuelve a acercarse. Sirve de referencia del comportamiento; no se copia su código.
+
+**Alcance.**
+
+1. Instrucción `HOLD` en `packages/sim`. Lleva el fix y, cuando el controlador los dicta, el rumbo
+   de acercamiento, el sentido del viraje y el tiempo de alejamiento. La espera termina con
+   `DIRECT`, `RESUME_OWN_NAVIGATION` o un rumbo.
+2. La forma de la espera sale, por orden de prioridad:
+   - de lo que dictó el controlador;
+   - de la espera publicada en `holdings` (ATCsimS N-27), con el rumbo magnético convertido con la
+     variación de SCEL;
+   - si no hay ninguna de las dos, de la estándar OACI: virajes a la derecha, acercamiento por la
+     derrota con que la aeronave llega al fix, 1 min de alejamiento hasta 14000 ft y 1,5 min por
+     encima.
+
+   Cuando el piloto vuela la estándar, el panel lo dice: es un supuesto, no un dato de la base.
+3. Entrada según el sector OACI (directa, paralela o desplazada), por el rumbo con que la aeronave
+   llega al fix.
+4. Circuito con el modelo de viraje que ya tiene el motor. El tramo de alejamiento cuenta desde el
+   través del fix.
+5. Velocidad y nivel: al entrar, la aeronave reduce a la velocidad de espera (la publicada o la
+   estándar), salvo que el controlador le haya asignado una menor. Espera en el nivel autorizado.
+6. Panel del controlador y del pseudopiloto: la instrucción con un selector de fix, que muestra
+   primero los que tienen espera publicada. La colación va en español y en inglés: «espera en UGOLA
+   según lo publicado», «espera en LOSAN, acercamiento 177, virajes a la derecha».
+7. El scope dibuja el circuito de la espera activa de cada vuelo.
+8. En la sesión multipuesto, la instrucción viaja por los mismos eventos que las demás.
+9. Pruebas deterministas contra el motor:
+   - la entrada correcta desde cada uno de los tres sectores;
+   - vueltas de la misma duración;
+   - la salida con un directo;
+   - la espera estándar en un fix sin espera publicada.
+
+**Criterios de aceptación.**
+
+- Una aeronave instruida a esperar en un fix, con espera publicada o sin ella, entra, da vueltas
+  sin derivar y sale al recibir un directo. Lo comprueba una prueba automática con la misma
+  semilla.
+- Con la espera estándar, el panel dice que es la estándar.
+- El ATC verifica en pantalla que la espera se ve y se vuela como en la dependencia.
+
+**Decisiones pendientes.**
+
+- Velocidad de la espera estándar: 220 kt, como dijo el ATC, o la tabla OACI (230 kt hasta
+  14000 ft, 240 kt hasta FL200 y 265 kt por encima). Propuesta: la del ATC, y la de la carta en la
+  espera que la publique.
+- Si se puede esperar sobre la posición actual o solo sobre un fix. Propuesta: solo sobre un fix en
+  esta versión.
+- Qué hace el piloto si el nivel autorizado queda fuera de los niveles publicados de la espera.
+  Propuesta: lo avisa y cumple; radarsimchile, en cambio, rechaza la espera.
+- La hora prevista de nueva autorización (EFC) queda fuera de esta versión.
+
+**Depende de.** Nada para la espera estándar y la dictada. La publicada usa ATCsimS N-27 y la
+versión de core que trae su tipo.
 
 ---
 
