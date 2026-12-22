@@ -85,6 +85,20 @@
   font-size: 12px;
 }
 
+/*
+ * Lo que el piloto tiene que avisar al ejecutar, como el nivel fuera de la espera (N-21): ámbar,
+ * porque es un dato que no cuadra y no un error de la aplicación.
+ */
+.alert {
+  display: block;
+  margin-top: 2px;
+  padding: 2px 6px;
+  font-family: var(--font-ui);
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--radius);
+}
+
 /* A la derecha también cuando una instrucción larga los baja a otra línea: siempre en la misma columna. */
 .actions {
   display: flex;

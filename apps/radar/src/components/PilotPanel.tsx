@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next';
 
 import type { RadarInstruction } from '@atcsims-radar/sim';
 
+import { holdLimitsText } from '../comms/holdText.js';
 import type { PilotAircraft } from '../session/pilotView.js';
 import styles from './PilotPanel.module.css';
 
@@ -52,6 +53,13 @@ export function instructionText(t: TFunction, instruction: RadarInstruction, var
       return t('pilot.instruction.DIRECT', { fix: instruction.fix });
     case 'RESUME_OWN_NAVIGATION':
       return t('pilot.instruction.RESUME_OWN_NAVIGATION');
+    case 'HOLD': {
+      const side = instruction.turn ?? 'RIGHT';
+      if (instruction.inboundDeg !== null) {
+        return t(`pilot.instruction.HOLD_INBOUND_${side}`, { fix: instruction.fix, inbound: displayHeading(instruction.inboundDeg, variationDeg) });
+      }
+      return t(instruction.turn === null ? 'pilot.instruction.HOLD' : `pilot.instruction.HOLD_${instruction.turn}`, { fix: instruction.fix });
+    }
     case 'SQUAWK':
       return t('pilot.instruction.SQUAWK', { code: instruction.code });
     case 'IDENT':
@@ -117,7 +125,14 @@ export function PilotPanel({ aircraft, variationDeg, onAnswer, onSquawk }: Pilot
         const sent = answered.has(a.instructionId);
         return (
           <div key={a.instructionId} className={styles.instruction}>
-            <span>{instructionText(t, a.instruction, variationDeg)}</span>
+            <span>
+              {instructionText(t, a.instruction, variationDeg)}
+              {a.holdLevelOutside !== null ? (
+                <span className={styles.alert} role="note">
+                  {t('pilot.holdLevelOutside', { limits: holdLimitsText(t, a.holdLevelOutside, a.holdLevelOutside.transitionAltitudeFt) })}
+                </span>
+              ) : null}
+            </span>
             <span className={styles.actions}>
               <button type="button" className={styles.accept} disabled={sent} onClick={() => answer(ac.id, a.instructionId, true)}>
                 {t('pilot.accept')}

@@ -31,6 +31,7 @@ import {
   type VerticalTrend,
 } from '@atcsims-radar/rdp';
 import { DT_S, type LevelReference } from '@atcsims-radar/sim';
+import type { ClearedHold } from './hold.js';
 
 /**
  * Símbolo del blanco (REQUISITOS.md CU-04). La pista en memoria tiene el suyo: el controlador
@@ -91,6 +92,8 @@ export interface ScopePlan {
   readonly clearedLevelFt: number | null;
   readonly clearedReference: LevelReference;
   readonly clearedIasKt: number | null;
+  /** Espera autorizada (N-21), con lo que dictó el controlador; null si no está en espera. */
+  readonly clearedHold: ClearedHold | null;
   readonly trackId: number | null;
 }
 
@@ -151,6 +154,10 @@ function scopePlan(plan: FlightPlanRecord): ScopePlan {
     clearedLevelFt: plan.cleared.levelFt,
     clearedReference: plan.cleared.reference,
     clearedIasKt: plan.cleared.iasKt,
+    clearedHold:
+      plan.cleared.lateral.mode === 'HOLD'
+        ? { fix: plan.cleared.lateral.fix, inboundDeg: plan.cleared.lateral.inboundDeg, turn: plan.cleared.lateral.turn }
+        : null,
     trackId: plan.trackId,
   };
 }

@@ -56,6 +56,7 @@ const plan = (id: string, callsign: string, trackId: number): ScopeFrame['plans'
   clearedLevelFt: 9000,
   clearedReference: 'FL',
   clearedIasKt: null,
+  clearedHold: null,
   trackId,
 });
 

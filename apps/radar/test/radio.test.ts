@@ -30,10 +30,10 @@ const nav = base({
 });
 
 /** La sesión como la arma el worker, con el tránsito de demostración de 12. */
-function demoSession(): Session {
-  const built = buildWorld(nav).world;
+function demoSession(navBase = nav): Session {
+  const built = buildWorld(navBase).world;
   if (built === null) throw new Error('sin mundo');
-  const { traffic } = demoTraffic(nav, built, 12);
+  const { traffic } = demoTraffic(navBase, built, 12);
   if (traffic === null) throw new Error('sin tránsito');
   const world = { base: built.base, rdp: rdpConfig(testSensors()), fdp: built.fdp, safety: DEFAULT_SAFETY };
   const sim = createSimState(DEMO_SEED);
@@ -104,6 +104,9 @@ describe('del lado del controlador', () => {
     expect(toSimulator({ kind: 'HEADING', headingDeg: 2, turn: null }, -2)).toEqual({ kind: 'HEADING', headingDeg: 360, turn: null });
     expect(toSimulator({ kind: 'HEADING', headingDeg: 90, turn: null }, null)).toEqual({ kind: 'HEADING', headingDeg: 90, turn: null });
     expect(toSimulator({ kind: 'TURN_BY', degrees: 20, turn: 'LEFT' }, 2)).toEqual({ kind: 'TURN_BY', degrees: 20, turn: 'LEFT' });
+    // El acercamiento de una espera dictada también es magnético; sin dictar, no hay nada que convertir (N-21).
+    expect(toSimulator({ kind: 'HOLD', fix: 'LOSAN', inboundDeg: 177, turn: 'RIGHT' }, 3)).toEqual({ kind: 'HOLD', fix: 'LOSAN', inboundDeg: 180, turn: 'RIGHT' });
+    expect(toSimulator({ kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null }, 3)).toEqual({ kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null });
   });
 });
 
@@ -144,6 +147,30 @@ describe('la radio en la sesión', () => {
 
     advanceBy(session, stepsFor(10));
     expect(collectReplies(session, radio)).toEqual([]);
+  });
+
+  it('la espera publicada se colaciona con el aviso de nivel fuera de sus límites (N-21)', () => {
+    const holding = { ...nav, holdings: [{ fix: 'BRAVO', lowerLevelFt: 4000, upperLevelFt: 6000, mclFt: null, note: null }] };
+    const session = demoSession(holding);
+    const radio = createRadio();
+    const callsign = session.state.sim.aircraft[0]?.callsign ?? '';
+    transmit(session, radio, {
+      type: 'TRANSMIT',
+      transmissionId: 'h1',
+      callsign,
+      instructions: [
+        { kind: 'LEVEL_CHANGE', altitudeFt: 10_000, reference: 'ALT' },
+        { kind: 'HOLD', fix: 'BRAVO', inboundDeg: null, turn: null },
+      ],
+    });
+    const replies = [];
+    for (let s = 0; s < stepsFor(20) && replies.length === 0; s++) {
+      advanceBy(session, 1);
+      replies.push(...collectReplies(session, radio));
+    }
+    // La base tiene los niveles de BRAVO pero no su forma: el piloto vuela la estándar y avisa que
+    // el nivel autorizado en la misma transmisión queda fuera de la espera.
+    expect(replies[0]?.answers[1]).toEqual({ accepted: true, problem: null, hold: { source: 'STANDARD', levelOutside: { lowerFt: 4000, upperFt: 6000 } } });
   });
 
   it('a un indicativo que no vuela, o sin órdenes, no hay a quién entregar', () => {

@@ -13,6 +13,7 @@ import type { ScopeFrame, ScopePlan, ScopeTrack } from '@atcsims-radar/scope';
 import { prepare } from '../src/comms/controller.js';
 import {
   commandFor,
+  holdFixesOf,
   lineFor,
   MENU_TABS,
   menuContext,
@@ -63,6 +64,7 @@ const plan: ScopePlan = {
   clearedLevelFt: 11_000,
   clearedReference: 'FL',
   clearedIasKt: 250,
+  clearedHold: null,
   trackId: 7,
 };
 
@@ -95,6 +97,20 @@ describe('qué abre cada campo', () => {
     expect(routeFixes).toEqual(['ALFA', 'BRAVO', 'CHARLY']);
   });
 
+  it('la espera ofrece los fixes de la ruta, primero los que tienen espera publicada (N-21)', () => {
+    expect(holdFixesOf(['ALFA', 'BRAVO', 'ALFA', 'CHARLY'], ['CHARLY', 'ZULU'])).toEqual([
+      { fix: 'CHARLY', published: true },
+      { fix: 'ALFA', published: false },
+      { fix: 'BRAVO', published: false },
+    ]);
+    const { draft, holdFixes } = menuContext(frame, 7, 2, ['BRAVO']);
+    expect(holdFixes[0]).toEqual({ fix: 'BRAVO', published: true });
+    expect(draft).toMatchObject({ holdFix: '', holdTurn: null, holdInbound: '' });
+    // Con una espera ya autorizada, el menú parte de su fix.
+    const holding: ScopeFrame = { ...frame, plans: [{ ...plan, clearedHold: { fix: 'BRAVO', inboundDeg: null, turn: null } }] };
+    expect(menuContext(holding, 7, 2).draft.holdFix).toBe('BRAVO');
+  });
+
   it('sin plan, el nivel de partida es el reportado redondeado y la velocidad queda por escribir', () => {
     const alone: ScopeFrame = { ...frame, tracks: [{ ...track, planId: null }], plans: [] };
     const { draft, routeFixes } = menuContext(alone, 7, 2);
@@ -111,6 +127,9 @@ describe('qué abre cada campo', () => {
     expect(stepValue('speed', '250', -1, 250)).toBe('240');
     expect(stepValue('speed', '400', 1, 250)).toBe('400');
     expect(stepValue('turnDegrees', '5', -1, 20)).toBe('5');
+    // El acercamiento de la espera da la vuelta como el rumbo.
+    expect(stepValue('holdInbound', '360', 1, 360)).toBe('005');
+    expect(stepValue('holdInbound', '', -1, 360)).toBe('355');
   });
 
   it('el menú se pone bajo el campo y, si no cabe, arriba, siempre dentro del scope', () => {
@@ -139,6 +158,14 @@ describe('lo que transmite el menú', () => {
     ['código', draft, { kind: 'TAB', tab: 'CODE' }, { kind: 'SQUAWK', code: '5110' }],
     ['ident', draft, { kind: 'IDENT' }, { kind: 'IDENT' }],
     ['frecuencia', draft, { kind: 'TAB', tab: 'FREQUENCY' }, { kind: 'CONTACT', frequencyKhz: 119_700 }],
+    ['espera publicada', { ...draft, holdFix: 'bravo' }, { kind: 'TAB', tab: 'HOLD' }, { kind: 'HOLD', fix: 'BRAVO', inboundDeg: null, turn: null }],
+    ['espera a la izquierda', { ...draft, holdFix: 'ALFA', holdTurn: 'LEFT' }, { kind: 'TAB', tab: 'HOLD' }, { kind: 'HOLD', fix: 'ALFA', inboundDeg: null, turn: 'LEFT' }],
+    [
+      'espera con acercamiento',
+      { ...draft, holdFix: 'CHARLY', holdTurn: 'RIGHT', holdInbound: '177' },
+      { kind: 'TAB', tab: 'HOLD' },
+      { kind: 'HOLD', fix: 'CHARLY', inboundDeg: 177, turn: 'RIGHT' },
+    ],
   ];
 
   it.each(cases)('%s: la línea de órdenes la entiende igual', (_name, d, action, instruction) => {
@@ -204,6 +231,16 @@ describe('menú en pantalla', () => {
     expect(text).toContain('LAN123 n110');
     const route = textOf(renderToStaticMarkup(<LabelMenu {...props} initialTab="ROUTE" callsign="LAN123" />));
     for (const fix of ['ALFA', 'BRAVO', 'CHARLY']) expect(route).toContain(fix);
+  });
+
+  it('la pestaña de la espera marca los fixes con espera publicada y explica el estándar (N-21)', () => {
+    const context = menuContext(frame, 7, 2, ['BRAVO']);
+    const html = renderToStaticMarkup(<LabelMenu {...props} context={context} initialTab="HOLD" callsign="LAN123" />);
+    expect(html).toContain(`title="${i18n.t('labelMenu.holdPublished')}"`);
+    const text = textOf(html);
+    for (const fix of ['ALFA', 'BRAVO', 'CHARLY']) expect(text).toContain(fix);
+    expect(text).toContain(i18n.t('labelMenu.holdTurns.PUBLISHED'));
+    expect(text).toContain(i18n.t('labelMenu.holdNote'));
   });
 
   it('sin indicativo dice por qué no hay a quién hablarle', () => {

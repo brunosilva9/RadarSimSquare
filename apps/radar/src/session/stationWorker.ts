@@ -63,7 +63,7 @@ function sendFrames(): void {
     network: { received: station.received, late: station.late },
   });
   // El pseudopiloto es el piloto; el instructor ve todo. El controlador, nunca.
-  if (role !== 'alumno') post({ type: 'PILOT_FRAME', step: session.state.sim.step, aircraft: pilotView(session.state.sim) });
+  if (role !== 'alumno') post({ type: 'PILOT_FRAME', step: session.state.sim.step, aircraft: pilotView(session.state.sim, session.world.base) });
 }
 
 function afterChange(): void {

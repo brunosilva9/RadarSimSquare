@@ -865,9 +865,19 @@ avión, pulsar «Medir» y elegir el otro.
 
 ### N-21 · Espera sobre un fix
 
-**Estado.** Listo — la espera estándar y la que dicta el controlador no necesitan nada más. La
-publicada usa la geometría que cargue el ATC (ATCsimS N-27), y mientras no esté se vuela la
-estándar.
+**Estado.** En verificación — falta que el ATC la vea en pantalla. Hecho el 22 de diciembre de 2026:
+
+- instrucción `HOLD` en el motor, con entrada por sector, circuito, velocidad OACI y salida con
+  directo, navegación propia o rumbo;
+- orden en la línea (`es UGOLA`, `esi KADAK`, `esd LOSAN/177`) y pestaña «Espera» en el menú de la
+  etiqueta, con los fixes de la ruta y primero los que tienen espera en la base;
+- colación en español y en inglés, con «según lo publicado», «espera estándar» y el aviso de nivel
+  fuera de la espera;
+- aviso en el panel del pseudopiloto antes de ejecutar, y línea en el registro de comunicaciones;
+- circuito en el scope, desde la autorización del FDP.
+
+La espera publicada usa la geometría que cargue el ATC (ATCsimS N-27). Hoy la base solo tiene los
+niveles: el piloto vuela la estándar y avisa si el nivel queda fuera.
 
 **Cubre.** CU-10, CU-15.
 
@@ -925,19 +935,28 @@ de la velocidad y vuelve a acercarse. Sirve de referencia del comportamiento; no
 - Con la espera estándar, el panel dice que es la estándar.
 - El ATC verifica en pantalla que la espera se ve y se vuela como en la dependencia.
 
-**Decisiones pendientes.**
+**Decisiones.** Tomadas el 22 de diciembre de 2026:
 
-- Velocidad de la espera estándar: 220 kt, como dijo el ATC, o la tabla OACI (230 kt hasta
-  14000 ft, 240 kt hasta FL200 y 265 kt por encima). Propuesta: la del ATC, y la de la carta en la
-  espera que la publique.
-- Si se puede esperar sobre la posición actual o solo sobre un fix. Propuesta: solo sobre un fix en
-  esta versión.
-- Qué hace el piloto si el nivel autorizado queda fuera de los niveles publicados de la espera.
-  Propuesta: lo avisa y cumple; radarsimchile, en cambio, rechaza la espera.
-- La hora prevista de nueva autorización (EFC) queda fuera de esta versión.
+- Velocidad: la tabla OACI (230 kt hasta 14000 ft, 240 kt hasta FL200 y 265 kt por encima), o la
+  de la carta en la espera que la publique. La reducción empieza 3 min antes del fix, como en
+  PANS-OPS.
+- Solo sobre un fix; esperar sobre la posición actual queda fuera de esta versión.
+- Si el nivel autorizado (el que tiene la aeronave o el de una autorización pendiente) queda fuera de
+  los niveles publicados de la espera, el piloto lo avisa en la colación y cumple. El pseudopiloto ve
+  el aviso antes de ejecutar. radarsimchile, en cambio, rechaza la espera.
+- La hora prevista de nueva autorización (EFC) y el tiempo de alejamiento dictado quedan fuera de
+  esta versión: el tramo es el publicado o el estándar.
+
+**Limitaciones conocidas.**
+
+- El scope no lee el simulador: dibuja el circuito con el acercamiento dictado, el publicado o, sin
+  ninguno de los dos, la derrota de la ruta hacia el fix. Una espera estándar en un fix que no está
+  en la ruta del plan, sin acercamiento dictado, no se dibuja: el piloto la vuela por la derrota con
+  que llega, que el controlador no conoce de antemano.
 
 **Depende de.** Nada para la espera estándar y la dictada. La publicada usa ATCsimS N-27 y la
-versión de core que trae su tipo.
+versión de core que trae su tipo; el radar ya lee los campos `inboundCourseDeg`, `turn`,
+`legMinutes`, `legNm` y `maxIasKt` cuando estén en Firestore.
 
 ---
 

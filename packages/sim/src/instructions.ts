@@ -5,7 +5,7 @@
  * más); el radar necesita rumbos y el paso de simulación (REQUISITOS.md §17.3). Donde el
  * significado coincide se usa el mismo nombre de `core` (`LEVEL_CHANGE`, `SPEED_RESTRICTION`,
  * `DIRECT`), para que la conversión al subconjunto común sea directa cuando ATCsimS lea una
- * corrida (M-08). La aproximación, la SID, la STAR y la espera llegan en la etapa 2 (M-02).
+ * corrida (M-08). La aproximación, la SID y la STAR llegan en la etapa 2 (N-17); la espera, con N-21.
  */
 
 export type TurnDirection = 'LEFT' | 'RIGHT';
@@ -25,6 +25,12 @@ export type RadarInstruction =
   | { readonly kind: 'DIRECT'; readonly fix: string }
   /** Retomar la ruta en el siguiente fix no sobrevolado. */
   | { readonly kind: 'RESUME_OWN_NAVIGATION' }
+  /**
+   * Espera sobre un fix (N-21). El acercamiento va en verdadero, como el rumbo; null en él o en el
+   * viraje = lo publicado para el fix o, sin publicación, lo estándar (`hold.ts`). La espera termina
+   * con otra instrucción lateral: directo, rumbo o retomar la ruta.
+   */
+  | { readonly kind: 'HOLD'; readonly fix: string; readonly inboundDeg: number | null; readonly turn: TurnDirection | null }
   | { readonly kind: 'SQUAWK'; readonly code: string }
   | { readonly kind: 'IDENT' }
   /**
@@ -64,6 +70,8 @@ export function validateInstruction(instruction: RadarInstruction): InstructionP
       return Number.isInteger(instruction.frequencyKhz) && isFiniteBetween(instruction.frequencyKhz, 118000, 136990)
         ? null
         : 'INVALID_VALUE';
+    case 'HOLD':
+      return instruction.inboundDeg === null || isFiniteBetween(instruction.inboundDeg, 0, 360) ? null : 'INVALID_VALUE';
     case 'DIRECT':
     case 'RESUME_OWN_NAVIGATION':
     case 'IDENT':

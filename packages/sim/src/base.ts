@@ -9,6 +9,7 @@
 
 import type { AircraftType, CategoryPerformanceLevel, PerformanceTable } from '@brunosilva9/atcsims-core';
 import { compareText, toPlane, type GeoPoint, type PlaneOrigin, type PlanePoint } from './geo.js';
+import { planeHold, type HoldInput, type PlaneHold } from './hold.js';
 import { bandsOf, categoryBands, type PerformanceBands } from './performance.js';
 
 /** Paso de simulación en segundos. Fijo: la velocidad de simulación cambia cuántos pasos por segundo real se ejecutan, nunca este valor. */
@@ -38,6 +39,11 @@ export interface SimBase {
   readonly qnhHpa: number;
   /** Altitud de transición del TMA (`tma.transitionAltitudeFt` en ATCsimS). */
   readonly transitionAltitudeFt: number;
+  /**
+   * Esperas publicadas, ordenadas por fix (N-21). Una sesión guardada antes de N-21 no trae el
+   * campo: `findHold` lo tolera y esas aeronaves vuelan la espera estándar.
+   */
+  readonly holds: readonly PlaneHold[];
 }
 
 export interface BaseFix {
@@ -59,6 +65,10 @@ export interface SimBaseInput {
   readonly aircraftTypes: readonly AircraftType[];
   readonly qnhHpa: number;
   readonly transitionAltitudeFt: number;
+  /** Esperas de la base (`holdings`). Ausente = ninguna publicada. */
+  readonly holds?: readonly HoldInput[];
+  /** Variación magnética, positiva al este, para llevar a verdadero el acercamiento publicado. */
+  readonly variationDeg?: number | null;
 }
 
 export function buildSimBase(input: SimBaseInput): SimBase {
@@ -82,12 +92,21 @@ export function buildSimBase(input: SimBaseInput): SimBase {
     aircraftTypes: [...input.aircraftTypes].sort((a, b) => compareText(a.icao, b.icao)),
     qnhHpa: input.qnhHpa,
     transitionAltitudeFt: input.transitionAltitudeFt,
+    holds: (input.holds ?? [])
+      .map((h) => planeHold(h, input.variationDeg ?? null))
+      .sort((a, b) => compareText(a.fix, b.fix))
+      // Una espera repetida en la base vale una sola vez: la primera.
+      .filter((h, i, list) => i === 0 || (list[i - 1] as PlaneHold).fix !== h.fix),
   };
 }
 
 /** Búsqueda binaria: la base está ordenada y se consulta en cada paso. */
 export function findFix(base: SimBase, ident: string): PlaneFix | undefined {
   return findSorted(base.fixes, ident, (f) => f.ident);
+}
+
+export function findHold(base: SimBase, fix: string): PlaneHold | undefined {
+  return findSorted(base.holds ?? [], fix, (h) => h.fix);
 }
 
 export function findAircraftType(base: SimBase, icao: string): AircraftType | undefined {

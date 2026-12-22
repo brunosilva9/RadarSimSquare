@@ -7,7 +7,7 @@
 
 import type { ScopeFrame } from '@atcsims-radar/scope';
 import type { RunLog, RunSummary, SessionSetup } from '@atcsims-radar/session';
-import type { EnterEvent, InstructionProblem, RadarInstruction } from '@atcsims-radar/sim';
+import type { EnterEvent, HoldNote, InstructionProblem, RadarInstruction } from '@atcsims-radar/sim';
 
 export interface StartMessage {
   readonly type: 'START';
@@ -45,6 +45,8 @@ export type ToWorker =
 export interface PilotAnswer {
   readonly accepted: boolean;
   readonly problem: InstructionProblem | null;
+  /** En una espera: de dónde saca su forma y si el nivel queda fuera de ella (N-21). */
+  readonly hold?: HoldNote;
 }
 
 /** La colación, cuando el piloto contestó todas las instrucciones de la transmisión, en su orden. */

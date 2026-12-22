@@ -102,12 +102,19 @@ export function contextFor(frame: ScopeFrame | null, callsign: string): PhraseCo
 
 /**
  * El controlador da rumbos magnéticos y el simulador vuela verdaderos: verdadero = magnético +
- * variación (este positiva). Sin variación en la base, el rumbo se toma como verdadero y la
- * pantalla lo avisa.
+ * variación (este positiva). Igual el acercamiento de una espera. Sin variación en la base, el
+ * rumbo se toma como verdadero y la pantalla lo avisa.
  */
 export function toSimulator(instruction: RadarInstruction, variationDeg: number | null): RadarInstruction {
-  if (instruction.kind !== 'HEADING' || variationDeg === null) return instruction;
-  const raw = (instruction.headingDeg + variationDeg) % 360;
-  const headingDeg = raw <= 0 ? raw + 360 : raw;
-  return { ...instruction, headingDeg };
+  if (variationDeg === null) return instruction;
+  if (instruction.kind === 'HEADING') return { ...instruction, headingDeg: toTrue(instruction.headingDeg, variationDeg) };
+  if (instruction.kind === 'HOLD' && instruction.inboundDeg !== null) {
+    return { ...instruction, inboundDeg: toTrue(instruction.inboundDeg, variationDeg) };
+  }
+  return instruction;
+}
+
+function toTrue(magneticDeg: number, variationDeg: number): number {
+  const raw = (magneticDeg + variationDeg) % 360;
+  return raw <= 0 ? raw + 360 : raw;
 }

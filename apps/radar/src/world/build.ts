@@ -121,7 +121,16 @@ export function buildVideoMap(nav: NavBase, base: SimBase): VideoMap {
     }
   }
 
-  return { center: { x: 0, y: 0 }, fixes, procedures, runways, areas };
+  const holds = (base.holds ?? []).map((h) => ({
+    fix: h.fix,
+    inboundDeg: h.inboundDeg,
+    turn: h.turn,
+    legMinutes: h.legMinutes,
+    legNm: h.legNm,
+    maxIasKt: h.maxIasKt,
+  }));
+
+  return { center: { x: 0, y: 0 }, fixes, procedures, runways, areas, holds };
 }
 
 export function buildWorld(nav: NavBase): WorldOutcome {
@@ -139,6 +148,10 @@ export function buildWorld(nav: NavBase): WorldOutcome {
         );
   if (origin === null) return { world: null, problem: 'NO_ORIGIN', detail: null };
 
+  // ATCsimS N-13 la guarda en el aeródromo, como la publica el AIP en AD 2.2.
+  const variation = scel?.magneticVariationDeg ?? null;
+  const variationDeg = isNumber(variation) ? variation : null;
+
   let base: SimBase;
   try {
     base = buildSimBase({
@@ -149,6 +162,10 @@ export function buildWorld(nav: NavBase): WorldOutcome {
       aircraftTypes: nav.aircraftTypes,
       qnhHpa: DEFAULT_QNH_HPA,
       transitionAltitudeFt: nav.tma.transitionAltitudeFt,
+      // La forma de las esperas es de ATCsimS N-27: llega como campos opcionales que su tipo todavía
+      // no trae, y `planeHold` los lee sin confiar en que vengan.
+      holds: nav.holdings,
+      variationDeg,
     });
   } catch (err) {
     return { world: null, problem: 'ENGINE', detail: err instanceof Error ? err.message : String(err) };
@@ -172,8 +189,6 @@ export function buildWorld(nav: NavBase): WorldOutcome {
     else sensorIssues.push({ id: radar.id, equipment: radar.equipment, problems: outcome.problems });
   }
 
-  // ATCsimS N-13 la guarda en el aeródromo, como la publica el AIP en AD 2.2.
-  const variation = scel?.magneticVariationDeg ?? null;
   return {
     world: {
       origin,
@@ -181,7 +196,7 @@ export function buildWorld(nav: NavBase): WorldOutcome {
       sensors,
       sensorIssues,
       videoMap: buildVideoMap(nav, base),
-      variationDeg: isNumber(variation) ? variation : null,
+      variationDeg,
       fdp: { qnhHpa: DEFAULT_QNH_HPA, ssrBlocks: nav.ssrBlocks },
       separation: nav.separation,
     },

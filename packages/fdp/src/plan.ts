@@ -38,7 +38,12 @@ export type ClearedLateral =
   | { readonly mode: 'OWN_NAVIGATION' }
   | { readonly mode: 'HEADING'; readonly headingDeg: number; readonly turn: TurnDirection | null }
   | { readonly mode: 'TURN_BY'; readonly degrees: number; readonly turn: TurnDirection }
-  | { readonly mode: 'DIRECT'; readonly fix: string };
+  | { readonly mode: 'DIRECT'; readonly fix: string }
+  /**
+   * Espera sobre un fix (N-21), con lo que dictó el controlador: el acercamiento en verdadero y el
+   * viraje, o null si los dejó a lo publicado o a lo estándar.
+   */
+  | { readonly mode: 'HOLD'; readonly fix: string; readonly inboundDeg: number | null; readonly turn: TurnDirection | null };
 
 /** Lo autorizado hoy. Cada cambio queda además en el historial. */
 export interface Cleared {
@@ -177,6 +182,9 @@ export function recordInstruction(
       break;
     case 'RESUME_OWN_NAVIGATION':
       cleared.lateral = { mode: 'OWN_NAVIGATION' };
+      break;
+    case 'HOLD':
+      cleared.lateral = { mode: 'HOLD', fix: instruction.fix, inboundDeg: instruction.inboundDeg, turn: instruction.turn };
       break;
     case 'SPEED_RESTRICTION':
       cleared.iasKt = instruction.iasKt;

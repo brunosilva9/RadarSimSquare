@@ -7,13 +7,25 @@
  * tres verdades separadas).
  */
 
-import type { RadarInstruction, SimState } from '@atcsims-radar/sim';
+import { clearedLevelFt, findHold, levelOutsideHold, type AircraftState, type RadarInstruction, type SimBase, type SimState } from '@atcsims-radar/sim';
 
 export interface PilotInstruction {
   readonly instructionId: string;
   readonly instruction: RadarInstruction;
   /** Paso en que el controlador la dio. */
   readonly receivedStep: number;
+  /**
+   * En una espera: los niveles publicados, si el nivel al que va la aeronave queda fuera de ellos
+   * (N-21). El pseudopiloto lo ve antes de contestar, para avisarlo como lo haría el piloto.
+   */
+  readonly holdLevelOutside: HoldLevelOutside | null;
+}
+
+export interface HoldLevelOutside {
+  readonly lowerFt: number | null;
+  readonly upperFt: number | null;
+  /** Para escribir los límites como el controlador: pies hasta la transición, nivel de vuelo encima. */
+  readonly transitionAltitudeFt: number;
 }
 
 export interface PilotAircraft {
@@ -32,7 +44,13 @@ export interface PilotAircraft {
 
 const round100 = (ft: number) => Math.round(ft / 100) * 100;
 
-export function pilotView(sim: SimState): PilotAircraft[] {
+function holdLevelOutside(base: SimBase, ac: AircraftState, instruction: RadarInstruction): HoldLevelOutside | null {
+  if (instruction.kind !== 'HOLD') return null;
+  const outside = levelOutsideHold(findHold(base, instruction.fix), clearedLevelFt(base, ac), base.transitionAltitudeFt, base.qnhHpa);
+  return outside === null ? null : { ...outside, transitionAltitudeFt: base.transitionAltitudeFt };
+}
+
+export function pilotView(sim: SimState, base: SimBase): PilotAircraft[] {
   return sim.aircraft.map((ac) => ({
     id: ac.id,
     callsign: ac.callsign,
@@ -42,6 +60,11 @@ export function pilotView(sim: SimState): PilotAircraft[] {
     targetAltFt: round100(ac.targetAltFt),
     tasKt: Math.round(ac.tasKt),
     squawk: ac.transponder.code,
-    awaiting: (ac.pilot.awaiting ?? []).map((a) => ({ instructionId: a.instructionId, instruction: a.instruction, receivedStep: a.receivedStep })),
+    awaiting: (ac.pilot.awaiting ?? []).map((a) => ({
+      instructionId: a.instructionId,
+      instruction: a.instruction,
+      receivedStep: a.receivedStep,
+      holdLevelOutside: holdLevelOutside(base, ac, a.instruction),
+    })),
   }));
 }

@@ -13,8 +13,10 @@
 import type { AircraftState, AwaitingInstruction, PendingInstruction } from './aircraft.js';
 import { pressureAltitudeFt } from './altitude.js';
 import { declare } from './assumptions.js';
-import { findFix, stepsFor, type SimBase } from './base.js';
+import { findFix, findHold, stepsFor, type SimBase } from './base.js';
 import { normalizeDeg } from './detmath.js';
+import { startHold } from './dynamics.js';
+import { levelOutsideHold, type HoldNote } from './hold.js';
 import { validateInstruction, type InstructionProblem, type RadarInstruction } from './instructions.js';
 import { uniformBetween } from './prng.js';
 import { EXECUTION_DELAY_S, READBACK_DELAY_S } from './provisional.js';
@@ -46,6 +48,8 @@ export interface SimNotice {
   readonly instructionId: string | null;
   readonly kind: NoticeKind;
   readonly problem: InstructionProblem | null;
+  /** En la colación de una espera: de dónde saca su forma y si el nivel queda fuera de ella (N-21). */
+  readonly hold?: HoldNote;
 }
 
 export function receiveInstruction(
@@ -123,6 +127,7 @@ export function pilotAction(base: SimBase, ac: AircraftState, step: number, inst
 function problemWithState(base: SimBase, ac: AircraftState, instruction: RadarInstruction): InstructionProblem | null {
   switch (instruction.kind) {
     case 'DIRECT':
+    case 'HOLD':
       return findFix(base, instruction.fix) === undefined ? 'UNKNOWN_FIX' : null;
     case 'RESUME_OWN_NAVIGATION':
       return ac.routeIndex < ac.route.length ? null : 'NO_ROUTE_TO_RESUME';
@@ -138,7 +143,9 @@ export function runPilot(base: SimBase, ac: AircraftState, step: number, notices
   for (const pending of ac.pilot.pending) {
     if (!pending.readbackDone && step >= pending.readbackStep) {
       pending.readbackDone = true;
-      notices?.push(notice(step, ac, pending, pending.problem === null ? 'READBACK' : 'UNABLE'));
+      const readback = notice(step, ac, pending, pending.problem === null ? 'READBACK' : 'UNABLE');
+      const instruction = pending.instruction;
+      notices?.push(readback.kind === 'READBACK' && instruction.kind === 'HOLD' ? { ...readback, hold: holdNote(base, ac, instruction) } : readback);
       if (pending.problem !== null) continue;
     }
     if (pending.readbackDone && step >= pending.executeStep) {
@@ -190,6 +197,12 @@ function execute(base: SimBase, ac: AircraftState, instruction: RadarInstruction
     case 'RESUME_OWN_NAVIGATION':
       ac.lateral = { mode: 'ROUTE' };
       return;
+    case 'HOLD': {
+      const hold = startHold(base, ac, instruction);
+      ac.lateral = hold;
+      if (hold.source === 'STANDARD') declare(ac.assumptions, 'STANDARD_HOLD', instruction.fix);
+      return;
+    }
     case 'SQUAWK':
       ac.transponder.code = instruction.code;
       return;
@@ -200,4 +213,29 @@ function execute(base: SimBase, ac: AircraftState, instruction: RadarInstruction
       // El modelo de vuelo no cambia: la frecuencia no es parte del estado en la etapa 1.
       return;
   }
+}
+
+/**
+ * Lo que el piloto sabe de una espera al colacionarla: si la va a volar como la dictaron, como está
+ * publicada o como la estándar, y si el nivel al que va queda fuera de los niveles publicados de la
+ * espera. Avisa y cumple: la decisión es del controlador (N-21).
+ */
+export function holdNote(base: SimBase, ac: AircraftState, instruction: Extract<RadarInstruction, { kind: 'HOLD' }>): HoldNote {
+  const published = findHold(base, instruction.fix);
+  const source = instruction.inboundDeg !== null ? 'INSTRUCTED' : published?.inboundDeg != null ? 'PUBLISHED' : 'STANDARD';
+  return { source, levelOutside: levelOutsideHold(published, clearedLevelFt(base, ac), base.transitionAltitudeFt, base.qnhHpa) };
+}
+
+/**
+ * El nivel al que el piloto sabe que va, en altitud de presión: el de la última autorización de
+ * nivel que tiene pendiente o, sin ninguna, el que tiene seleccionado.
+ */
+export function clearedLevelFt(base: SimBase, ac: AircraftState): number {
+  for (let i = ac.pilot.pending.length - 1; i >= 0; i--) {
+    const pending = ac.pilot.pending[i] as PendingInstruction;
+    const instruction = pending.instruction;
+    if (pending.problem !== null || instruction.kind !== 'LEVEL_CHANGE') continue;
+    return instruction.reference === 'FL' ? instruction.altitudeFt : pressureAltitudeFt(instruction.altitudeFt, base.qnhHpa);
+  }
+  return ac.targetAltFt;
 }

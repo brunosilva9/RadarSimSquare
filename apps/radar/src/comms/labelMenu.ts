@@ -13,7 +13,7 @@
 import type { LabelField, ScopeFrame } from '@atcsims-radar/scope';
 import type { LevelReference, TurnDirection } from '@atcsims-radar/sim';
 
-export const MENU_TABS = ['HEADING', 'LEVEL', 'SPEED', 'ROUTE', 'CODE', 'FREQUENCY'] as const;
+export const MENU_TABS = ['HEADING', 'LEVEL', 'SPEED', 'ROUTE', 'HOLD', 'CODE', 'FREQUENCY'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 /** El menú que abre cada campo: el que cambia lo que ese campo muestra. */
@@ -57,14 +57,26 @@ export interface MenuDraft {
   readonly level: string;
   readonly speed: string;
   readonly fix: string;
+  /** Espera (N-21): el fix, el viraje dictado (null = lo publicado o lo estándar) y el acercamiento, opcional. */
+  readonly holdFix: string;
+  readonly holdTurn: TurnDirection | null;
+  readonly holdInbound: string;
   readonly code: string;
   readonly frequency: string;
 }
 
-/** Fixes de la ruta del plan, para el directo. Vacío sin plan. */
 export interface MenuContext {
   readonly draft: MenuDraft;
+  /** Fixes de la ruta del plan, para el directo. Vacío sin plan. */
   readonly routeFixes: readonly string[];
+  /** Para la espera: los fixes de la ruta, primero los que tienen espera en la base. */
+  readonly holdFixes: readonly HoldFixChoice[];
+}
+
+export interface HoldFixChoice {
+  readonly fix: string;
+  /** Tiene espera en la base: niveles y, cuando ATCsimS N-27 la cargue, su forma. */
+  readonly published: boolean;
 }
 
 const pad3 = (n: number) => String(n).padStart(3, '0');
@@ -78,7 +90,8 @@ export function roundedHeading(vxKt: number, vyKt: number, variationDeg: number 
   return rounded === 0 || rounded === 360 ? 360 : rounded;
 }
 
-export function menuContext(frame: ScopeFrame | null, trackId: number, variationDeg: number | null): MenuContext {
+/** `holdings`: fixes con espera en la base (ATCsimS `holdings`). */
+export function menuContext(frame: ScopeFrame | null, trackId: number, variationDeg: number | null, holdings: readonly string[] = []): MenuContext {
   const track = frame?.tracks.find((t) => t.id === trackId) ?? null;
   const plan = track === null || track.planId === null ? null : (frame?.plans.find((p) => p.id === track.planId) ?? null);
   const heading = track === null ? null : roundedHeading(track.vxKt, track.vyKt, variationDeg);
@@ -94,22 +107,37 @@ export function menuContext(frame: ScopeFrame | null, trackId: number, variation
       level: levelFt === null ? '' : pad3(Math.round(levelFt / 100)),
       speed: plan?.clearedIasKt == null ? '' : String(plan.clearedIasKt),
       fix: '',
+      holdFix: plan?.clearedHold?.fix ?? '',
+      holdTurn: null,
+      holdInbound: '',
       code: plan?.assignedCode ?? track?.code ?? '',
       frequency: '',
     },
     routeFixes: plan?.route ?? [],
+    holdFixes: holdFixesOf(plan?.route ?? [], holdings),
   };
 }
 
+/** Los fixes de la ruta, sin repetir: primero los que tienen espera en la base, en el orden de la ruta. */
+export function holdFixesOf(route: readonly string[], holdings: readonly string[]): HoldFixChoice[] {
+  const unique = [...new Set(route)];
+  const withHold = new Set(holdings);
+  return [
+    ...unique.filter((fix) => withHold.has(fix)).map((fix) => ({ fix, published: true })),
+    ...unique.filter((fix) => !withHold.has(fix)).map((fix) => ({ fix, published: false })),
+  ];
+}
+
 /** Cuánto cambia el valor cada flecha del teclado. */
-export const STEPS = { heading: 5, turnDegrees: 5, level: 10, speed: 10 } as const;
+export const STEPS = { heading: 5, turnDegrees: 5, level: 10, speed: 10, holdInbound: 5 } as const;
 
 /** Sube o baja un valor numérico del menú. El rumbo da la vuelta; el resto se queda en sus límites. */
 export function stepValue(kind: keyof typeof STEPS, value: string, direction: 1 | -1, fallback: number): string {
   const current = /^\d+$/.test(value.trim()) ? Number(value) : fallback;
   const next = current + direction * STEPS[kind];
   switch (kind) {
-    case 'heading': {
+    case 'heading':
+    case 'holdInbound': {
       const wrapped = ((next % 360) + 360) % 360;
       return pad3(wrapped === 0 ? 360 : wrapped);
     }
@@ -146,6 +174,12 @@ export function commandFor(draft: MenuDraft, action: MenuAction): string {
       return `v${draft.speed.trim()}`;
     case 'ROUTE':
       return `d ${draft.fix.trim().toUpperCase()}`;
+    case 'HOLD': {
+      // «es UGOLA», «esi KADAK» o «esd LOSAN/177»: el viraje en la orden y el acercamiento tras la barra.
+      const keyword = draft.holdTurn === 'LEFT' ? 'esi' : draft.holdTurn === 'RIGHT' ? 'esd' : 'es';
+      const inbound = draft.holdInbound.trim();
+      return `${keyword} ${draft.holdFix.trim().toUpperCase()}${inbound === '' ? '' : `/${inbound}`}`;
+    }
     case 'CODE':
       return `sq${draft.code.trim()}`;
     case 'FREQUENCY':

@@ -23,10 +23,17 @@ const context: MenuContext = {
     level: '110',
     speed: '250',
     fix: '',
+    holdFix: '',
+    holdTurn: null,
+    holdInbound: '',
     code: '5110',
     frequency: '',
   },
   routeFixes: ['ALFA', 'BRAVO'],
+  holdFixes: [
+    { fix: 'ALFA', published: false },
+    { fix: 'BRAVO', published: true },
+  ],
 };
 
 let root: Root | null = null;

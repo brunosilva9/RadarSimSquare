@@ -14,6 +14,7 @@ export * from './base.js';
 export * from './detmath.js';
 export * from './dynamics.js';
 export * from './geo.js';
+export * from './hold.js';
 export * from './instructions.js';
 export * from './performance.js';
 export * from './pilot.js';

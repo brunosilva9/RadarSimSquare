@@ -338,8 +338,9 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   la produce y la dice. Usa los nombres de `InstructionKind` de `core` donde coinciden. Tipos desde
   N-03: `HEADING` (rumbo y sentido), `TURN_BY` (grados y sentido), `LEVEL_CHANGE` (nivel o
   altitud), `SPEED_RESTRICTION` (IAS o sin restricción), `DIRECT` (fix), `RESUME_OWN_NAVIGATION`
-  (volver a la ruta), `SQUAWK` e `IDENT`. N-07 suma `CONTACT` (frecuencia); en la etapa 2 se suman
-  las de procedimientos y aproximación.
+  (volver a la ruta), `SQUAWK` e `IDENT`. N-07 suma `CONTACT` (frecuencia) y N-21 suma `HOLD` (fix
+  y, si se dictan, acercamiento y viraje); en la etapa 2 se suman las de procedimientos y
+  aproximación.
 - **Entrada:** clic en la etiqueta con menús, y una línea de órdenes compacta (indicativo y órdenes
   abreviadas) con ayuda en pantalla. La sintaxis se define en N-07; sirve de referencia la de
   openScope (MIT), adaptada al español.
@@ -359,14 +360,32 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   rumbo virando a la izquierda o a la derecha, `vi20`/`vd30` virar grados, `n120` nivel de vuelo,
   `a45` altitud (cientos de pie con menos de cuatro cifras), `v250` IAS, `vn` velocidad normal,
   `d ASIMO` directo, `rn` retomar navegación propia, `sq4521` código, `id` IDENT y `c119.7`
-  contactar otra frecuencia. Una línea con un error no sale a medias.
+  contactar otra frecuencia. Una línea con un error no sale a medias. N-21 suma la espera: `es
+  UGOLA` en la publicada o la estándar, `esi`/`esd` con virajes a la izquierda o a la derecha, y el
+  acercamiento magnético tras la barra (`esd LOSAN/177`).
 - Los rumbos se dan en magnético y se pasan a verdadero con la variación de la base antes de
   llegar al simulador; sin variación se toman como verdaderos y la pantalla lo avisa.
 - Cada campo de la etiqueta abre el menú que lo cambia: la identificación, el rumbo; los niveles,
   el nivel; la velocidad, la velocidad; el destino, la ruta; el código, el código. Los valores de
   partida salen del cuadro (vector de la pista, plan del FDP). El menú arma la misma línea que la
   línea de órdenes y la muestra, para que el alumno aprenda la sintaxis. Con teclado: las flechas
-  cambian el valor, Intro transmite y Escape cierra.
+  cambian el valor, Intro transmite y Escape cierra. La pestaña «Espera» (N-21) ofrece los fixes
+  de la ruta, primero los que tienen espera en la base.
+
+**Cómo quedó la espera (N-21).**
+
+- El motor elige la forma por prioridad: lo dictado, la espera publicada en `holdings` (con el
+  acercamiento magnético pasado a verdadero) y la estándar OACI (virajes a la derecha, acercamiento
+  por la derrota con que llega). La estándar se declara como supuesto (`STANDARD_HOLD`) y la
+  colación lo dice.
+- Entrada por sector OACI (directa, paralela o desplazada) al cruzar el fix por primera vez;
+  después, una máquina de fases (viraje, alejamiento, viraje, acercamiento con intercepción) con el
+  modelo de viraje del motor. La velocidad de espera es la tabla OACI o la publicada y empieza 3 min
+  antes del fix.
+- Si el nivel autorizado queda fuera de los niveles publicados, el piloto lo avisa en la colación y
+  cumple; el pseudopiloto lo ve antes de ejecutar.
+- El scope dibuja el circuito desde la autorización del FDP, la espera publicada del mapa y la ruta
+  del plan, nunca desde el simulador.
 - La radio está en el Web Worker: cada instrucción entra como evento `INSTRUCTION` en el paso
   actual, y la colación (avisos `READBACK` y `UNABLE` de `sim/pilot`) vuelve una vez por
   transmisión, con «imposible» y el motivo si algo no se puede cumplir. A un indicativo que no

@@ -68,7 +68,8 @@ describe('fraseología (REQUISITOS §19.4)', () => {
   });
 
   it('cada plantilla se arma en los dos idiomas con los valores de su instrucción', () => {
-    const samples: Record<PhraseKey, { instruction: RadarInstruction; context: PhraseContext }> = {
+    // Las dos de la espera sin forma dictada son solo de la colación: las elige la nota del piloto.
+    const samples: Record<Exclude<PhraseKey, 'HOLD_PUBLISHED' | 'HOLD_STANDARD'>, { instruction: RadarInstruction; context: PhraseContext }> = {
       HEADING: { instruction: { kind: 'HEADING', headingDeg: 10, turn: null }, context: NO_CONTEXT },
       HEADING_TURN: { instruction: { kind: 'HEADING', headingDeg: 10, turn: 'RIGHT' }, context: NO_CONTEXT },
       TURN_BY: { instruction: { kind: 'TURN_BY', degrees: 20, turn: 'LEFT' }, context: NO_CONTEXT },
@@ -81,6 +82,9 @@ describe('fraseología (REQUISITOS §19.4)', () => {
       SPEED_RESUME: { instruction: { kind: 'SPEED_RESTRICTION', iasKt: null }, context: NO_CONTEXT },
       DIRECT: { instruction: { kind: 'DIRECT', fix: 'ASIMO' }, context: NO_CONTEXT },
       RESUME_OWN_NAVIGATION: { instruction: { kind: 'RESUME_OWN_NAVIGATION' }, context: NO_CONTEXT },
+      HOLD: { instruction: { kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null }, context: NO_CONTEXT },
+      HOLD_TURN: { instruction: { kind: 'HOLD', fix: 'KADAK', inboundDeg: null, turn: 'LEFT' }, context: NO_CONTEXT },
+      HOLD_DETAILED: { instruction: { kind: 'HOLD', fix: 'LOSAN', inboundDeg: 177, turn: 'RIGHT' }, context: NO_CONTEXT },
       SQUAWK: { instruction: { kind: 'SQUAWK', code: '1200' }, context: NO_CONTEXT },
       IDENT: { instruction: { kind: 'IDENT' }, context: NO_CONTEXT },
       CONTACT: { instruction: { kind: 'CONTACT', frequencyKhz: 121500 }, context: NO_CONTEXT },
@@ -92,7 +96,29 @@ describe('fraseología (REQUISITOS §19.4)', () => {
         const back = readback(lan(language), [{ ...sample, accepted: true }], language);
         for (const phrase of [said.text, said.speech, back.text, back.speech]) expect(phrase, `${language} ${key}`).not.toMatch(/[{}]/);
       }
-      expect(Object.keys(PHRASEOLOGY[language].phrases).sort()).toEqual(Object.keys(samples).sort());
+      expect(Object.keys(PHRASEOLOGY[language].phrases).sort()).toEqual([...Object.keys(samples), 'HOLD_PUBLISHED', 'HOLD_STANDARD'].sort());
     }
+  });
+
+  it('espera: el controlador la da y el piloto dice cuál va a volar (N-21)', () => {
+    const hold = { instruction: { kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null } as RadarInstruction, context: NO_CONTEXT };
+    expect(transmission(lan('es'), [hold], 'es').text).toBe('LAN345, espere en UGOLA');
+    expect(readback(lan('es'), [{ ...hold, accepted: true, hold: { source: 'PUBLISHED', levelOutside: null } }], 'es').text).toBe(
+      'espera en UGOLA según lo publicado, LAN345',
+    );
+    expect(
+      readback(lan('es'), [{ ...hold, accepted: true, hold: { source: 'STANDARD', levelOutside: { lowerFt: 9000, upperFt: 12000 } } }], 'es').text,
+    ).toBe('espera estándar en UGOLA, nivel fuera de los límites de la espera, LAN345');
+    expect(readback(lan('en'), [{ ...hold, accepted: true, hold: { source: 'STANDARD', levelOutside: null } }], 'en').text).toBe(
+      'standard holding at UGOLA, LAN345',
+    );
+    const detailed = { instruction: { kind: 'HOLD', fix: 'LOSAN', inboundDeg: 177, turn: 'RIGHT' } as RadarInstruction, context: NO_CONTEXT };
+    expect(transmission(lan('es'), [detailed], 'es')).toEqual({
+      text: 'LAN345, espere en LOSAN, acercamiento 177, virajes a la derecha',
+      speech: 'LAN tres cuatro cinco, espere en Losan, acercamiento uno siete siete, virajes a la derecha',
+    });
+    expect(readback(lan('en'), [{ ...detailed, accepted: true, hold: { source: 'INSTRUCTED', levelOutside: null } }], 'en').text).toBe(
+      'holding at LOSAN, inbound track 177, right turns, LAN345',
+    );
   });
 });

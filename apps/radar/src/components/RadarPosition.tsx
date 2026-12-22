@@ -197,7 +197,7 @@ export function RadarPosition(props: RadarPositionProps) {
                   key={menu.id}
                   callsign={callsignOfTrack(frame, menu.trackId)}
                   initialTab={menu.tab}
-                  context={menuContext(frame, menu.trackId, world.variationDeg)}
+                  context={menuContext(frame, menu.trackId, world.variationDeg, world.videoMap.holds.map((h) => h.fix))}
                   magnetic={world.variationDeg !== null}
                   anchor={menu.anchor}
                   onSubmit={radio.submit}

@@ -30,6 +30,11 @@ export type PhraseKey =
   | 'SPEED_RESUME'
   | 'DIRECT'
   | 'RESUME_OWN_NAVIGATION'
+  | 'HOLD'
+  | 'HOLD_TURN'
+  | 'HOLD_DETAILED'
+  | 'HOLD_PUBLISHED'
+  | 'HOLD_STANDARD'
   | 'SQUAWK'
   | 'IDENT'
   | 'CONTACT';
@@ -45,6 +50,8 @@ export interface Phraseology {
   readonly phrases: Readonly<Record<PhraseKey, PhraseTemplate>>;
   /** Respuesta del piloto a una instrucción que no puede cumplir. */
   readonly unable: string;
+  /** Lo que agrega el piloto si el nivel autorizado queda fuera de los niveles de la espera (N-21). */
+  readonly holdLevelOutside: string;
   readonly left: string;
   readonly right: string;
   readonly flightLevel: string;
@@ -68,11 +75,20 @@ export const PHRASEOLOGY: Readonly<Record<Language, Phraseology>> = {
       SPEED_RESUME: { instruction: 'reanude velocidad normal', readback: 'reanudando velocidad normal' },
       DIRECT: { instruction: 'proceda directo a {fix}', readback: 'directo a {fix}' },
       RESUME_OWN_NAVIGATION: { instruction: 'reanude navegación propia', readback: 'reanudando navegación propia' },
+      HOLD: { instruction: 'espere en {fix}', readback: 'espera en {fix}' },
+      HOLD_TURN: { instruction: 'espere en {fix}, virajes {direction}', readback: 'espera en {fix}, virajes {direction}' },
+      HOLD_DETAILED: {
+        instruction: 'espere en {fix}, acercamiento {inbound}, virajes {direction}',
+        readback: 'espera en {fix}, acercamiento {inbound}, virajes {direction}',
+      },
+      HOLD_PUBLISHED: { instruction: 'espere en {fix} según lo publicado', readback: 'espera en {fix} según lo publicado' },
+      HOLD_STANDARD: { instruction: 'espere en {fix}, circuito estándar', readback: 'espera estándar en {fix}' },
       SQUAWK: { instruction: 'transponda {code}', readback: 'transpondo {code}' },
       IDENT: { instruction: 'transponda ident', readback: 'ident' },
       CONTACT: { instruction: 'contacte {frequency}', readback: '{frequency}' },
     },
     unable: 'imposible',
+    holdLevelOutside: 'nivel fuera de los límites de la espera',
     left: 'a la izquierda',
     right: 'a la derecha',
     flightLevel: 'nivel de vuelo',
@@ -94,11 +110,20 @@ export const PHRASEOLOGY: Readonly<Record<Language, Phraseology>> = {
       SPEED_RESUME: { instruction: 'resume normal speed', readback: 'resuming normal speed' },
       DIRECT: { instruction: 'proceed direct {fix}', readback: 'direct {fix}' },
       RESUME_OWN_NAVIGATION: { instruction: 'resume own navigation', readback: 'resuming own navigation' },
+      HOLD: { instruction: 'hold at {fix}', readback: 'holding at {fix}' },
+      HOLD_TURN: { instruction: 'hold at {fix}, {direction} turns', readback: 'holding at {fix}, {direction} turns' },
+      HOLD_DETAILED: {
+        instruction: 'hold at {fix}, inbound track {inbound}, {direction} turns',
+        readback: 'holding at {fix}, inbound track {inbound}, {direction} turns',
+      },
+      HOLD_PUBLISHED: { instruction: 'hold at {fix} as published', readback: 'holding at {fix} as published' },
+      HOLD_STANDARD: { instruction: 'hold at {fix}, standard pattern', readback: 'standard holding at {fix}' },
       SQUAWK: { instruction: 'squawk {code}', readback: 'squawk {code}' },
       IDENT: { instruction: 'squawk ident', readback: 'squawk ident' },
       CONTACT: { instruction: 'contact {frequency}', readback: '{frequency}' },
     },
     unable: 'unable',
+    holdLevelOutside: 'level outside holding limits',
     left: 'left',
     right: 'right',
     flightLevel: 'flight level',

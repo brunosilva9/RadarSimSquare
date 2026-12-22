@@ -52,6 +52,19 @@ describe('línea de órdenes (PLAN §4.8)', () => {
     ]);
   });
 
+  it('espera: publicada o estándar, con viraje, y con acercamiento magnético tras la barra (N-21)', () => {
+    expect(parseCommand('es ugola esi KADAK esd LOSAN/177 es DABIT/360 es VTN/0').instructions).toEqual([
+      { kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null },
+      { kind: 'HOLD', fix: 'KADAK', inboundDeg: null, turn: 'LEFT' },
+      { kind: 'HOLD', fix: 'LOSAN', inboundDeg: 177, turn: 'RIGHT' },
+      // Con acercamiento y sin viraje dictado, los virajes son a la derecha, como en OACI.
+      { kind: 'HOLD', fix: 'DABIT', inboundDeg: 360, turn: 'RIGHT' },
+      { kind: 'HOLD', fix: 'VTN', inboundDeg: 360, turn: 'RIGHT' },
+    ]);
+    expect(parseCommand('LAN345 es UGOLA/400').errors).toEqual([{ token: 'es UGOLA/400', problem: 'INVALID_VALUE', command: 'HOLD' }]);
+    expect(parseCommand('LAN345 es').errors).toEqual([{ token: 'es', problem: 'MISSING_VALUE', command: 'HOLD' }]);
+  });
+
   it('un indicativo en pantalla gana aunque también se lea como orden', () => {
     expect(parseCommand('DAN123 r090').callsign).toBeNull();
     expect(parseCommand('DAN123 r090', { knownCallsigns: ['dan123'] }).callsign).toBe('DAN123');

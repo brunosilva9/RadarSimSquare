@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { readback, sayCallsign, transmission, type Language, type SpokenInstruction, type TelephonyLookup } from '@atcsims-radar/comms';
+import { readback, sayCallsign, transmission, type Answer, type Language, type SpokenInstruction, type TelephonyLookup } from '@atcsims-radar/comms';
 import type { AlertState } from '@atcsims-radar/rdp';
 import type { ScopeFrame } from '@atcsims-radar/scope';
 import { DT_S } from '@atcsims-radar/sim';
@@ -16,6 +16,7 @@ import type { NavBase } from '../navdata/types.js';
 import type { ReplyMessage, TransmitMessage } from '../session/protocol.js';
 import { alertChanges, alertLogText } from './alertLog.js';
 import { prepare, type CommsEntry } from './controller.js';
+import { holdLimitsText } from './holdText.js';
 import { radioLanguage, storedVoice, storeVoice } from './preferences.js';
 import { createPilotVoice, type PilotVoice } from './voice.js';
 
@@ -58,6 +59,8 @@ export function useRadio(input: RadioInput) {
     return (prefix) => byPrefix.get(prefix.toUpperCase()) ?? null;
   }, [input.nav.operators]);
 
+  const transitionAltitudeFt = input.nav.tma?.transitionAltitudeFt ?? null;
+
   const log = useCallback((entry: Omit<CommsEntry, 'id'>) => {
     const id = `e${++counter.current}`;
     setEntries((list) => [...list, { ...entry, id }].slice(-LOG_LIMIT));
@@ -85,7 +88,11 @@ export function useRadio(input: RadioInput) {
       sent.current.delete(message.transmissionId);
       const spokenIn = languageRef.current;
       const callsign = sayCallsign(tx.callsign, telephonyOf, spokenIn);
-      const answers = tx.spoken.map((part, i) => ({ ...part, accepted: message.answers[i]?.accepted ?? false }));
+      const answers = tx.spoken.map((part, i): Answer => {
+        const answer = message.answers[i];
+        const accepted = answer?.accepted ?? false;
+        return answer?.hold === undefined ? { ...part, accepted } : { ...part, accepted, hold: answer.hold };
+      });
       const phrase = readback(callsign, answers, spokenIn);
       const timeS = message.step * DT_S;
       log({ timeS, from: 'PILOT', text: phrase.text });
@@ -94,9 +101,16 @@ export function useRadio(input: RadioInput) {
         .filter((p): p is NonNullable<typeof p> => p !== null)
         .map((p) => t(`comms.problems.${p}`));
       if (reasons.length > 0) log({ timeS, from: 'SYSTEM', text: t('comms.unable', { callsign: tx.callsign, reasons: reasons.join(', ') }) });
+      // El piloto avisa y cumple: el registro deja los niveles de la espera a la vista (N-21).
+      for (const answer of answers) {
+        const outside = answer.hold?.levelOutside ?? null;
+        if (outside === null || answer.instruction.kind !== 'HOLD') continue;
+        const limits = holdLimitsText(t, outside, transitionAltitudeFt);
+        log({ timeS, from: 'SYSTEM', text: t('comms.holdLevelOutside', { callsign: tx.callsign, fix: answer.instruction.fix, limits }) });
+      }
       if (voiceOnRef.current) voice.speak(phrase.speech, spokenIn, tx.callsign);
     },
-    [log, t, telephonyOf, voice],
+    [log, t, telephonyOf, transitionAltitudeFt, voice],
   );
 
   const onNoReply = useCallback(

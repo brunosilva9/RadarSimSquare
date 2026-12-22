@@ -67,6 +67,7 @@ function videoMap(): VideoMap {
       { ident: '17R/35L', from: { x: -0.3, y: 1.1 }, to: { x: -0.1, y: -0.9 } },
     ],
     areas: [{ name: 'TMA', points: ring(0, 0, 55) }, { name: 'R1', points: ring(20, 15, 6) }, { name: 'R2', points: ring(-25, -10, 8) }],
+    holds: [{ fix: 'FX020', inboundDeg: 21, turn: 'LEFT', legMinutes: null, legNm: 4, maxIasKt: null }],
   };
 }
 
@@ -120,6 +121,8 @@ function frame(): ScopeFrame {
         clearedLevelFt: 6000 + i * 300,
         clearedReference: 'FL',
         clearedIasKt: null,
+        // Dos esperas autorizadas: una dictada y otra publicada, para que el cuadro dibuje circuitos (N-21).
+        clearedHold: i === 2 ? { fix: 'FX010', inboundDeg: 177, turn: 'RIGHT' } : i === 3 ? { fix: 'FX020', inboundDeg: null, turn: null } : null,
         trackId: i + 1,
       });
     }

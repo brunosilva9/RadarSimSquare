@@ -57,6 +57,7 @@
 .tab,
 .choice,
 .fix,
+.fixPublished,
 .action,
 .send {
   padding: 2px 7px;
@@ -70,15 +71,23 @@
 }
 
 .tab[aria-pressed='true'],
-.choice[aria-pressed='true'] {
+.choice[aria-pressed='true'],
+.fix[aria-pressed='true'],
+.fixPublished[aria-pressed='true'] {
   color: var(--scope-bg);
   background: var(--scope-label-fdp);
   border-color: var(--scope-label-fdp);
 }
 
-.fix {
+.fix,
+.fixPublished {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
+}
+
+/* Fix con espera en la base: va primero y con el borde de los datos del FDP (N-21). */
+.fixPublished {
+  border-color: var(--scope-label-fdp);
 }
 
 .action {
@@ -148,6 +157,13 @@
   color: var(--scope-warn);
 }
 
+/* Una aclaración del menú, sin el tono de aviso de `.note`. */
+.hint {
+  margin: 0;
+  max-width: 260px;
+  color: var(--scope-map-label);
+}
+
 .problems {
   margin: 0;
   padding: 0 0 0 16px;
@@ -159,6 +175,7 @@
 .tab:focus-visible,
 .choice:focus-visible,
 .fix:focus-visible,
+.fixPublished:focus-visible,
 .action:focus-visible,
 .send:focus-visible,
 .input:focus-visible {
@@ -169,6 +186,7 @@
 .tab:hover,
 .choice:hover,
 .fix:hover,
+.fixPublished:hover,
 .action:hover,
 .close:hover {
   border-color: var(--scope-label);

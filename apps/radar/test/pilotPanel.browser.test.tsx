@@ -39,7 +39,7 @@ const aircraft = (id: string, callsign: string, awaiting: PilotAircraft['awaitin
 
 const fleet: PilotAircraft[] = [
   aircraft('A1', 'LAN100'),
-  aircraft('A2', 'SKU201', [{ instructionId: 'tx1/0', instruction: { kind: 'HEADING', headingDeg: 272, turn: 'LEFT' }, receivedStep: 40 }]),
+  aircraft('A2', 'SKU201', [{ instructionId: 'tx1/0', instruction: { kind: 'HEADING', headingDeg: 272, turn: 'LEFT' }, receivedStep: 40, holdLevelOutside: null }]),
   aircraft('A3', 'ARG302'),
 ];
 
@@ -92,6 +92,21 @@ describe('lista del pseudopiloto', () => {
     await userEvent.click(change());
     expect(onSquawk).toHaveBeenCalledWith('A1', '7001');
     expect(host?.querySelector('input')).toBeNull();
+  });
+
+  it('si el nivel queda fuera de la espera, la instrucción lo avisa antes de ejecutar (N-21)', async () => {
+    const holding = aircraft('A4', 'JAT404', [
+      {
+        instructionId: 'tx2/0',
+        instruction: { kind: 'HOLD', fix: 'UGOLA', inboundDeg: null, turn: null },
+        receivedStep: 60,
+        holdLevelOutside: { lowerFt: 9000, upperFt: 12000, transitionAltitudeFt: 10000 },
+      },
+    ]);
+    await render({ aircraft: [...fleet, holding] });
+    const note = host?.querySelector('[role="note"]');
+    expect(note?.textContent).toBe('Nivel fuera de la espera (9000 ft a FL120): al ejecutar, la colación se lo avisa al controlador.');
+    expect(host?.textContent).toContain('Espera en UGOLA');
   });
 
   it('en inglés', async () => {

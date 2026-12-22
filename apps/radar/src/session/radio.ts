@@ -68,7 +68,10 @@ export function collectReplies(session: Session, radio: RadioState): ReplyMessag
     for (const transmission of radio.pending) {
       const index = transmission.instructionIds.indexOf(notice.instructionId);
       if (index < 0) continue;
-      transmission.answers[index] = { accepted: notice.kind === 'READBACK', problem: notice.problem };
+      transmission.answers[index] =
+        notice.hold === undefined
+          ? { accepted: notice.kind === 'READBACK', problem: notice.problem }
+          : { accepted: notice.kind === 'READBACK', problem: notice.problem, hold: notice.hold };
       lastStep = notice.step;
     }
   }

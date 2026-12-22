@@ -5,14 +5,16 @@
  *     LAN345 ri270 n120 v250
  *
  * La orden y su valor pueden ir juntos o separados por un espacio («r270» o «r 270»). La tabla
- * `COMMANDS` es la que arma la ayuda en pantalla. Los rumbos salen en magnético, como los dijo el
+ * `COMMANDS` es la que arma la ayuda en pantalla. La espera (N-21) se escribe con espacio: «esd
+ * DABIT» es esperar en DABIT con virajes a la derecha, y junto se leería «esd» + «ABIT» solo si el
+ * fix empezara con D; la ayuda la muestra separada. Los rumbos salen en magnético, como los dijo el
  * controlador: la conversión a verdadero es de quien arma el evento.
  */
 
 import type { RadarInstruction } from '@atcsims-radar/sim';
 
 /** Qué valor lleva una orden. */
-export type CommandValue = 'HEADING' | 'DEGREES' | 'FLIGHT_LEVEL' | 'ALTITUDE' | 'SPEED' | 'FIX' | 'CODE' | 'FREQUENCY';
+export type CommandValue = 'HEADING' | 'DEGREES' | 'FLIGHT_LEVEL' | 'ALTITUDE' | 'SPEED' | 'FIX' | 'HOLD_FIX' | 'CODE' | 'FREQUENCY';
 
 export type CommandId =
   | 'HEADING'
@@ -26,6 +28,9 @@ export type CommandId =
   | 'SPEED_RESUME'
   | 'DIRECT'
   | 'RESUME_OWN_NAVIGATION'
+  | 'HOLD'
+  | 'HOLD_LEFT'
+  | 'HOLD_RIGHT'
   | 'SQUAWK'
   | 'IDENT'
   | 'CONTACT';
@@ -50,6 +55,9 @@ export const COMMANDS: readonly CommandSyntax[] = [
   { id: 'SPEED_RESUME', keyword: 'vn', value: null, example: 'vn' },
   { id: 'DIRECT', keyword: 'd', value: 'FIX', example: 'd ASIMO' },
   { id: 'RESUME_OWN_NAVIGATION', keyword: 'rn', value: null, example: 'rn' },
+  { id: 'HOLD', keyword: 'es', value: 'HOLD_FIX', example: 'es UGOLA' },
+  { id: 'HOLD_LEFT', keyword: 'esi', value: 'HOLD_FIX', example: 'esi KADAK' },
+  { id: 'HOLD_RIGHT', keyword: 'esd', value: 'HOLD_FIX', example: 'esd LOSAN/177' },
   { id: 'SQUAWK', keyword: 'sq', value: 'CODE', example: 'sq4521' },
   { id: 'IDENT', keyword: 'id', value: null, example: 'id' },
   { id: 'CONTACT', keyword: 'c', value: 'FREQUENCY', example: 'c119.7' },
@@ -174,6 +182,14 @@ function valueOf(command: CommandSyntax, raw: string): RadarInstruction | null {
     }
     case 'FIX':
       return /^[A-Z][A-Z0-9]{1,6}$/i.test(raw) ? build(command, raw.toUpperCase()) : null;
+    case 'HOLD_FIX': {
+      // El fix, y después de una barra el acercamiento magnético: «LOSAN/177».
+      const m = /^([A-Z][A-Z0-9]{1,6})(?:\/(\d{1,3}))?$/i.exec(raw);
+      if (m === null) return null;
+      const inbound = m[2] === undefined ? null : Number(m[2]);
+      if (inbound !== null && inbound > 360) return null;
+      return hold(command, (m[1] as string).toUpperCase(), inbound === 0 ? 360 : inbound);
+    }
     case 'CODE':
       return /^[0-7]{4}$/.test(raw) ? build(command, raw) : null;
     case 'FREQUENCY': {
@@ -189,6 +205,15 @@ function valueOf(command: CommandSyntax, raw: string): RadarInstruction | null {
 
 function integer(raw: string, maxDigits: number): number | null {
   return new RegExp(`^\\d{1,${maxDigits}}$`).test(raw) ? Number(raw) : null;
+}
+
+/**
+ * La espera: sin viraje dictado queda a lo publicado o a lo estándar; con acercamiento y sin
+ * viraje, los virajes son a la derecha, que es lo estándar de OACI.
+ */
+function hold(command: CommandSyntax, fix: string, inboundDeg: number | null): RadarInstruction {
+  const turn = command.id === 'HOLD_LEFT' ? 'LEFT' : command.id === 'HOLD_RIGHT' || inboundDeg !== null ? 'RIGHT' : null;
+  return { kind: 'HOLD', fix, inboundDeg, turn };
 }
 
 function build(command: CommandSyntax, value: number | string | null): RadarInstruction {
@@ -216,6 +241,10 @@ function build(command: CommandSyntax, value: number | string | null): RadarInst
       return { kind: 'DIRECT', fix: value as string };
     case 'RESUME_OWN_NAVIGATION':
       return { kind: 'RESUME_OWN_NAVIGATION' };
+    case 'HOLD':
+    case 'HOLD_LEFT':
+    case 'HOLD_RIGHT':
+      return hold(command, value as string, null);
     case 'SQUAWK':
       return { kind: 'SQUAWK', code: value as string };
     case 'IDENT':

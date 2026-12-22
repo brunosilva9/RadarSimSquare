@@ -56,6 +56,7 @@ function plan(overrides: Partial<ScopePlan> = {}): ScopePlan {
     clearedLevelFt: 9000,
     clearedReference: 'FL',
     clearedIasKt: null,
+    clearedHold: null,
     trackId: 7,
     ...overrides,
   };

@@ -8,6 +8,7 @@
  */
 
 export * from './frame.js';
+export * from './hold.js';
 export * from './label.js';
 export * from './layout.js';
 export * from './measure.js';

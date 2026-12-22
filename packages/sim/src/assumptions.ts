@@ -22,7 +22,12 @@ export type AssumptionCode =
   /** Altitud QNH convertida a altitud de presión con 27 ft por hPa, aproximación lineal. */
   | 'ALTITUDE_FROM_QNH_LINEAR'
   /** Un fix de la ruta no tiene coordenadas: se salta. `detail` es el fix. */
-  | 'FIX_WITHOUT_COORDINATES';
+  | 'FIX_WITHOUT_COORDINATES'
+  /**
+   * La base no tiene la forma de la espera y el controlador no la dictó: se vuela la estándar de
+   * OACI (N-21). `detail` es el fix.
+   */
+  | 'STANDARD_HOLD';
 
 export interface Assumption {
   readonly code: AssumptionCode;

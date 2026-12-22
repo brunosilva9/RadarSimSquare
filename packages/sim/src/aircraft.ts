@@ -12,6 +12,7 @@ import { declare, type Assumption } from './assumptions.js';
 import { findAircraftType, findFix, type SimBase } from './base.js';
 import { normalizeDeg } from './detmath.js';
 import type { PlanePoint } from './geo.js';
+import type { HoldTarget } from './hold.js';
 import type { InstructionProblem, RadarInstruction, TurnDirection } from './instructions.js';
 import { bandAt } from './performance.js';
 import { streamSeed } from './prng.js';
@@ -24,7 +25,9 @@ export type LateralTarget =
   /** Directo a un fix que no está en la ruta; al pasarlo mantiene el rumbo. */
   | { readonly mode: 'DIRECT'; readonly fix: string }
   /** Sigue la ruta hacia `route[routeIndex]`. */
-  | { readonly mode: 'ROUTE' };
+  | { readonly mode: 'ROUTE' }
+  /** Espera sobre un fix (N-21). */
+  | HoldTarget;
 
 export type SpeedTarget = { readonly mode: 'PROFILE' } | { readonly mode: 'ASSIGNED'; readonly iasKt: number };
 

@@ -7,10 +7,11 @@
 
 import { tableBands, type AircraftState } from './aircraft.js';
 import { declare } from './assumptions.js';
-import { DT_S, findFix, type PlaneFix, type SimBase } from './base.js';
+import { DT_S, findFix, findHold, type PlaneFix, type SimBase } from './base.js';
 import { angleDiffDeg, cosDeg, normalizeDeg, sinDeg, tanDeg, toRadians } from './detmath.js';
 import { planeBearingDeg, planeDistanceNm } from './geo.js';
-import type { TurnDirection } from './instructions.js';
+import { entryFor, holdingSpeedKt, standardLegSeconds, type HoldTarget } from './hold.js';
+import type { RadarInstruction, TurnDirection } from './instructions.js';
 import { bandAt } from './performance.js';
 import { ACCELERATION_KT_PER_S, VERTICAL_ACCELERATION_FT_PER_S2 } from './provisional.js';
 
@@ -39,19 +40,42 @@ const BEHIND_NM = 2;
 /** Tope del ángulo con que se calcula la anticipación de un viraje sobre un fix. */
 const MAX_ANTICIPATED_TURN_DEG = 120;
 
-/** GS objetivo: la del perfil en su nivel, o la IAS asignada convertida con la razón GS/IAS de ese nivel (D-07), limitada por el tope. */
+/**
+ * GS objetivo: la del perfil en su nivel, o la IAS asignada convertida con la razón GS/IAS de ese
+ * nivel (D-07), limitada por el tope. En espera, la IAS no pasa de la máxima de la espera (N-21).
+ */
 export function targetGroundSpeedKt(base: SimBase, ac: AircraftState): number {
   const band = bandAt(tableBands(base, ac.table), ac.pressureAltFt);
+  let ias: number | null = ac.speed.mode === 'ASSIGNED' ? ac.speed.iasKt : null;
+  const holdIas = holdingIasKt(ac);
+  if (holdIas !== null) {
+    const current = ias ?? (band.iasKt !== null && band.iasKt > 0 ? band.iasKt : null);
+    if (current === null || current > holdIas) ias = holdIas;
+  }
   let gs: number;
-  if (ac.speed.mode === 'PROFILE') {
+  if (ias === null) {
     gs = band.gsKt;
   } else if (band.iasKt !== null && band.iasKt > 0) {
-    gs = (ac.speed.iasKt * band.gsKt) / band.iasKt;
+    gs = (ias * band.gsKt) / band.iasKt;
   } else {
-    gs = ac.speed.iasKt;
+    gs = ias;
     declare(ac.assumptions, 'ASSIGNED_SPEED_AS_GROUND_SPEED');
   }
   return ac.speedCapKt !== null && gs > ac.speedCapKt ? ac.speedCapKt : gs;
+}
+
+/** Minutos antes del fix en que la aeronave empieza a reducir a la velocidad de espera (PANS-OPS). */
+const HOLD_SPEED_LEAD_MIN = 3;
+
+/**
+ * IAS máxima de la espera, cuando ya rige: desde 3 min antes de llegar al fix y mientras espera. La
+ * publicada o, sin ella, la de la tabla OACI para su nivel. Null fuera de una espera.
+ */
+export function holdingIasKt(ac: AircraftState): number | null {
+  const lateral = ac.lateral;
+  if (lateral.mode !== 'HOLD') return null;
+  if (lateral.phase === 'TO_FIX' && lateral.entry === null && lateral.distanceNm > (ac.tasKt * HOLD_SPEED_LEAD_MIN) / 60) return null;
+  return lateral.maxIasKt ?? holdingSpeedKt(ac.pressureAltFt);
 }
 
 /** Avanza una aeronave un paso. `step` es el paso que se está simulando. */
@@ -93,6 +117,8 @@ function lateralGuidance(base: SimBase, ac: AircraftState): Guidance {
       }
       return holdCurrentHeading(ac);
     }
+    case 'HOLD':
+      return holdGuidance(base, ac, lateral);
   }
 }
 
@@ -185,4 +211,176 @@ function climbOrDescend(base: SimBase, ac: AircraftState): void {
   }
   ac.pressureAltFt += change;
   ac.verticalFpm = nextFtPerS * 60;
+}
+
+// ── Espera (N-21) ───────────────────────────────────────────────────────────────────────────────
+
+/** A menos de esta distancia del fix, la aeronave está encima y su rumbo es la derrota de llegada. */
+const OVER_FIX_NM = 1;
+/** Ganancia del regreso a la derrota de acercamiento: grados de corrección por milla de desvío. */
+const INTERCEPT_DEG_PER_NM = 20;
+/** Ángulo máximo de corrección hacia la derrota de acercamiento. */
+const MAX_INTERCEPT_DEG = 30;
+/** Desvío a partir del cual, ya pasado el través del fix, vuelve directo al fix en vez de seguir la derrota. */
+const INBOUND_LOST_NM = 2;
+/** Grados que separa la entrada desplazada del alejamiento, del lado de la espera. */
+const OFFSET_ENTRY_DEG = 30;
+
+/**
+ * La espera que el piloto empieza a volar al ejecutar la instrucción. Va al fix por su ruta si lo
+ * tiene por delante y la venía siguiendo; si no, directo. Sin acercamiento dictado ni publicado,
+ * el estándar es la derrota con que llega: el tramo de la ruta hacia el fix o, si va directo, la
+ * marcación al fix desde donde está.
+ */
+export function startHold(base: SimBase, ac: AircraftState, instruction: Extract<RadarInstruction, { kind: 'HOLD' }>): HoldTarget {
+  const fix = findFix(base, instruction.fix);
+  // El piloto rechaza antes una espera sobre un fix desconocido.
+  if (fix === undefined) throw new Error(`Espera sobre ${instruction.fix}, que no está en la base.`);
+  const published = findHold(base, instruction.fix);
+  const index = ac.lateral.mode === 'ROUTE' ? ac.route.indexOf(instruction.fix, ac.routeIndex) : -1;
+  const routeIndex = index >= 0 ? index : null;
+
+  let inboundDeg = instruction.inboundDeg ?? published?.inboundDeg ?? null;
+  const source = instruction.inboundDeg !== null ? 'INSTRUCTED' : inboundDeg !== null ? 'PUBLISHED' : 'STANDARD';
+  if (inboundDeg === null) {
+    if (routeIndex !== null && routeIndex > 0) inboundDeg = planeBearingDeg(routeFix(base, ac, routeIndex - 1), fix);
+    else if (planeDistanceNm(ac, fix) > OVER_FIX_NM) inboundDeg = planeBearingDeg(ac, fix);
+    else inboundDeg = ac.headingDeg;
+  }
+  return {
+    mode: 'HOLD',
+    fix: instruction.fix,
+    inboundDeg: normalizeDeg(inboundDeg),
+    turn: instruction.turn ?? published?.turn ?? 'RIGHT',
+    source,
+    legSeconds: published?.legMinutes != null ? published.legMinutes * 60 : null,
+    legNm: published?.legNm ?? null,
+    maxIasKt: published?.maxIasKt ?? null,
+    routeIndex,
+    entry: null,
+    phase: 'TO_FIX',
+    elapsedS: 0,
+    distanceNm: planeDistanceNm(ac, fix),
+  };
+}
+
+/**
+ * Guiado de la espera. Cada fase dice el rumbo y el sentido del viraje; al cumplirse su condición
+ * pasa a la siguiente en el mismo paso. Los tramos de alejamiento se miden en tiempo de simulación.
+ */
+function holdGuidance(base: SimBase, ac: AircraftState, start: HoldTarget): Guidance {
+  const fix = findFix(base, start.fix);
+  if (fix === undefined) return holdCurrentHeading(ac);
+  const side: TurnDirection = start.turn;
+  const away: TurnDirection = side === 'RIGHT' ? 'LEFT' : 'RIGHT';
+  const outbound = normalizeDeg(start.inboundDeg + 180);
+  let hold: HoldTarget = { ...start, distanceNm: planeDistanceNm(ac, fix) };
+  const set = (patch: Partial<HoldTarget>) => {
+    hold = { ...hold, ...patch };
+  };
+  const done = (guidance: Guidance): Guidance => {
+    ac.lateral = hold;
+    return guidance;
+  };
+  const legDone = () =>
+    hold.legNm !== null ? hold.distanceNm >= hold.legNm : hold.elapsedS >= (hold.legSeconds ?? standardLegSeconds(ac.pressureAltFt));
+
+  // Como mucho una vuelta por cada fase: alcanza para encadenar las que terminan en este paso.
+  for (let i = 0; i < 8; i++) {
+    switch (hold.phase) {
+      case 'TO_FIX': {
+        while (hold.routeIndex !== null && ac.routeIndex < hold.routeIndex) {
+          const next = routeFix(base, ac, ac.routeIndex);
+          if (!passed(ac, next, anticipation(base, ac, next))) return done({ desired: planeBearingDeg(ac, next), turn: null });
+          ac.routeIndex++;
+        }
+        if (!passed(ac, fix, 0)) return done({ desired: planeBearingDeg(ac, fix), turn: null });
+        crossFix();
+        break;
+      }
+      case 'OUTBOUND_TURN':
+        if (Math.abs(angleDiffDeg(outbound, ac.headingDeg)) < 0.5) {
+          set({ phase: 'OUTBOUND', elapsedS: 0 });
+          break;
+        }
+        return done({ desired: outbound, turn: side });
+      case 'OUTBOUND':
+      case 'PARALLEL_OUTBOUND':
+      case 'OFFSET_OUTBOUND': {
+        set({ elapsedS: hold.elapsedS + DT_S });
+        if (legDone()) {
+          set({ phase: hold.phase === 'PARALLEL_OUTBOUND' ? 'PARALLEL_RETURN' : 'INBOUND_TURN', elapsedS: 0 });
+          break;
+        }
+        const offset = hold.phase === 'OFFSET_OUTBOUND' ? (side === 'RIGHT' ? -OFFSET_ENTRY_DEG : OFFSET_ENTRY_DEG) : 0;
+        return done({ desired: normalizeDeg(outbound + offset), turn: null });
+      }
+      case 'INBOUND_TURN': {
+        const desired = interceptHeading(ac, fix, hold.inboundDeg);
+        if (turnLeft(ac.headingDeg, desired, side) < 1) {
+          set({ phase: 'INBOUND' });
+          break;
+        }
+        return done({ desired, turn: side });
+      }
+      case 'INBOUND': {
+        const { along, cross } = trackOffsets(ac, fix, hold.inboundDeg);
+        if (passed(ac, fix, 0) || (along >= 0 && Math.abs(cross) < INBOUND_LOST_NM)) {
+          crossFix();
+          break;
+        }
+        // Pasó el través lejos de la derrota: vuelve directo al fix.
+        if (along >= 0) {
+          set({ phase: 'TO_FIX' });
+          break;
+        }
+        return done({ desired: interceptHeading(ac, fix, hold.inboundDeg), turn: null });
+      }
+      case 'PARALLEL_RETURN': {
+        // Vira hacia el lado de la espera hasta apuntar al fix, y sigue directo (PANS-OPS).
+        const desired = planeBearingDeg(ac, fix);
+        if (turnLeft(ac.headingDeg, desired, away) < 5) {
+          set({ phase: 'TO_FIX' });
+          break;
+        }
+        return done({ desired, turn: away });
+      }
+    }
+  }
+  return done({ desired: ac.headingDeg, turn: null });
+
+  /** Sobre el fix: la primera vez elige la entrada; después, viraje al alejamiento. */
+  function crossFix(): void {
+    if (hold.routeIndex !== null && ac.routeIndex <= hold.routeIndex) ac.routeIndex = hold.routeIndex + 1;
+    if (hold.entry !== null) {
+      set({ phase: 'OUTBOUND_TURN', elapsedS: 0 });
+      return;
+    }
+    const entry = entryFor(ac.headingDeg, hold.inboundDeg, side);
+    set({ entry, phase: entry === 'DIRECT' ? 'OUTBOUND_TURN' : entry === 'PARALLEL' ? 'PARALLEL_OUTBOUND' : 'OFFSET_OUTBOUND', elapsedS: 0 });
+  }
+}
+
+/** Grados que faltan para llegar a `desired` virando hacia `turn`; casi 360 si ya lo pasó. */
+function turnLeft(heading: number, desired: number, turn: TurnDirection): number {
+  const diff = normalizeDeg(desired - heading);
+  const remaining = turn === 'RIGHT' ? diff : normalizeDeg(360 - diff);
+  // Pasarse por poco no es tener que dar la vuelta entera: se da por alcanzado.
+  return remaining > 300 ? 0 : remaining;
+}
+
+/** Posición respecto de la derrota de acercamiento: `along` > 0 pasado el fix; `cross` > 0 a la derecha. */
+function trackOffsets(ac: AircraftState, fix: PlaneFix, inboundDeg: number): { along: number; cross: number } {
+  const ux = sinDeg(inboundDeg);
+  const uy = cosDeg(inboundDeg);
+  const dx = ac.x - fix.x;
+  const dy = ac.y - fix.y;
+  return { along: dx * ux + dy * uy, cross: dx * uy - dy * ux };
+}
+
+/** Rumbo para volver a la derrota de acercamiento: proporcional al desvío, hasta 30°. */
+function interceptHeading(ac: AircraftState, fix: PlaneFix, inboundDeg: number): number {
+  const { cross } = trackOffsets(ac, fix, inboundDeg);
+  const correction = Math.max(-MAX_INTERCEPT_DEG, Math.min(MAX_INTERCEPT_DEG, cross * INTERCEPT_DEG_PER_NM));
+  return normalizeDeg(inboundDeg - correction);
 }

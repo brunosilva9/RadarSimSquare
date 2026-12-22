@@ -15,6 +15,7 @@
 import { Application, BitmapFont, BitmapText, Container, Graphics } from 'pixi.js';
 
 import type { ScopeFrame, ScopePlan, ScopePoint, ScopeTrack } from '../frame.js';
+import { holdPattern } from '../hold.js';
 import { labelLines, type LabelField, type LabelLine } from '../label.js';
 import {
   DEFAULT_LABEL_OFFSET,
@@ -547,6 +548,8 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         if (any) g.fill({ color: palette.history, alpha: 0.35 + (0.55 * (historyLength - age + 1)) / historyLength });
       }
 
+      drawHolds(g);
+
       for (const { track, sx, sy } of placed) {
         seen.add(track.id);
         if (vectorH > 0 && track.symbol !== 'COASTING') {
@@ -587,6 +590,29 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       entry.container.destroy({ children: true });
       labelViews.delete(id);
     }
+  }
+
+  /**
+   * El circuito de cada espera autorizada (N-21), en el color de los datos del FDP: es una
+   * autorización, no una posición. Debajo de los blancos.
+   */
+  function drawHolds(g: Graphics): void {
+    if (frame === null) return;
+    let any = false;
+    for (const plan of frame.plans) {
+      if (plan.clearedHold === null || plan.trackId === null || plan.status === 'FINISHED') continue;
+      const level = plan.clearedLevelFt;
+      const points = holdPattern(plan.clearedHold, plan.route, level, videoMap);
+      if (points === null) continue;
+      const first = toScreen(view, (points[0] as ScopePoint).x, (points[0] as ScopePoint).y);
+      g.moveTo(first.sx, first.sy);
+      for (let i = 1; i < points.length; i++) {
+        const s = toScreen(view, (points[i] as ScopePoint).x, (points[i] as ScopePoint).y);
+        g.lineTo(s.sx, s.sy);
+      }
+      any = true;
+    }
+    if (any) g.stroke({ ...stroke(), color: palette.labelFdp, alpha: 0.7 });
   }
 
   /**

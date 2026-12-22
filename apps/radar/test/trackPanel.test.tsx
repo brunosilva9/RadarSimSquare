@@ -75,6 +75,7 @@ const frame: ScopeFrame = {
       clearedLevelFt: 9000,
       clearedReference: 'FL',
       clearedIasKt: null,
+      clearedHold: null,
       trackId: 1,
     },
     {
@@ -92,6 +93,7 @@ const frame: ScopeFrame = {
       clearedLevelFt: 6000,
       clearedReference: 'ALT',
       clearedIasKt: 210,
+      clearedHold: null,
       trackId: null,
     },
   ],

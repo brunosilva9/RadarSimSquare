@@ -222,6 +222,12 @@ describe('autorizaciones y nivel (CU-10, EO-08)', () => {
     expect(p.history.filter((e) => e.kind === 'INSTRUCTION')).toHaveLength(4);
   });
 
+  it('la espera queda autorizada con lo que dictó el controlador (N-21)', () => {
+    const h = harness([mssr()], [A], [planFor(A)]);
+    runFor(h, 10, [instruction(1, 'A1', 1, { kind: 'HOLD', fix: 'WEST', inboundDeg: null, turn: 'LEFT' })]);
+    expect(plan(h, 'A1').cleared.lateral).toEqual({ mode: 'HOLD', fix: 'WEST', inboundDeg: null, turn: 'LEFT' });
+  });
+
   it('sin discrepancia mientras la aeronave va al nivel autorizado y cuando llega', () => {
     const h = harness([mssr(IDEAL)], [A], [planFor(A)]);
     runFor(h, 20);

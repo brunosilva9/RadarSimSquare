@@ -41,7 +41,7 @@ export interface LabelMenuProps {
 type NumericField = keyof typeof STEPS;
 
 /** Desde dónde suben las flechas cuando el campo está vacío. */
-const FALLBACK: Readonly<Record<NumericField, number>> = { heading: 360, turnDegrees: 20, level: 100, speed: 250 };
+const FALLBACK: Readonly<Record<NumericField, number>> = { heading: 360, turnDegrees: 20, level: 100, speed: 250, holdInbound: 360 };
 
 export function LabelMenu(props: LabelMenuProps) {
   const { t } = useTranslation();
@@ -197,6 +197,63 @@ export function LabelMenu(props: LabelMenuProps) {
             <button type="button" className={styles.action} onClick={() => send({ kind: 'RESUME_OWN_NAVIGATION' })}>
               {t('labelMenu.resumeNavigation')}
             </button>
+          </>
+        );
+      case 'HOLD':
+        return (
+          <>
+            {props.context.holdFixes.length > 0 ? (
+              <div className={styles.fixes} role="group" aria-label={t('labelMenu.holdFixes')}>
+                {props.context.holdFixes.map(({ fix, published }) => (
+                  <button
+                    key={fix}
+                    type="button"
+                    className={published ? styles.fixPublished : styles.fix}
+                    aria-pressed={draft.holdFix === fix}
+                    title={published ? t('labelMenu.holdPublished') : undefined}
+                    onClick={() => update({ holdFix: fix })}
+                  >
+                    {fix}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <label className={styles.value}>
+              <span className={styles.valueLabel}>{t('labelMenu.holdAt')}</span>
+              <input
+                ref={valueInput}
+                className={styles.input}
+                value={draft.holdFix}
+                maxLength={7}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => update({ holdFix: e.target.value.toUpperCase() })}
+              />
+            </label>
+            <div className={styles.choices} role="group" aria-label={t('labelMenu.turn')}>
+              {choice(draft.holdTurn === null, t('labelMenu.holdTurns.PUBLISHED'), () => update({ holdTurn: null }))}
+              {choice(draft.holdTurn === 'LEFT', t('labelMenu.turns.LEFT'), () => update({ holdTurn: 'LEFT' }))}
+              {choice(draft.holdTurn === 'RIGHT', t('labelMenu.turns.RIGHT'), () => update({ holdTurn: 'RIGHT' }))}
+            </div>
+            <label className={styles.value}>
+              <span className={styles.valueLabel}>{t('labelMenu.holdInbound')}</span>
+              <input
+                className={styles.input}
+                value={draft.holdInbound}
+                inputMode="numeric"
+                maxLength={3}
+                autoComplete="off"
+                placeholder={t('labelMenu.holdInboundPlaceholder')}
+                onChange={(e) => setNumeric('holdInbound', e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                  e.preventDefault();
+                  setNumeric('holdInbound', stepValue('holdInbound', draft.holdInbound, e.key === 'ArrowUp' ? 1 : -1, FALLBACK.holdInbound));
+                }}
+              />
+              <span className={styles.unit}>{props.magnetic ? '°M' : '°V'}</span>
+            </label>
+            <p className={styles.hint}>{t('labelMenu.holdNote')}</p>
           </>
         );
       case 'CODE':
