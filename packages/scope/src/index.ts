@@ -11,6 +11,7 @@ export * from './frame.js';
 export * from './label.js';
 export * from './layout.js';
 export * from './measure.js';
+export * from './measureTool.js';
 export * from './options.js';
 export * from './palette.js';
 export * from './presentation.js';

@@ -10,7 +10,7 @@
  * La medición final de RNF-03 se hace a mano en un portátil (PLAN.md §6).
  */
 
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import tokens from '../../../apps/radar/src/styles/tokens.css?raw';
@@ -22,6 +22,7 @@ import {
   DEFAULT_SCOPE_PRESENTATION,
   PRESENTATION_RANGES,
   readPalette,
+  toScreen,
   type ScopeFrame,
   type ScopePlan,
   type ScopeTrack,
@@ -381,5 +382,71 @@ describe('scope en el navegador', () => {
     controller.setPalette(read());
     controller.setPresentation(DEFAULT_SCOPE_PRESENTATION);
     await nextFrame();
+  });
+
+  it('mide con clics: el vector sale de la pista elegida y queda anclado en otra (N-20)', async () => {
+    const controller = scope as ScopeController;
+    const canvas = host.querySelector('canvas') as HTMLCanvasElement;
+    const base = { ...(frame().tracks[0] as ScopeTrack), vxKt: 0, vyKt: 0, history: [], spi: false, planId: null, flightId: null };
+    const both = [
+      { ...base, id: 1, x: -3, y: -1 },
+      { ...base, id: 2, x: 3, y: 1 },
+    ];
+    controller.setFrame({ ...frame(), tracks: both, plans: [] });
+    controller.clearMeasurement();
+    controller.setMeasureMode(false);
+    controller.centerOn({ x: 0, y: 0 });
+    controller.setRange(10);
+    controller.setSelected(1);
+    await nextFrame();
+    await nextFrame();
+    const at = (x: number, y: number) => {
+      const s = toScreen(controller.view(), x, y);
+      return { position: { x: s.sx, y: s.sy } };
+    };
+
+    // Pista 1 elegida, clic derecho en el fondo: el vector sale de ella y sigue al puntero.
+    await userEvent.click(canvas, { ...at(0, -4), button: 'right' });
+    expect(controller.measureState().following).toBe(true);
+    expect(controller.measureState().current?.from).toEqual({ kind: 'TRACK', trackId: 1 });
+    await userEvent.hover(canvas, at(3, 1));
+    expect(controller.measureState().current?.to).toEqual({ kind: 'TRACK', trackId: 2 });
+    // El clic en la otra pista las deja ancladas.
+    await userEvent.click(canvas, at(3, 1));
+    expect(controller.measureState().pinned).toEqual([{ from: 1, to: 2 }]);
+    expect(controller.measureState().following).toBe(false);
+
+    // La medición sigue a las pistas en el cuadro siguiente.
+    controller.setFrame({ ...frame(), tracks: [both[0] as ScopeTrack, { ...base, id: 2, x: 3, y: 3 }], plans: [] });
+    await nextFrame();
+    await nextFrame();
+    await page.screenshot({ path: '__screenshots__/scope-medicion-anclada.png' });
+    expect(controller.measureState().pinned).toHaveLength(1);
+
+    // Escape cancela un vector nuevo, pero no la anclada.
+    expect(controller.measureFromSelected()).toBe(true);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(controller.measureState().following).toBe(false);
+    expect(controller.measureState().pinned).toHaveLength(1);
+
+    // Clic derecho sobre el texto de la medición: se quita.
+    const mid = toScreen(controller.view(), 0, 1);
+    await userEvent.click(canvas, { position: { x: mid.sx + 14, y: mid.sy + 10 }, button: 'right' });
+    expect(controller.measureState().pinned).toEqual([]);
+
+    // Con la herramienta «Medir» desde la pista elegida, el clic principal en la otra las ancla.
+    expect(controller.measureFromSelected()).toBe(true);
+    await userEvent.click(canvas, at(3, 3));
+    expect(controller.measureState().pinned).toEqual([{ from: 1, to: 2 }]);
+
+    // Pista elegida y clic derecho directo sobre otra: ancladas de una vez.
+    controller.clearMeasurement();
+    await userEvent.click(canvas, { ...at(3, 3), button: 'right' });
+    expect(controller.measureState().pinned).toEqual([{ from: 1, to: 2 }]);
+
+    // La pista que deja de presentarse se lleva la medición.
+    controller.setFrame({ ...frame(), tracks: [both[0] as ScopeTrack], plans: [] });
+    expect(controller.measureState().pinned).toEqual([]);
+    controller.setSelected(null);
   });
 });

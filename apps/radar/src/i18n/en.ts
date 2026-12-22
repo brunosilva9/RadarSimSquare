@@ -189,7 +189,7 @@ export const en: Messages = {
   },
   scope: {
     canvasLabel:
-      'Radar display. Mouse wheel or + and − keys to change the range, arrows to pan, click a target or a label to select it, drag a label to move it, right-drag to measure bearing and distance, and Escape to clear the measurement.',
+      'Radar display. Mouse wheel or + and − keys to change the range, arrows to pan, click a target or a label to select it, drag a label to move it, right-drag to measure bearing and distance, right-click to draw the measuring vector from the selected track, click another track to link them, and Escape to clear the measurement.',
     loading: 'Preparing the radar display…',
     error: 'The radar display could not start: the browser needs WebGL.',
     measurement: '{{bearing}}°{{reference}} {{distance}} NM',
@@ -318,8 +318,9 @@ export const en: Messages = {
     zoomOut: 'Longer range',
     center: 'Center',
     measure: 'Measure',
-    measureHint: 'Drag on the display to measure bearing and distance. The right button also measures without this tool.',
-    clearMeasure: 'Clear measurement',
+    measureHint:
+      'With a track selected, the measuring vector starts from it: click another track to link them and the measurement stays on the display until cleared. With no track selected, drag on the display to measure. The right button does the same without this tool.',
+    clearMeasure: 'Clear measurements',
     fullScreen: 'Full screen',
     fullScreenExit: 'Exit full screen',
     fullScreenHint: 'The position fills the screen, without the application header. Leave it with Esc or with this button.',
@@ -654,7 +655,8 @@ export const en: Messages = {
     ident: 'IDENT: the target pulses red while the pilot has it on, and the label shows ID.',
     alert:
       'STCA in red on the label: a loss-of-separation alert involves that track. While it lasts, the target and the label carry a blinking mark and a line joins the pair; the alert is also written to the communications log.',
-    mouse: 'Wheel: range. Drag the background: pan. Drag a label: move it. Right button: measure bearing and distance.',
+    mouse:
+      'Wheel: range. Drag the background: pan. Drag a label: move it. Right button: measure bearing and distance; with a track selected, the vector starts from it and a click on another track links them. Right-click a measurement text: remove it.',
     provisional:
       'Primary cross as used by the unit; the other symbols and the label format are provisional (D-09) until the ATC describes them.',
   },

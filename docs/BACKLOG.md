@@ -816,6 +816,53 @@ mismo trabajo con otro número.
 
 **Depende de.** Nada.
 
+### N-20 · Medición anclada entre dos pistas
+
+**Estado.** En verificación — el código y las pruebas están hechos; falta usarlo en la posición radar
+con un ejercicio en marcha y que el ATC diga si los clics son los que espera.
+
+**Cubre.** CU-01 (medición de rumbo y distancia).
+
+**Contexto.** La medición de rumbo y distancia se hacía solo arrastrando con el botón derecho, o con
+el principal y la herramienta «Medir». Si el arrastre empezaba o terminaba sobre un blanco, la línea
+lo seguía, pero había una sola medición y la reemplazaba la siguiente: para vigilar la distancia
+entre dos aeronaves había que volver a trazarla cada vez. El 21 de diciembre de 2026 el usuario pidió
+dejar dos aviones unidos por la medición hasta decidir quitarla, trazándola con clics: elegir un
+avión con el botón principal, sacar el vector con el derecho y terminarlo en el otro; o elegir un
+avión, pulsar «Medir» y elegir el otro.
+
+**Alcance.**
+
+1. Con una pista elegida, un clic derecho saca de ella el vector de medición, que sigue al puntero
+   sin botón apretado. Sin pista elegida, el clic derecho sobre un blanco o una etiqueta la elige y
+   saca el vector de ella. Con una pista elegida, el clic derecho sobre otra las une de una vez.
+2. El clic siguiente, de cualquier botón, termina el vector: sobre otra pista, su blanco o su
+   etiqueta, las deja unidas; en el fondo, la medición queda de la pista a ese punto. Sobre la misma
+   pista de la que sale, no lo termina. Escape lo cancela.
+3. «Medir» con una pista elegida saca el vector de ella y el clic siguiente lo termina; la
+   herramienta no queda puesta. Sin pista elegida, sigue siendo la herramienta de arrastre.
+4. Toda medición de pista a pista queda anclada, también la que se arrastra: se redibuja con cada
+   barrido siguiendo a las dos, con el rumbo y la distancia a mitad de la línea. Puede haber varias;
+   la misma pareja, una sola vez.
+5. Una anclada se quita con un clic derecho sobre su texto; «Borrar mediciones» quita todas. Escape
+   y el clic en el fondo no las tocan. La pista que deja de presentarse se lleva sus mediciones.
+6. El estado de la herramienta en un módulo puro, `packages/scope/src/measureTool.ts`, con sus
+   pruebas, y una prueba del dibujo en Firefox con clics reales.
+
+**Criterios de aceptación.**
+
+- Elegir A, clic derecho, clic en B: la línea A–B queda con su rumbo y su distancia y se mueve con
+  las dos aeronaves hasta quitarla. Lo mismo con A elegido, «Medir» y clic en B.
+- Una medición nueva, de arrastre o de vector, no borra las ancladas.
+- Las pruebas de `measureTool.test.ts` y la de `render.browser.test.ts`, en verde.
+
+**Decisiones pendientes.**
+
+- Si el ATC quiere un límite de mediciones ancladas o que cada una muestre también los indicativos.
+  Por ahora no hay límite y la línea lleva solo rumbo y distancia, de la primera pista a la segunda.
+
+**Depende de.** Nada.
+
 ---
 
 ## Maybe

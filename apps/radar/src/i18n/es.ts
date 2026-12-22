@@ -193,7 +193,7 @@ export const es = {
   },
   scope: {
     canvasLabel:
-      'Presentación radar. Rueda del ratón o teclas + y − para la escala, flechas para desplazar, clic en un blanco o una etiqueta para elegirlo, arrastre de la etiqueta para moverla, arrastre con el botón derecho para medir rumbo y distancia y Escape para borrar la medición.',
+      'Presentación radar. Rueda del ratón o teclas + y − para la escala, flechas para desplazar, clic en un blanco o una etiqueta para elegirlo, arrastre de la etiqueta para moverla, arrastre con el botón derecho para medir rumbo y distancia, clic derecho para sacar el vector de medición de la pista elegida, clic en otra pista para dejarlas unidas y Escape para borrar la medición.',
     loading: 'Preparando la presentación radar…',
     error: 'No se pudo iniciar la presentación radar: el navegador necesita WebGL.',
     measurement: '{{bearing}}°{{reference}} {{distance}} NM',
@@ -322,8 +322,9 @@ export const es = {
     zoomOut: 'Más alcance',
     center: 'Centrar',
     measure: 'Medir',
-    measureHint: 'Arrastre sobre la pantalla para medir rumbo y distancia. También con el botón derecho, sin activar esta herramienta.',
-    clearMeasure: 'Borrar medición',
+    measureHint:
+      'Con una pista elegida, el vector de medición sale de ella: un clic en otra pista las deja unidas y la medición queda a la vista hasta que se borra. Sin pista elegida, arrastre sobre la pantalla para medir. El botón derecho hace lo mismo sin esta herramienta.',
+    clearMeasure: 'Borrar mediciones',
     fullScreen: 'Pantalla completa',
     fullScreenExit: 'Salir de pantalla completa',
     fullScreenHint: 'La posición ocupa toda la pantalla, sin la cabecera de la aplicación. Se sale con Esc o con este botón.',
@@ -658,7 +659,8 @@ export const es = {
     ident: 'IDENT: el blanco pulsa en rojo mientras el piloto lo tiene activado y la etiqueta muestra ID.',
     alert:
       'STCA en la etiqueta, en rojo: una alerta de pérdida de separación involucra a esa pista. Mientras dura, el blanco y la etiqueta llevan una marca que parpadea y una línea une a la pareja; la alerta queda además en el registro de comunicaciones.',
-    mouse: 'Rueda: escala. Arrastre en el fondo: desplazar. Arrastre de una etiqueta: moverla. Botón derecho: medir rumbo y distancia.',
+    mouse:
+      'Rueda: escala. Arrastre en el fondo: desplazar. Arrastre de una etiqueta: moverla. Botón derecho: medir rumbo y distancia; con una pista elegida, el vector sale de ella y un clic en otra pista las deja unidas. Clic derecho en el texto de una medición: quitarla.',
     provisional:
       'Aspa del primario como en la dependencia; el resto de los símbolos y el formato de la etiqueta son provisionales (D-09) hasta que el ATC los describa.',
   },

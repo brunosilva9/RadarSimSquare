@@ -32,6 +32,20 @@ import {
   type TrackLayout,
 } from '../layout.js';
 import { measure, type Measurement } from '../measure.js';
+import {
+  cancel,
+  clearAll,
+  clearCurrent,
+  EMPTY_MEASURE,
+  finish,
+  moveEnd,
+  prune,
+  startDrag,
+  startFollowing,
+  unpin,
+  type MeasureEnd,
+  type MeasureState,
+} from '../measureTool.js';
 import { DEFAULT_SCOPE_OPTIONS, type ScopeOptions } from '../options.js';
 import type { ScopePalette } from '../palette.js';
 import { applyPresentation, DEFAULT_SCOPE_PRESENTATION, mapFontPx, type ScopePresentation } from '../presentation.js';
@@ -118,15 +132,25 @@ export interface ScopeController {
   /** 1: siguiente escala con más alcance; −1: con menos. */
   stepRange(direction: 1 | -1): void;
   centerOn(point: ScopePoint): void;
-  /** Con el modo de medición activo, arrastrar con el botón principal mide en lugar de desplazar. */
+  /**
+   * Con el modo de medición activo, el botón principal hace lo mismo que el derecho: arrastrar mide,
+   * y un clic en una pista saca de ella el vector de medición.
+   */
   setMeasureMode(on: boolean): void;
+  /**
+   * Saca el vector de medición de la pista elegida: sigue al puntero y el clic siguiente lo termina,
+   * anclado si cae en otra pista. Devuelve false si no hay una pista elegida a la vista.
+   */
+  measureFromSelected(): boolean;
+  /** Borra todas las mediciones: la de trabajo y las ancladas entre dos pistas. */
   clearMeasurement(): void;
+  /** Lo que hay medido: la medición de trabajo y las parejas ancladas. */
+  measureState(): MeasureState;
   view(): Viewport;
   stats(): DrawStats;
   destroy(): void;
 }
 
-type Anchor = { readonly kind: 'POINT'; readonly point: ScopePoint } | { readonly kind: 'TRACK'; readonly trackId: number; readonly last: ScopePoint };
 
 type Gesture =
   | { readonly kind: 'NONE' }
@@ -140,7 +164,8 @@ type Gesture =
       readonly start: LabelOffset;
       moved: boolean;
     }
-  | { readonly kind: 'MEASURE'; readonly startX: number; readonly startY: number };
+  /** Botón derecho, o el principal con la herramienta «Medir»: si no se arrastra, es un clic. */
+  | { readonly kind: 'MEASURE'; readonly startX: number; readonly startY: number; readonly from: MeasureEnd; moved: boolean };
 
 interface LabelView {
   readonly container: Container;
@@ -220,7 +245,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   const labelLayer = new Container();
   const toolGraphics = new Graphics();
   let toolText = newToolText();
-  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, alertGraphics, labelLayer, toolGraphics, toolText);
+  /** Un texto por medición anclada, en el orden de `tool.pinned`; se crean a medida que hacen falta. */
+  const pinnedLayer = new Container();
+  app.stage.addChild(mapGraphics, mapLabels, trackGraphics, identGraphics, alertGraphics, labelLayer, toolGraphics, toolText, pinnedLayer);
 
   function newToolText(): BitmapText {
     const text = new BitmapText({ text: '', style: { fontFamily: fontName, fontSize: labelFontPx } });
@@ -239,7 +266,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   let plans = new Map<string, ScopePlan>();
   let selected: number | null = null;
   let measureMode = false;
-  let measurement: { from: Anchor; to: Anchor } | null = null;
+  let tool: MeasureState = EMPTY_MEASURE;
+  /** Dónde quedó el texto de cada medición anclada en el último dibujo: un clic derecho ahí la quita. */
+  let pinnedBoxes: Box[] = [];
   let gesture: Gesture = { kind: 'NONE' };
   let layouts: TrackLayout[] = [];
   const offsets = new Map<number, LabelOffset>();
@@ -369,6 +398,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     app.renderer.background.color = palette.bg;
     for (const label of fixLabels.values()) label.tint = palette.mapLabel;
     toolText.tint = palette.selected;
+    for (const text of pinnedLayer.children) text.tint = palette.selected;
     mapDirty = true;
     requestDraw();
   }
@@ -388,8 +418,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     labelViews.clear();
     const old = toolText;
     toolText = newToolText();
-    app.stage.addChild(toolText);
+    app.stage.addChildAt(toolText, app.stage.getChildIndex(old));
     old.destroy();
+    for (const text of pinnedLayer.removeChildren()) text.destroy();
     BitmapFont.uninstall(previous);
   }
 
@@ -595,41 +626,95 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
 
   // ── Medición ─────────────────────────────────────────────────────────────────────────────────
 
-  function anchorPoint(anchor: Anchor): ScopePoint {
-    if (anchor.kind === 'POINT') return anchor.point;
-    const track = frame?.tracks.find((t) => t.id === anchor.trackId);
-    return track === undefined ? anchor.last : { x: track.x, y: track.y };
+  function trackById(trackId: number): ScopeTrack | undefined {
+    return frame?.tracks.find((t) => t.id === trackId);
   }
 
-  function anchorAt(sx: number, sy: number): Anchor {
+  /** Dónde está un extremo ahora; null si su pista ya no se presenta (`prune` la saca en el cuadro). */
+  function endPoint(end: MeasureEnd): ScopePoint | null {
+    if (end.kind === 'POINT') return end.point;
+    const track = trackById(end.trackId);
+    return track === undefined ? null : { x: track.x, y: track.y };
+  }
+
+  /** El extremo bajo el puntero: la pista si está sobre su blanco o su etiqueta; si no, el punto. */
+  function endAt(sx: number, sy: number): MeasureEnd {
     const hit = hitTest(layouts, sx, sy);
-    const track = hit?.kind === 'TARGET' ? frame?.tracks.find((t) => t.id === hit.trackId) : undefined;
-    if (track !== undefined) return { kind: 'TRACK', trackId: track.id, last: { x: track.x, y: track.y } };
+    if (hit !== null && trackById(hit.trackId) !== undefined) return { kind: 'TRACK', trackId: hit.trackId };
     return { kind: 'POINT', point: toWorld(view, sx, sy) };
   }
 
+  function measureBetween(from: MeasureEnd, to: MeasureEnd): Measurement | null {
+    const a = endPoint(from);
+    const b = endPoint(to);
+    return a === null || b === null ? null : measure(a, b, init.variationDeg);
+  }
+
   function currentMeasurement(): Measurement | null {
-    return measurement === null ? null : measure(anchorPoint(measurement.from), anchorPoint(measurement.to), init.variationDeg);
+    return tool.current === null ? null : measureBetween(tool.current.from, tool.current.to);
+  }
+
+  /** La medición anclada cuyo texto está bajo el puntero, o −1. */
+  function pinnedAt(sx: number, sy: number): number {
+    return pinnedBoxes.findIndex((b) => sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h);
+  }
+
+  function pinnedText(index: number): BitmapText {
+    while (pinnedLayer.children.length <= index) pinnedLayer.addChild(newToolText());
+    return pinnedLayer.children[index] as BitmapText;
   }
 
   function drawTool(): void {
     const g = toolGraphics;
     g.clear();
-    const m = currentMeasurement();
-    if (measurement === null || m === null) {
+    drawPinned(g);
+    const line = tool.current;
+    const a = line === null ? null : endPoint(line.from);
+    const b = line === null ? null : endPoint(line.to);
+    const m = line === null ? null : measureBetween(line.from, line.to);
+    if (a === null || b === null || m === null) {
       toolText.visible = false;
       return;
     }
-    const a = anchorPoint(measurement.from);
-    const b = anchorPoint(measurement.to);
     const sa = toScreen(view, a.x, a.y);
     const sb = toScreen(view, b.x, b.y);
-    g.moveTo(sa.sx, sa.sy).lineTo(sb.sx, sb.sy);
     g.circle(sa.sx, sa.sy, 3);
+    // El vector recién sacado de una pista, antes de que el puntero se mueva, no mide nada todavía.
+    const empty = line !== null && line.to.kind === 'TRACK' && line.from.kind === 'TRACK' && line.to.trackId === line.from.trackId;
+    if (!empty) g.moveTo(sa.sx, sa.sy).lineTo(sb.sx, sb.sy);
     g.stroke({ ...stroke(), color: palette.selected });
+    toolText.visible = !empty;
+    if (empty) return;
     toolText.text = init.formatMeasurement(m);
-    toolText.visible = true;
     toolText.position.set(sb.sx + 8, sb.sy + 4);
+  }
+
+  /**
+   * Las mediciones ancladas: una línea entre las dos pistas y el rumbo y la distancia a mitad de
+   * camino, donde no tapan los blancos ni sus etiquetas.
+   */
+  function drawPinned(g: Graphics): void {
+    const boxes: Box[] = [];
+    tool.pinned.forEach((pair, i) => {
+      const text = pinnedText(i);
+      const a = endPoint({ kind: 'TRACK', trackId: pair.from });
+      const b = endPoint({ kind: 'TRACK', trackId: pair.to });
+      if (a === null || b === null) {
+        text.visible = false;
+        boxes.push({ x: 0, y: 0, w: 0, h: 0 });
+        return;
+      }
+      const sa = toScreen(view, a.x, a.y);
+      const sb = toScreen(view, b.x, b.y);
+      g.moveTo(sa.sx, sa.sy).lineTo(sb.sx, sb.sy);
+      text.text = init.formatMeasurement(measure(a, b, init.variationDeg));
+      text.visible = true;
+      text.position.set((sa.sx + sb.sx) / 2 + 6, (sa.sy + sb.sy) / 2 + 4);
+      boxes.push({ x: text.x - 3, y: text.y - 3, w: text.width + 6, h: text.height + 6 });
+    });
+    if (tool.pinned.length > 0) g.stroke({ ...stroke(), color: palette.selected });
+    for (let i = tool.pinned.length; i < pinnedLayer.children.length; i++) (pinnedLayer.children[i] as BitmapText).visible = false;
+    pinnedBoxes = boxes;
   }
 
   // ── Ciclo de dibujo ──────────────────────────────────────────────────────────────────────────
@@ -719,6 +804,36 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     init.callbacks?.onMeasure?.(currentMeasurement());
   }
 
+  function setTool(next: MeasureState): void {
+    if (next === tool) return;
+    tool = next;
+    requestDraw();
+    notifyMeasure();
+  }
+
+  /**
+   * Clic sin arrastre con el botón de medir. Sobre el texto de una medición anclada, la quita. Si
+   * no, el vector sale de la pista elegida —o, si no hay ninguna, de la que está bajo el puntero, que
+   * pasa a ser la elegida— y sigue al puntero; si el clic cae ya sobre otra pista, quedan ancladas.
+   * Sin pista elegida y en el fondo, borra la medición de trabajo, como siempre.
+   */
+  function measureClick(sx: number, sy: number, under: MeasureEnd): void {
+    const hitPinned = pinnedAt(sx, sy);
+    if (hitPinned !== -1) {
+      setTool(unpin(tool, hitPinned));
+      return;
+    }
+    const chosen = selected !== null && trackById(selected) !== undefined ? selected : null;
+    const origin = chosen ?? (under.kind === 'TRACK' ? under.trackId : null);
+    if (origin === null) {
+      setTool(clearCurrent(tool));
+      return;
+    }
+    if (chosen === null) select(origin);
+    const following = startFollowing(tool, origin);
+    setTool(under.kind === 'TRACK' && under.trackId !== origin ? finish(following, under) : moveEnd(following, under));
+  }
+
   // ── Puntero y teclado ────────────────────────────────────────────────────────────────────────
 
   const local = (event: PointerEvent | WheelEvent) => {
@@ -727,7 +842,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
   };
 
   function cursorFor(hit: Hit | null): string {
-    if (measureMode) return 'crosshair';
+    if (measureMode || tool.following) return 'crosshair';
     // Un campo se toca para dar una instrucción; el resto de la etiqueta, para moverla.
     if (hit?.kind === 'LABEL') return hit.cell === null ? 'move' : 'pointer';
     if (hit?.kind === 'TARGET') return 'pointer';
@@ -738,11 +853,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     const { x, y } = local(event);
     canvas.focus();
     canvas.setPointerCapture(event.pointerId);
-    if (event.button === 2 || (event.button === 0 && measureMode)) {
-      const from = anchorAt(x, y);
-      measurement = { from, to: from };
-      gesture = { kind: 'MEASURE', startX: x, startY: y };
-      requestDraw();
+    const measuring = event.button === 2 || (event.button === 0 && measureMode);
+    // El vector que sigue al puntero lo termina el clic siguiente, del botón que sea.
+    if (tool.following && (measuring || event.button === 0)) {
+      setTool(finish(tool, endAt(x, y)));
+      gesture = { kind: 'NONE' };
+      return;
+    }
+    if (measuring) {
+      gesture = { kind: 'MEASURE', startX: x, startY: y, from: endAt(x, y), moved: false };
       return;
     }
     if (event.button !== 0) return;
@@ -770,6 +889,7 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     const { x, y } = local(event);
     switch (gesture.kind) {
       case 'NONE':
+        if (tool.following) setTool(moveEnd(tool, endAt(x, y)));
         canvas.style.cursor = cursorFor(hitTest(layouts, x, y));
         return;
       case 'PAN': {
@@ -791,9 +911,13 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
         return;
       }
       case 'MEASURE':
-        if (measurement !== null) measurement = { from: measurement.from, to: anchorAt(x, y) };
+        if (!gesture.moved) {
+          if (Math.hypot(x - gesture.startX, y - gesture.startY) < DRAG_THRESHOLD_PX) return;
+          gesture.moved = true;
+          tool = startDrag(tool, gesture.from);
+        }
+        setTool(moveEnd(tool, endAt(x, y)));
         requestDraw();
-        notifyMeasure();
         return;
     }
   }
@@ -805,11 +929,9 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     if (gesture.kind === 'LABEL' && !gesture.moved && gesture.cell !== null) {
       init.callbacks?.onLabelField?.(gesture.trackId, gesture.cell.field, gesture.cell.box);
     }
-    // Un clic sin arrastre con la herramienta de medir borra la medición anterior.
-    if (gesture.kind === 'MEASURE' && Math.hypot(x - gesture.startX, y - gesture.startY) < DRAG_THRESHOLD_PX) {
-      measurement = null;
-      requestDraw();
-      notifyMeasure();
+    if (gesture.kind === 'MEASURE') {
+      if (gesture.moved) setTool(finish(tool, endAt(x, y)));
+      else measureClick(x, y, gesture.from);
     }
     gesture = { kind: 'NONE' };
     canvas.style.cursor = cursorFor(hitTest(layouts, x, y));
@@ -844,13 +966,15 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       case 'ArrowDown':
         setView(panBy(view, 0, -KEY_PAN_PX));
         break;
-      case 'Escape':
-        if (measurement !== null) {
-          measurement = null;
-          notifyMeasure();
-          requestDraw();
+      case 'Escape': {
+        // Primero el vector o la medición de trabajo; las ancladas no, que se quitan a propósito.
+        const next = cancel(tool);
+        if (next !== tool) {
+          setTool(next);
+          canvas.style.cursor = cursorFor(null);
         } else select(null);
         break;
+      }
       default:
         return;
     }
@@ -882,8 +1006,10 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
       plans = new Map(next.plans.map((p) => [p.id, p]));
       // Los sensores se dibujan con el mapa: su estado puede cambiar con un cuadro.
       if (options.layers.SENSORS) mapDirty = true;
+      const ids = new Set(next.tracks.map((t) => t.id));
+      tool = prune(tool, (id) => ids.has(id));
       requestDraw();
-      if (measurement !== null) notifyMeasure();
+      if (tool.current !== null) notifyMeasure();
     },
     setVideoMap(map) {
       videoMap = map;
@@ -920,13 +1046,21 @@ export async function createScope(init: ScopeInit): Promise<ScopeController> {
     },
     setMeasureMode(on) {
       measureMode = on;
-      canvas.style.cursor = on ? 'crosshair' : 'default';
+      canvas.style.cursor = cursorFor(null);
+    },
+    measureFromSelected() {
+      if (selected === null || trackById(selected) === undefined) return false;
+      setTool(startFollowing(tool, selected));
+      canvas.style.cursor = 'crosshair';
+      // Llega desde un botón: el foco pasa al scope para que Escape cancele el vector.
+      canvas.focus({ preventScroll: true });
+      return true;
     },
     clearMeasurement() {
-      measurement = null;
-      notifyMeasure();
-      requestDraw();
+      setTool(clearAll(tool));
+      canvas.style.cursor = cursorFor(null);
     },
+    measureState: () => tool,
     view: () => view,
     stats: () => stats,
     destroy() {

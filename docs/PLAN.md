@@ -411,7 +411,10 @@ transpondedor; con las probabilidades provisionales pasa alrededor de una vez ca
   juntando los pedidos en un `requestAnimationFrame`. La interacción usa las mismas cajas del
   dibujo: clic en blanco o etiqueta para elegir, arrastre de etiqueta, arrastre del fondo, rueda y
   teclado para la escala, botón derecho (o la herramienta «Medir») para rumbo y distancia, que se
-  ancla a una pista si empieza o termina sobre ella.
+  ancla a una pista si empieza o termina sobre ella. Con una pista elegida, el clic derecho saca de
+  ella un vector que sigue al puntero, y el clic en otra pista deja a las dos unidas: la medición de
+  pista a pista queda en pantalla, siguiendo a ambas, hasta que se quita (N-20,
+  `packages/scope/src/measureTool.ts`).
 - Símbolos y etiqueta (D-09): aspa × para el primario y cuadrado cruzado por el aspa para la
   combinada, como en la dependencia; cuadrado para el secundario y rombo en memoria, provisionales;
   tres líneas de etiqueta con los datos del FDP en otro color y lo que hay que mirar en ámbar y con

@@ -51,7 +51,8 @@ manda el realismo operacional.
   significado —alerta, IDENT, advertencia, selección y transferencia— no se atenúan con ellos: una
   alerta no se puede apagar. No viajan a la sesión ni cambian lo que calcula el motor.
 - Zoom y pan fluidos a 60 fps con cientos de elementos; rótulos que no se encimen al alejar.
-- Medición de rumbo y distancia (BRL) siempre disponible.
+- Medición de rumbo y distancia (BRL) siempre disponible. La que va de una pista a otra queda
+  anclada a las dos, en `--scope-selected`, con el rumbo y la distancia a mitad de la línea (N-20).
 - Advertencia visible y permanente: «Herramienta de instrucción — no apto para uso operacional».
 
 ## Color y tipografía

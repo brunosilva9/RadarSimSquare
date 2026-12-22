@@ -127,7 +127,12 @@ export function RadarPosition(props: RadarPositionProps) {
             className={measureMode ? styles.buttonActive : styles.button}
             aria-pressed={measureMode}
             title={t('individual.measureHint')}
-            onClick={() => setMeasureMode((m) => !m)}
+            onClick={() => {
+              // Con una pista elegida, el vector sale de ella y lo termina el clic siguiente: la
+              // herramienta no queda puesta, y el botón principal vuelve a elegir pistas.
+              if (!measureMode && controllerRef.current?.measureFromSelected() === true) return;
+              setMeasureMode((m) => !m);
+            }}
           >
             {t('individual.measure')}
           </button>
